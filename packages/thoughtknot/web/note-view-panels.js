@@ -23,7 +23,7 @@ import { nameView, viewSign } from './note-tabs.js';
 import { takeAll } from './note-views-held.js';
 import { oneSign, region } from './region.js';
 import { pinFor, togglePin } from './side-bar-pins.js';
-import { canHaveViews, draftRow, isTable, openView, viewsOf } from './note-views.js';
+import { canChangeViews, canHaveViews, draftRow, isTable, openView, viewsOf } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteViewPanels', {
@@ -138,7 +138,7 @@ function fillList(ctx, body) {
     const row = menuRow(doc, { key: `views-${view.id}`, label: name, hint, checked: view.id === open, run });
     row.prepend(viewSign(doc, view));
     line.append(row);
-    if (ctx.userApi()) {
+    if (canChangeViews(ctx, id)) {
       const grip = mk(doc, 'span', 'tk-view-grip');
       grip.title = say('drag', { name });
       grip.append(icon(doc, 'move'));
@@ -173,10 +173,11 @@ function fillAdd(ctx, body) {
 /** Each is filled when it opens, and again when the views change while it is open. */
 export function bindViewPanels(ctx, screen) {
   const { body, fill } = screen;
-  const when = (run) => () => canHaveViews(ctx, ctx.local.activeContainerId) && run();
+  const when = (run) => () => canChangeViews(ctx, ctx.local.activeContainerId) && run();
+  const whenAny = (run) => () => canHaveViews(ctx, ctx.local.activeContainerId) && run();
   Object.assign(fill, {
     view: when(() => fillMenu(ctx, body.view)),
-    views: when(() => fillList(ctx, body.views)),
+    views: whenAny(() => fillList(ctx, body.views)),
     'view-icon': when(() => fillIcons(ctx, body['view-icon'])),
     'add-view': when(() => fillAdd(ctx, body['add-view'])),
   });

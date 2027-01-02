@@ -38,7 +38,7 @@ import { renderInnerChoice } from './note-timeline-inner.js';
 import { bindTyping } from './note-timeline-typed.js';
 import { untitled } from './common-words.js';
 import { parseCueProps } from './timeline-engine.js';
-import { showsOthers } from './note-views.js';
+import { placesShown, showsOthers } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteTimelineEdit', {
@@ -125,7 +125,8 @@ const row = (doc, ...parts) => {
 /** Everything that is in the note at some depth. */
 function insideOf({ local }) {
   const found = new Set([local.activeContainerId]);
-  if (showsOthers(local, local.activeContainerId)) found.add(local.dataFrom.id);
+  if (showsOthers(local, local.activeContainerId))
+    for (const p of placesShown(local, local.activeContainerId)) found.add(p.child_id);
   for (const id of found) {
     for (const p of local.placements) if (!p.deleted_at && p.parent_id === id) found.add(p.child_id);
   }

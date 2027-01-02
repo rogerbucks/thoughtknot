@@ -5,6 +5,7 @@ import { kindInside, kindName, kindNames } from './field-words.js';
 import { openNewFormula } from './note-formula-jobs.js';
 import { blanksOf, fieldsOn, noteOf } from './note-fields-data.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { ownFields } from './record-facts.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -77,12 +78,15 @@ export function usualCurrency(fields, now = region()) {
   return used?.settings.currency ?? (now.currency || 'USD');
 }
 
-const named = (ctx, name) => ctx.local.fields.find((f) => f.name.toLowerCase() === name.toLowerCase());
+/** What a record says of itself is no field that a note can get. */
+const named = (ctx, name) => ownFields(ctx.local.fields).find((f) => f.name.toLowerCase() === name.toLowerCase());
 /** What a field of a set is called when it is made. The name of a field can hold no square brackets. */
 const nameFor = (word) => say(word).replace(/[[\]]/g, '').trim();
 /** The field of a set that is there already: by its name in the user's language or in English, or by what it was made as. */
 const namedAs = (ctx, { word, kind }) =>
-  named(ctx, nameFor(word)) ?? named(ctx, word) ?? ctx.local.fields.find((f) => f.kind === kind && isKnownAs(f, word));
+  named(ctx, nameFor(word)) ??
+  named(ctx, word) ??
+  ownFields(ctx.local.fields).find((f) => f.kind === kind && isKnownAs(f, word));
 
 export async function makeField(ctx, { name, kind, choices = [], settings = {} }) {
   const all = kind === 'money' ? { currency: usualCurrency(ctx.local.fields), ...settings } : settings;
@@ -210,7 +214,7 @@ export function renderAddField(ctx, screen, nodeId) {
         list.append(menuRow(doc, { key: `set-${set.id}`, label, hint: say(set.hint), run }));
       }
     }
-    const found = local.fields.filter((f) => !has.has(f.id) && f.name.toLowerCase().includes(q));
+    const found = ownFields(local.fields).filter((f) => !has.has(f.id) && f.name.toLowerCase().includes(q));
     if (found.length > 0) list.append(menuHeading(doc, say('fieldsYouAlready')));
     for (const f of found.slice(0, MAX_LISTED)) {
       const run = add(() => show(ctx, nodeId, [f.id]));

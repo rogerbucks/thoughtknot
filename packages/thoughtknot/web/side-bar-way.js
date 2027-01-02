@@ -7,6 +7,7 @@ import { turnTo } from './note-page.js';
 import { openViewId, setOpenView } from './note-views.js';
 import { keepLast } from './note-views-save.js';
 import { showView } from './note-view-jobs.js';
+import { screenTitle } from './app-screens.js';
 import { othersPlace } from './other-records.js';
 import { isAllAreas } from './research-scope.js';
 import { placesAbove, titleIn, treeOf, wayDown } from './side-bar-tree.js';
@@ -57,7 +58,7 @@ export function wayHere(ctx) {
   const titleOf = (id) => {
     if (isAllAreas(id)) return allResearch();
     const tree = treeOf(ctx);
-    return othersPlace(id)?.title ?? (tree.nodesById.has(id) ? titleIn(tree, id) : null);
+    return othersPlace(id)?.title ?? screenTitle(id) ?? (tree.nodesById.has(id) ? titleIn(tree, id) : null);
   };
   const way = [];
   let at = local.activeContainerId;

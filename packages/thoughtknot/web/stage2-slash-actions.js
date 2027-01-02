@@ -4,7 +4,9 @@ import { placeAll, viewKeptFor } from './all-notes.js';
 import { pickLayout } from './note-layout-keep.js';
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
-import { showsOthers, showsRows } from './note-views.js';
+import { isLive, readLive } from './live-search.js';
+import { liveHere, showsOthers, showsRows } from './note-views.js';
+import { isScreen, screenNote } from './app-screens.js';
 import { addOthers, areaOfOthers, isOthers, recordKind } from './other-records.js';
 import { ALL_AREAS, hasNoArea, isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -145,8 +147,9 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
     const target = local.nodes.find((x) => x && x.id === targetId && !x.deleted_at);
     // The list of the other records of a topic is no note that is stored.
     const isList = isOthers(targetId) && local.nodes.some((x) => x.id === areaOfOthers(targetId) && !x.deleted_at);
-    local.cannotOpen = !target && !isList;
-    if (isList) local.activeContainerId = targetId;
+    const isOwn = Boolean(screenNote(targetId));
+    local.cannotOpen = !target && !isList && !isOwn;
+    if (isList || isOwn) local.activeContainerId = targetId;
     if (target) {
       local.activeContainerId = target.id;
       local.activeOverride = null;
@@ -294,12 +297,42 @@ export function whereToAdd(local, into = null, isSet = false) {
   const { activeContainerId: open } = local;
   const wanted = into || open || local.rootNodeId;
   // The rows of a data table take no items, so there it goes in the note itself.
-  const isElsewhere = !isSet && wanted === open && showsOthers(local, wanted) && !showsRows({ local }, { id: wanted });
+  // Records are in no note, so anything else that is added beside them goes in the note itself too.
+  const holdsNone = showsRows({ local }, { id: wanted }) || liveHere(local, wanted);
+  const isElsewhere = !isSet && wanted === open && showsOthers(local, wanted) && !holdsNone;
   const opened = isElsewhere ? local.dataFrom.id : wanted;
   const openId = areaOfOthers(opened) ?? opened;
   // All research holds nothing itself, so what is added there goes in General.
   const general = (n) => !n.deleted_at && isMirroredTopicNode(n) && isWorkspaceMainTopic(n);
   return local.nodes.find(isAllAreas(openId) ? general : (n) => n.id === openId) || null;
+}
+
+/** The live search that something new is for, or null: the one of the open note, or what `into` said when it was begun. */
+export function liveToAdd(local, { into = null, isSet = false } = {}) {
+  if (isLive(into)) return into;
+  const open = local.activeContainerId;
+  return !isSet && (into ?? open) === open ? liveHere(local, open) : null;
+}
+
+/** The names that a record keeps its title under, where that is not `title`. */
+const TITLE_IN = { people: 'name', sources: 'name', questions: 'question', glossary: 'term' };
+
+/** The topic that a new record goes in: the one that is looked in, or else that of the open note. */
+export function topicToAdd(local, live) {
+  // One of the app's own screens is in no topic, and then it is the one that is open.
+  const open = isScreen(local.activeContainerId) ? local.rootNodeId : local.activeContainerId;
+  const at = readLive(live).topic ?? open;
+  return local.nodes.find((n) => n.id === at)?.topic || 'workspace-main';
+}
+
+/** A new record of the kind that a live search shows, and the first one where it shows several (#3930). */
+function recordFor(live, topic, title) {
+  const [kind] = readLive(live).kinds;
+  return {
+    ...{ role: 'element', kind, title, topic, persistence: 'saved' },
+    content_json: { [TITLE_IN[kind] ?? 'title']: title, topic },
+    properties_json: { _mission_store: kind, _legacy_collection: kind },
+  };
 }
 
 /**
@@ -308,20 +341,23 @@ export function whereToAdd(local, into = null, isSet = false) {
  */
 async function createSlashNode(ctx, action, role, { title = null, tabOrder = false } = {}) {
   const { local, api, coreBase, setStatus, loadStage } = ctx;
-  const activeContainer = whereToAdd(local, action.into, action.isSet);
+  const live = role === 'element' && action.kind === 'note' ? liveToAdd(local, action) : null;
+  const activeContainer = live ? null : whereToAdd(local, action.into, action.isSet);
   const activeContainerId = activeContainer?.id;
   const kind = String(action.kind || 'note');
   const nodeTitle = title || newTitle(kind);
   const { nodePayload, inheritedTags } = applyFocusFilterToCreate(
-    {
-      role,
-      kind,
-      title: nodeTitle,
-      topic: activeContainer?.topic || 'workspace-main',
-      persistence: 'saved',
-      ...(role === 'container' ? { default_layout: action.default_layout || 'flow' } : {}),
-      content_json: starterContent(kind),
-    },
+    live
+      ? recordFor(live, action.topic ?? topicToAdd(local, live), nodeTitle)
+      : {
+          role,
+          kind,
+          title: nodeTitle,
+          topic: activeContainer?.topic || 'workspace-main',
+          persistence: 'saved',
+          ...(role === 'container' ? { default_layout: action.default_layout || 'flow' } : {}),
+          content_json: starterContent(kind),
+        },
     local.focusFilter,
   );
   if (action.id) nodePayload.id = action.id;

@@ -2,12 +2,14 @@
 // What the user puts elsewhere is kept in the options of the note, and no link and no item changes with it.
 
 import { boxOf } from './item-size.js';
+import { isScreen } from './app-screens.js';
 import { WAYS, renderTreeLayout } from './layout-tree.js';
 import { itemsIn, optionsOf, saveOptions, setOptions, sortOf } from './note-options.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { placesShown, showsOthers } from './note-views.js';
+import { recordLinks } from './record-facts.js';
+import { liveHere, placesShown, showsOthers } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('note-tree', {
@@ -22,6 +24,7 @@ const say = wordsFor('note-tree', {
   before: 'Put before {name}',
   after: 'Put after {name}',
   itself: 'It can not go under itself',
+  own: 'This screen goes by the links. Make your own copy to put things elsewhere.',
   heading: 'In this hierarchy',
   choose: 'Put under...',
   add: 'Add a note under this',
@@ -59,7 +62,7 @@ function idsIn(ctx, id) {
 
 /** The links between these items, as `[above, under]`. */
 export function linksOn({ local }, ids) {
-  return local.edges
+  return [...local.edges, ...recordLinks(local)]
     .filter((e) => live(e) && e.from_id !== e.to_id && ids.has(e.from_id) && ids.has(e.to_id) && e.kind !== 'annotates')
     .map((e) =>
       UPWARD.has(String(e.kind).toLowerCase().replace(/\s+/g, '_')) ? [e.to_id, e.from_id] : [e.from_id, e.to_id],
@@ -206,6 +209,8 @@ export function treeUnder(ctx, what, under, { x, y }) {
   const { up } = treeOf(ctx, what.from);
   const item = under.closest('.tk-mini') ?? under.closest('.tk-tree-line')?.querySelector('.tk-mini');
   const spot = { isWide: false, isAfter: true, isDeeper: false };
+  // A screen of the app's own keeps nothing, so a move there would only seem to work.
+  if (isScreen(what.from)) return { ...spot, lit: tree, box: boxOf(tree), tree: { say: say('own'), isRefused: true } };
   if (!item) {
     if (ids.every((id) => !up.has(id))) return null;
     return { ...spot, lit: tree, box: boxOf(tree), tree: { above: null, say: say('top') } };
@@ -221,7 +226,9 @@ export function treeUnder(ctx, what, under, { x, y }) {
   const isWide = globalThis.getComputedStyle?.(item).getPropertyValue('--tk-beside').trim() === '1';
   const isTurned = isWide && globalThis.getComputedStyle?.(tree).direction === 'rtl';
   const part = isWide ? (x - box.left) / (box.width || 1) : (y - box.top) / (box.height || 1);
-  const isEdge = (part < 0.22 || part > 0.78) && sortOf(ctx, what.from).length === 0;
+  // Nothing has a place of its own among what a live search finds.
+  const hasOrder = sortOf(ctx, what.from).length === 0 && !liveHere(ctx.local, what.from);
+  const isEdge = (part < 0.22 || part > 0.78) && hasOrder;
   if (isEdge) {
     const isAfter = part > 0.5 !== isTurned;
     const way = isAfter ? 'after' : 'before';
@@ -270,7 +277,7 @@ function chooseAbove(ctx, body, from, node, run) {
 /** The rows in the menu of an item of a hierarchy, for what a drag does. `create` makes a new item in the open note. */
 export function treeRows(ctx, body, { el, node, from, run, create }) {
   const { doc, local } = ctx;
-  if (!el?.closest?.('.tk-tree') || !ctx.userApi()) return;
+  if (!el?.closest?.('.tk-tree') || !ctx.userApi() || isScreen(from)) return;
   const { up } = treeOf(ctx, from);
   const row = (key, label, go) => body.append(menuRow(doc, { key: `item-tree-${key}`, label, run: go }));
   body.append(menuHeading(doc, say('heading')));
@@ -293,7 +300,7 @@ export function treeRows(ctx, body, { el, node, from, run, create }) {
   const at = beside.indexOf(node.id);
   const step = (key, by, way) => {
     const next = ctx.local.nodes.find((n) => n.id === by);
-    if (!next || sortOf(ctx, from).length > 0) return;
+    if (!next || liveHere(local, from) || sortOf(ctx, from).length > 0) return;
     const what = `${nameOf(node)}: ${say(way, { name: nameOf(next) })}`;
     row(key, say(key), () =>
       run(() => putUnder(ctx, from, [node], { above: up.get(node.id) ?? null, [way]: by }, what)),

@@ -258,9 +258,7 @@ export function createStage2Workspace({
     ...createDoors({ api: listened, userApi: () => saving.listen(findUser()), getZone, saving }),
     checkUrl: host.checkUrl || (() => ''),
     onChecked: host.onChecked || (async () => {}),
-    inkController: null,
-    slashPalette: null,
-    quickLook: null,
+    ...{ inkController: null, slashPalette: null, quickLook: null },
     loadStage: (how) => loadStage(ctx, { moved: how?.moved === true }),
     renderStage: () => renderStage(ctx),
     renderInspector: (nodesById, activeNode) => {
