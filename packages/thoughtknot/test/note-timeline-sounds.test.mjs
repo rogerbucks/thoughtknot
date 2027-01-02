@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { capture } from '../web/note-files.js';
+import { ProgressiveRenderer } from '../web/container-renderer.js';
 import { timelineOf } from '../web/note-timeline-data.js';
 import { addSound, heardIn } from '../web/note-timeline-sounds.js';
 import { recordVoice, voiceName } from '../web/note-timeline-sound-add.js';
@@ -110,6 +111,31 @@ test('its words are shown while it plays, and all of it stops with the timeline 
   await fx.press('tl-set');
   await fx.press('tl-remove');
   await until(async () => (await fx.api(`${HERE}/timelines`)).timelines.length === 0);
+});
+
+test('updated speech words show and play before the note items finish drawing', async (t) => {
+  const { fx, ctx, node, sounds, elements, tl } = await withTimeline(t);
+  await addSound(ctx, tl, node, 'speech');
+  const [{ id }] = sounds();
+  const { run } = ProgressiveRenderer.prototype;
+  const finish = [];
+  t.after(() => {
+    for (const done of finish.splice(0)) done();
+  });
+  t.mock.method(ProgressiveRenderer.prototype, 'run', function late(onDone, onChunk) {
+    return run.call(this, (stats) => finish.push(() => onDone(stats)), onChunk);
+  });
+  await tl.change((now) => ({ set: { sounds: { [id]: { ...now.deltas.sounds[id], words: 'Hello' } } } }));
+  assert.equal(finish.length, 1, 'the items have not finished drawing yet');
+  tl.play();
+  tl.player.tick(500);
+  const shown = () => fx.all().find((el) => el.className === 'tk-tl-words');
+  assert.deepEqual([shown().hidden, shown().textContent], [false, 'Hello']);
+  assert.equal(elements.filter((el) => el.isOn).length, 1);
+  finish.shift()();
+  await fx.press('tl-play');
+  assert.equal(shown().hidden, true);
+  assert.equal(elements.filter((el) => el.isOn).length, 0);
 });
 
 test('the sound stops when another screen takes its place, and pauses with a presentation that waits', async (t) => {
