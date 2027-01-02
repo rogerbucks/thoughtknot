@@ -10,6 +10,7 @@
 
 .tk-views[hidden],
 .tk-view[hidden],
+.tk-view-said[hidden],
 .tk-hidden-items[hidden],
 .tk-note-screen .tk-view-more[hidden],
 .is-show .tk-views {
@@ -39,7 +40,6 @@
 }
 
 .tk-note-screen .tk-view-tab {
-  position: relative;
   flex: 0 1 auto;
   min-width: 0;
   padding: 0 10px;
@@ -77,16 +77,11 @@
   text-align: center;
 }
 
-/* The view was changed and not saved. A screen reader hears it in the name of the tab. It is on the corner of the picture and
-   takes no room, so the other tabs stay where they are. */
+/* The view was changed and not saved. A screen reader hears it in the name of the tab. */
 .tk-view-dot {
-  position: absolute;
-  inset-block-start: calc(50% - 15px);
-  inset-inline-start: 25px;
-  box-sizing: content-box;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--tk-card);
+  flex: none;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--tk-warn);
 }
@@ -109,6 +104,25 @@
 .tk-note-screen .tk-view-add {
   flex: none;
   color: var(--tk-muted);
+}
+
+.tk-view-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 20px;
+  border-top: 1px solid var(--tk-border);
+  font-size: 14px;
+}
+
+.tk-view-told {
+  margin-inline-end: 8px;
+}
+
+.tk-note-screen .tk-view-said .tk-nb {
+  min-height: 36px;
+  font-size: 14px;
 }
 
 .tk-view.is-dragged,
@@ -165,6 +179,9 @@
   background: var(--tk-base);
 }
 
+@container note-screen (min-width: 701px) {
+}
+
 @container note-screen (max-width: 700px) {
   .tk-views {
     order: 8;
@@ -183,6 +200,18 @@
 
   .tk-view.is-open {
     border-top-color: var(--tk-brand);
+  }
+
+  /* The line is above the tabs, so that they stay where the thumb is. */
+  .tk-view-said {
+    order: -1;
+    padding: 4px 12px;
+    border-top: 0;
+    border-bottom: 1px solid var(--tk-border);
+  }
+
+  .tk-note-screen .tk-view-said .tk-nb {
+    min-height: 44px;
   }
 
   .tk-note-phone {

@@ -326,39 +326,24 @@
 }
 
 /* What is on, above the items. Each chip opens its part of Options, and its cross turns it off. */
-/* What is on, at the foot of Options. */
-.tk-o-on {
-  margin-top: 12px;
-  border-top: 1px solid var(--tk-border);
-}
-
 .tk-o-chip {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  max-width: 100%;
 }
 
-.tk-o-chip .tk-nb {
-  min-width: 44px;
-}
-
-.tk-o-chip .tk-nb:first-child {
-  flex: 1;
-  justify-content: flex-start;
-  min-width: 0;
-}
-
-.tk-o-chip .tk-nb-text {
+.tk-note-sub .tk-o-chip .tk-nb-text {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* The menus for sort and filter keep their size, so that nothing jumps when a choice adds or takes away a line. */
-:is(.tk-nm-options, .tk-nm-data-order) {
-  height: min(560px, calc(100% - 140px));
+.tk-note-sub .tk-o-chip .tk-nb {
+  min-width: 0;
 }
 
-:is(.tk-nm-options, .tk-nm-data-order) > .tk-nm-body {
-  flex: 1;
+.tk-note-sub .tk-o-chip .tk-nb + .tk-nb {
+  flex: none;
+  min-width: 44px;
 }
 
 /* The colours of rules. Words on a tint keep the colour of ink, and the marks are mixed with it to stay readable. */
