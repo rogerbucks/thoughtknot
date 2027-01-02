@@ -60,8 +60,14 @@ async function start(t, more = {}) {
   return Object.assign(fx, { pressKeyed: press, choose, shown, content, ctx: fx.ws.inner() });
 }
 
-test('the facts of a record are those of the record types, with the same choices, and none is money', () => {
-  const KINDS = { text: ['text', 'textarea'], date: ['date'], percent: ['number'] };
+test('the facts of a record are those of the record types, with the same choices, including finance kinds', () => {
+  const KINDS = {
+    text: ['text', 'textarea'],
+    date: ['date'],
+    percent: ['number'],
+    money: ['number'],
+    yesno: ['boolean'],
+  };
   for (const [kind, facts] of Object.entries(FACTS_OF)) {
     const type = BUILTIN_TYPES.find((one) => one.id === kind);
     for (const [key, how] of Object.entries(facts)) {
@@ -72,13 +78,29 @@ test('the facts of a record are those of the record types, with the same choices
       if (how === 'percent') assert.equal(field.unit, '%');
     }
   }
-  for (const kind of ['spend_ongoing', 'spend_one_off', 'assets', 'contracts']) assert.ok(!(kind in FACTS_OF), kind);
+  const financeMoneyFacts = {
+    spend_ongoing: ['monthly'],
+    spend_one_off: ['amount'],
+    assets: ['value', 'debt'],
+    contracts: ['cost', 'monthly_fixed_min', 'monthly_fixed_max'],
+  };
+  for (const [kind, keys] of Object.entries(financeMoneyFacts)) {
+    assert.ok(kind in FACTS_OF, `${kind} in FACTS_OF`);
+    assert.ok(LIVE_KINDS.includes(kind), `${kind} in LIVE_KINDS`);
+    const fields = factFields([kind]);
+    for (const key of keys) {
+      const field = fields.find((one) => one.id === `*fact:${key}`);
+      assert.equal(field?.kind, 'money', `${kind}.${key} is money`);
+      assert.equal(field?.settings?.currencyFromItem, true, `${kind}.${key} has currencyFromItem`);
+    }
+  }
 });
 
 test('a live search is read strictly, and the same search is the same words', () => {
   assert.equal(liveOf(['risks', 'goals']), '*live:goals,risks');
   assert.deepEqual(readLive('*live:risks@garden'), { kinds: ['risks'], topic: 'garden' });
-  for (const bad of ['*live:', '*live:assets', '*live:risks,risks', '*live:risks@', '*live:risks@a b', 'risks', null])
+  assert.deepEqual(readLive('*live:assets'), { kinds: ['assets'], topic: null });
+  for (const bad of ['*live:', '*live:nope', '*live:risks,risks', '*live:risks@', '*live:risks@a b', 'risks', null])
     assert.equal(readLive(bad), null, String(bad));
   assert.equal(isLive('jobs'), false);
 });
@@ -109,11 +131,11 @@ test('a word that is no usual choice is one too, so it can be filtered by and is
   assert.equal(new Set(fields.map((one) => one.id)).size, fields.length);
 });
 
-test('choosing a kind of records makes a view with all of them, and money is not offered', async (t) => {
+test('choosing a kind of records makes a view with all of them, including finance kinds for Roger', async (t) => {
   const fx = await start(t);
   await fx.pressKeyed('view-add');
   await fx.pressKeyed('view-data-from');
-  assert.equal(fx.byKey('from-kind-spend_ongoing'), undefined);
+  assert.ok(fx.byKey('from-kind-spend_ongoing'));
   await fx.pressKeyed('from-kind-risks');
   const [view] = rows(fx, 'app:view');
   assert.deepEqual([view.target_container_id, view.deltas.from, view.name], ['plan', '*live:risks', 'Risks']);
@@ -255,15 +277,18 @@ test('the server takes no search that it does not know, and no fact that a recor
         deltas_json: { v: 1, layout: 'table', from },
       },
     });
-  for (const from of ['*live:assets', '*live:risks@gone', '*live:risks@plan', '*live:'])
+  for (const from of ['*live:nope', '*live:risks@gone', '*live:risks@plan', '*live:'])
     await assert.rejects(view(from), /not there any more/, from);
+  await view('*live:assets');
   await view('*live:risks@garden');
   const set = (id, values) =>
     fx.api('/api/core/research/fields/values', {
       method: 'POST',
       body: { changes: [{ node_id: id, expected_rev: fx.repo.getNode(id).rev, set: values }] },
     });
-  await assert.rejects(set('water', { '*fact:monthly': 5 }), /nothing like that/);
+  await set('water', { '*fact:monthly': 5 });
+  assert.equal(fx.content('water').monthly, 5);
+  await assert.rejects(set('frost', { '*fact:monthly': 5 }), /nothing like that/);
   await assert.rejects(set('frost', { '*fact:id': 'x' }), /nothing like that/);
   await assert.rejects(set('gate', { '*fact:status': 'open' }), /nothing like that/);
   await assert.rejects(set('frost', { '*fact:severity': 'dreadful' }), /not one of the choices/);

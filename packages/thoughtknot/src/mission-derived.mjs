@@ -11,16 +11,15 @@ import {
   detectCurrency,
   unwrapMissionRecord,
 } from './mission-derived-finance.mjs';
-import { buildOwnerEdges, resolveTodayMonth } from './mission-derived-math.mjs';
+import { buildOwnerEdges, normCurrency, resolveTodayMonth } from './mission-derived-math.mjs';
 
 function fmtCurrency(amount, currency) {
   const n = Number(amount) || 0;
   return `${currency} ${n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 
-function listRecords(stores, name) {
-  return (Array.isArray(stores[name]) ? stores[name] : []).map(unwrapMissionRecord).filter(Boolean);
-}
+const listRecords = (stores, name) =>
+  (Array.isArray(stores[name]) ? stores[name] : []).map(unwrapMissionRecord).filter(Boolean);
 
 function computeOutcomeSpecs(rawSpecs) {
   const byStatus = {};
@@ -286,12 +285,14 @@ function buildConnectionAtlas({ outcomes, strategicGoals, goals, schedule, asset
  * Pure, deterministic rollup engine computing the full `derived` payload from LIVE_MISSION_STORES.
  * Zero hardcoded personal data, zero network/disk I/O.
  */
-export function computeMissionDerived(
-  stores = {},
-  { now = new Date(), today = null, currency = null, horizonMonths = 24, cashFloor = 0 } = {},
-) {
+export function computeMissionDerived(stores = {}, opts = {}) {
+  const { now = new Date(), today = null, currency = null, primaryCurrency = null, fallbackCurrency = 'AUD' } = opts;
+  const { horizonMonths = 24, cashFloor = 0 } = opts;
   const safeStores = stores && typeof stores === 'object' ? stores : {};
-  const resolvedCurrency = currency || detectCurrency(safeStores, 'AUD');
+  const resolvedCurrency =
+    normCurrency(currency, '') ||
+    normCurrency(primaryCurrency, '') ||
+    detectCurrency(safeStores, normCurrency(fallbackCurrency, 'AUD'));
 
   const strategicOutcomes = listRecords(safeStores, 'outcomes');
   const strategicGoals = listRecords(safeStores, 'strategic_goals');
@@ -374,10 +375,8 @@ export function computeMissionDerived(
 export async function loadMissionDerivedFromAdapter(adapter, opts = {}) {
   const { preloadedStores = null, ...derivedOpts } = opts;
   const stores = preloadedStores && typeof preloadedStores === 'object' ? preloadedStores : {};
-  if (!preloadedStores) {
-    for (const storeName of deriveCollectionLists().LIVE_MISSION_STORES) {
+  if (!preloadedStores)
+    for (const storeName of deriveCollectionLists().LIVE_MISSION_STORES)
       stores[storeName] = await adapter.list({ zone: 'research', store: storeName });
-    }
-  }
   return computeMissionDerived(stores, derivedOpts);
 }

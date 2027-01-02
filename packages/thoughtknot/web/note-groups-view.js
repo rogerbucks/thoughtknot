@@ -1,11 +1,12 @@
 // The headings of groups, and the totals under a table (#3346).
 
-import { canHaveFields } from './field-values.js';
+import { canHaveFields, isEmptyValue } from './field-values.js';
 import { isFormula } from './formula-parse.js';
+import { mixedCurrencyBanner, mixedCurrencyNotesIn } from './money-groups.js';
 import { openTotalFormula } from './note-formula-jobs.js';
 import { isShownInWords } from './note-embed-line.js';
-import { fieldsFor, isShort } from './note-fields-data.js';
-import { countedIn, groupsIn, leftIn, optionsOf, setTotal } from './note-options.js';
+import { fieldsFor, isShort, rawOf } from './note-fields-data.js';
+import { countedIn, groupsIn, itemsIn, leftIn, optionsOf, setTotal } from './note-options.js';
 import { LANED, makeLanes, ownBody } from './note-lanes.js';
 import { barButton, icon, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
@@ -103,15 +104,30 @@ export function headGroups(ctx, id, body, groups) {
   if (LANED.some((mode) => body.classList.contains(`layout-body-${mode}`))) makeLanes(doc, body);
 }
 
+const SELF_WARNED = ['table', 'pivot', 'chart', 'dashboard', 'blocks', 'scatter', 'hill'];
+
 /** Puts the headings between the items of the layouts that are not a table. */
 export function showGroups(ctx) {
   for (const el of ctx.ui.treeHost.querySelectorAll?.('[data-node-id]') ?? []) {
     // What is shown in the words has them already.
     if (isShownInWords(el)) continue;
     const id = el.dataset.nodeId;
+    const body = ownBody(el);
+    if (!body) continue;
+    const isSelfWarned = SELF_WARNED.some((m) => body.classList.contains(`layout-body-${m}`));
+    const hasBanner = [...(body.children ?? [])].some((one) => one.classList?.contains('tk-mixed-currency-warning'));
+    if (!isSelfWarned && !hasBanner) {
+      const nodes = countedIn(ctx, id, itemsIn(ctx, id)).filter(canHaveFields);
+      const fields = fieldsFor(ctx, nodes);
+      const warnings = mixedCurrencyNotesIn(fields, nodes, {
+        mode: 'present',
+        hasValue: (n, f) => !isEmptyValue(rawOf(n, f)),
+      });
+      for (const warning of warnings.toReversed())
+        body.insertBefore(mixedCurrencyBanner(ctx.doc, warning), body.firstChild);
+    }
     const groups = groupsIn(ctx, id);
-    const body = groups && ownBody(el);
-    if (!body || body.classList.contains('layout-body-table')) continue;
+    if (!groups || body.classList.contains('layout-body-table')) continue;
     headGroups(ctx, id, body, groups);
   }
 }

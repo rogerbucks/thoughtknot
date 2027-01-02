@@ -1,7 +1,7 @@
 // The panel of one field: its name, kind and choices, for every note at once, and taking it away (#3346). Only the user
 // can change what a field is, so an assistant's window leads to ThoughtKnot for that.
 
-import { formulaOf, isCurrency, takesFormula } from './field-values.js';
+import { formulaOf, isCurrency, isCurrencyFromItem, takesFormula } from './field-values.js';
 import { kindInside, kindName, kindNames } from './field-words.js';
 import { usualCurrency } from './note-field-add.js';
 import { answerKinds, openFieldFormula, openFormula } from './note-formula-jobs.js';
@@ -43,6 +43,9 @@ const say = wordsFor('noteFieldSettings', {
   kind: 'Kind',
   currencyHasThree: 'A currency has three letters, such as AUD.',
   currencyShown: 'Currency, shown as {sign}',
+  currencyFromItem: 'Currency from the item',
+  currencyFallback: 'Fallback currency ({sign})',
+  currencyFromItemHint: 'Each item keeps its own currency.',
   workedOutEvery: 'Worked out on every note that has what the formula needs.',
   used: { one: 'Used on {count} note.', other: 'Used on {count} notes.' },
   usedAndChanged: {
@@ -91,7 +94,7 @@ function patchField(ctx, { id }, change) {
   return ctx.userApi()(at(ctx, id), { method: 'PATCH', body: { expected_rev: now.rev, patch: change(now) } });
 }
 
-function textRow(ctx, view, { key, label, value, save, upper = false, isBare = false }) {
+function textRow(ctx, view, { key, label, value, save, upper = false, isBare = false, allowEmpty = false }) {
   const { doc } = ctx;
   const row = mk(doc, 'label', 'tk-f-row');
   const input = mk(doc, 'input', 'tk-nm-input');
@@ -106,7 +109,7 @@ function textRow(ctx, view, { key, label, value, save, upper = false, isBare = f
     view.typed.delete(key);
     // Enter saves, and leaving the box after it has nothing more to say.
     if (next === sent) return;
-    if (next && next !== value) save((sent = next));
+    if ((next || allowEmpty) && next !== value) save((sent = next));
     else input.value = value;
   };
   input.oninput = () => {
@@ -310,8 +313,26 @@ function drawField(ctx, screen, view) {
     body.append(kinds);
     if (view.ask) body.append(renderAsk(ctx, view, field));
     if (field.kind === 'money') {
-      const { currency } = field.settings;
+      const isFromItem = isCurrencyFromItem(field);
+      const currency = field.settings.currency ?? '';
+      const toggle = () => {
+        const patch = ({ settings }) => ({ settings: { ...settings, currencyFromItem: !isFromItem } });
+        void change(ctx, view, () => patchField(ctx, field, patch));
+      };
+      body.append(
+        menuRow(doc, {
+          key: 'field-currency-from-item',
+          label: say('currencyFromItem'),
+          hint: say('currencyFromItemHint'),
+          checked: isFromItem,
+          run: toggle,
+        }),
+      );
       const save = (code) => {
+        if (isFromItem && !code) {
+          const patch = ({ settings: { currency: _drop, ...rest } }) => ({ settings: rest });
+          return void change(ctx, view, () => patchField(ctx, field, patch));
+        }
         if (isCurrency(code)) {
           const patch = ({ settings }) => ({ settings: { ...settings, currency: code } });
           return void change(ctx, view, () => patchField(ctx, field, patch));
@@ -319,8 +340,19 @@ function drawField(ctx, screen, view) {
         view.why = say('currencyHasThree');
         return view.draw();
       };
-      const label = say('currencyShown', { sign: currencySign(currency) });
-      body.append(textRow(ctx, view, { key: 'field-currency', label, value: currency, save, upper: true }));
+      const label = isFromItem
+        ? say('currencyFallback', { sign: currencySign(currency) || '—' })
+        : say('currencyShown', { sign: currencySign(currency) });
+      body.append(
+        textRow(ctx, view, {
+          key: 'field-currency',
+          label,
+          value: currency,
+          save,
+          upper: true,
+          allowEmpty: isFromItem,
+        }),
+      );
     }
     if (field.kind === 'choice') body.append(renderChoices(ctx, view, field));
     if (field.kind === 'duration' && !isWorked) body.append(renderDates(ctx, view, field));

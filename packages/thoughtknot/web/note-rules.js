@@ -3,6 +3,7 @@
 
 import { compareNumbers } from './exact-decimals.js';
 import { dayOf, exactNumber, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { currencyOfItem } from './money-groups.js';
 import { rawOf } from './note-fields-data.js';
 import { choiceName } from './known-names.js';
 import { isFact } from './record-facts.js';
@@ -267,7 +268,7 @@ export function ruleWords(rule) {
       return field.choices.find((c) => c.id === text)?.name ?? (isFact(field) ? choiceName(text) : '…');
     if (kind === 'month') return region().months()[Number(text) - 1] ?? '…';
     if (kind === 'number') {
-      if (field.kind === 'money') return region().money(text, field.settings?.currency);
+      if (field.kind === 'money') return region().money(text, currencyOfItem(field, null));
       // The number in words such as INV-2027 is part of a name, and has no thousands.
       return region().number(text, { useGrouping: isNumberKind(field.kind) });
     }

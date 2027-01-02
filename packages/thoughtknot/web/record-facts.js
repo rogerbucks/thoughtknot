@@ -1,16 +1,16 @@
 // What a record says of itself, such as how bad a risk is, as fields (#3930). A list, a board or a matrix of records can
 // then be sorted, grouped, filtered and filled in by them, like any other field. Each stays in the record itself, and not
 // among the fields of the user. The server reads them with this too, so a value is never right on one and wrong on the other.
-//
-// Money is not here. It comes with Finance, which works to the cent.
 
 import { isEmptyValue, readValue, storedNumber } from './field-values.js';
 import { choiceName, fieldName } from './known-names.js';
+import { fieldForItem } from './money-groups.js';
 import { KINDS_IN_ORDER, titleOfKind } from './record-kinds.js';
 
 const WORK = ['open', 'in_progress', 'active', 'blocked', 'watching', 'mitigating', 'done', 'closed'];
 const LEVELS = ['low', 'medium', 'high'];
 const BAD = [...LEVELS, 'critical'];
+const CURR = ['AUD', 'GBP', 'USD', 'EUR'];
 
 /** The facts that records of each kind have, by their names there. An array is a choice, with what can be chosen. */
 const WORKED = { status: WORK, owner: 'text', summary: 'text' };
@@ -56,6 +56,52 @@ export const FACTS_OF = Object.freeze({
   glossary: { category: 'text', definition: 'text' },
   sources: { ref_type: 'text', issuer: 'text', doc_date: 'date' },
   feeds: { channel: 'text', status: ['open', 'resolved', 'dismissed'], summary: 'text' },
+  spend_ongoing: {
+    vendor: 'text',
+    monthly: 'money',
+    cadence: ['weekly', 'fortnightly', 'monthly', 'quarterly', 'semi-annual', 'annual'],
+    currency: CURR,
+    start_month: 'date',
+    end_month: 'date',
+    inflow: 'yesno',
+    category: 'text',
+    status: WORK,
+    owner: 'text',
+    note: 'text',
+  },
+  spend_one_off: {
+    vendor: 'text',
+    amount: 'money',
+    currency: CURR,
+    due: 'date',
+    category: 'text',
+    status: WORK,
+    note: 'text',
+  },
+  assets: {
+    category: 'text',
+    owner: 'text',
+    value: 'money',
+    debt: 'money',
+    liquid: 'yesno',
+    currency: CURR,
+    status: ['active', 'planned', 'retired', 'archived'],
+    summary: 'text',
+  },
+  contracts: {
+    vendor: 'text',
+    counterparty: 'text',
+    start_date: 'date',
+    end_date: 'date',
+    renewal_date: 'date',
+    cost: 'money',
+    monthly_fixed_min: 'money',
+    monthly_fixed_max: 'money',
+    currency: CURR,
+    status: ['active', 'renewing', 'expired', 'terminated', 'draft'],
+    auto_renew: 'yesno',
+    summary: 'text',
+  },
 });
 
 /* eslint-disable thoughtknot/words-in-a-list -- fieldName() changes them when they are drawn */
@@ -98,6 +144,24 @@ const LABELS = {
   definition: 'Definition',
   summary: 'Summary',
   kind: 'Kind',
+  vendor: 'Vendor',
+  monthly: 'Monthly',
+  currency: 'Currency',
+  start_month: 'Start Month',
+  end_month: 'End Month',
+  inflow: 'Income / Inflow',
+  note: 'Notes',
+  amount: 'Amount',
+  value: 'Value',
+  debt: 'Debt / Residual',
+  liquid: 'Liquid Cash',
+  counterparty: 'Counterparty',
+  end_date: 'End Date',
+  renewal_date: 'Renewal Date',
+  cost: 'Annual Cost',
+  monthly_fixed_min: 'Monthly Fixed Min',
+  monthly_fixed_max: 'Monthly Fixed Max',
+  auto_renew: 'Auto-Renew',
 };
 /* eslint-enable thoughtknot/words-in-a-list */
 
@@ -186,7 +250,7 @@ function keyIn(kind, id) {
 export const canKeep = (node, field) =>
   !isFact(field) || keyIn(kindWithFacts(node), String(field?.id ?? field)) !== null;
 
-const asField = (field, choices) => ({ ...field, choices, settings: {}, isFact: true, rev: 0 });
+const asField = (field, choices) => ({ ...field, choices, settings: field.settings ?? {}, isFact: true, rev: 0 });
 
 const whenField = () => ({ ...asField({ id: WHEN, key: WHEN, name: fieldName(LABELS.when), kind: 'date' }, []), isBoth: true }); // prettier-ignore
 
@@ -199,12 +263,14 @@ export function factFields(kinds, nodes = []) {
       const isPick = Array.isArray(how);
       const had = fields.get(id);
       const values = [...new Set([...(had?.values ?? []), ...(isPick ? how : [])])];
+      const settings = { ...had?.settings, ...(how === 'money' ? { currencyFromItem: true } : {}) };
       fields.set(id, {
         id,
         key: id,
         name: fieldName(id === `${FACT}kind.need` ? LABELS.need : LABELS[key]),
         kind: isPick ? 'choice' : how,
         values,
+        settings,
       });
     }
   }
@@ -251,14 +317,14 @@ export function factToKeep(node, id, raw) {
   if (!key) return null;
   const own = idOf(key, FACTS_OF[kind][key]);
   const field = factFields([kind], [node]).find((one) => one.id === own);
-  const { fits, empty, value } = readValue(field, raw);
+  const { fits, empty, value } = readValue(fieldForItem(field, node), raw);
   if (!fits) return { key, field, value, isWrong: true };
   const was = factsOfRecord(objectOf(node.content_json))[key];
   // What is kept in a form that no cell shows would be lost without a word.
   if (was && shownFact(was) === null) return { key, field, value, isWrong: true };
   if (empty) return { key, field, value: null };
   if (Array.isArray(was) && typeof value === 'string') return { key, field, value: asList(value) };
-  return { key, field, value: field.kind === 'percent' ? storedNumber(value) : value };
+  return { key, field, value: field.kind === 'percent' || field.kind === 'money' ? storedNumber(value) : value };
 }
 
 /** What a record says that it belongs to or needs, as names that a record keeps the id of another one under. */

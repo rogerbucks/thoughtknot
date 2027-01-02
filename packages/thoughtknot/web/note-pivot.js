@@ -1,9 +1,10 @@
 // The totals of a note by two of its fields (#3488): which fields, and what is in each number. All of it is worked out from
 // the items that show, each time. Only the choice of fields is kept, in the options of the note, and never a total.
 
-import { canHaveFields, isNumberKind } from './field-values.js';
+import { canHaveFields, isCurrencyFromItem, isEmptyValue, isNumberKind } from './field-values.js';
 import { renderPivotLayout, totalName } from './layout-pivot.js';
-import { fieldsFor, isShort } from './note-fields-data.js';
+import { currenciesIn, mixedCurrencyBanner, mixedCurrencyNote } from './money-groups.js';
+import { fieldsFor, isShort, rawOf } from './note-fields-data.js';
 import { TAGS, groupsOf, partsFor } from './note-groups.js';
 import { countedIn, optionsOf, setOptions } from './note-options.js';
 import { CHECKED } from './note-rules.js';
@@ -103,7 +104,12 @@ export function pivotRows(pivot, nodes) {
   const inside = across
     ? lines.slice(0, -1).flatMap(({ cells }) => cells.slice(0, -1))
     : lines.slice(0, -1).map(({ cells }) => cells[0]);
-  const most = Math.max(0, ...inside.map((cell) => Math.abs(cell?.size ?? 0)));
+  const isMixed = Boolean(
+    pivot.of &&
+    isCurrencyFromItem(pivot.of) &&
+    currenciesIn(pivot.of, nodes, undefined, (n, f) => !isEmptyValue(rawOf(n, f))).length > 1,
+  );
+  const most = isMixed ? 0 : Math.max(0, ...inside.map((cell) => Math.abs(cell?.size ?? 0)));
   for (const cell of inside) if (cell) cell.shade = most > 0 ? Math.abs(cell.size ?? 0) / most : 0;
   return { lines, columns: shown.columns.map(({ name }) => name), counts: [rows.length, columns.length] };
 }
@@ -195,5 +201,8 @@ export function renderPivot(ctx, note, { items: places }, nodesById) {
     cells: line.cells.map((cell) => cell && { ...cell, count: cell.nodes.length }),
   }));
   const notes = notesFor(pivot, nodes, counts);
-  return renderPivotLayout(doc, { ...data, columns, rows, notes, open }, { callbacks });
+  const out = renderPivotLayout(doc, { ...data, columns, rows, notes, open }, { callbacks });
+  const warning = pivot.of && mixedCurrencyNote(pivot.of, nodes, { hasValue: (n, f) => !isEmptyValue(rawOf(n, f)) });
+  if (warning) out.insertBefore(mixedCurrencyBanner(doc, warning), out.firstChild);
+  return out;
 }

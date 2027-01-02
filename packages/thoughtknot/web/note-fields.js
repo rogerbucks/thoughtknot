@@ -3,6 +3,7 @@
 
 import { canHaveFields, formulaOf, isNumberKind, readValue } from './field-values.js';
 import { thisIsNotFit } from './field-words.js';
+import { currencyOfItem, fieldForItem } from './money-groups.js';
 import { renderAddField } from './note-field-add.js';
 import { openFieldPanel } from './note-field-settings.js';
 import { openFieldFormula, openFormula } from './note-formula-jobs.js';
@@ -185,8 +186,8 @@ function renderAnswer(ctx, node, field) {
   const { doc, screen } = ctx;
   const { wrap, name } = frameOf(ctx, node, field);
   const raw = rawOf(node, field);
-  const { fits } = readValue(field, raw);
-  const text = fits ? inWords(field, raw) : '';
+  const { fits } = readValue(fieldForItem(field, node), raw);
+  const text = fits ? inWords(field, raw, node) : '';
   const b = panelButton(screen, doc, `value-${field.id}`, 'formula', {
     label: text ? say('changeFormula', { name: field.name, value: text }) : say('changeNoAnswer', { name: field.name }),
     text: text || (fits ? say('empty') : say('noAnswer')),
@@ -222,15 +223,16 @@ function renderOne(ctx, node, field) {
   if (formulaOf(field) || (hasFormula(node, field) && !local.fieldDrafts.has(draftKey(ctx, node, field))))
     return renderAnswer(ctx, node, field);
   const raw = rawOf(node, field);
-  const saved = boxValue(field, raw);
+  const own = fieldForItem(field, node);
+  const saved = boxValue(field, raw, node);
   const draft = local.fieldDrafts.get(draftKey(ctx, node, field));
-  const fits = readValue(field, raw).fits;
+  const fits = readValue(own, raw).fits;
   const { wrap, name } = frameOf(ctx, node, field);
   // A date box takes only whole dates, and shows anything else as empty. So that stays text.
   const isRaw = field.kind === 'date' && Boolean(draft?.text) && !/^\d{4,}-\d\d-\d\d$/.test(draft.text);
   const made = makeBox(doc, field, saved, fits && !isRaw);
   const { box } = made;
-  if (!made.isPick) made.reading = readingLine(doc, field, box);
+  if (!made.isPick) made.reading = readingLine(doc, own, box);
   box.dataset.k = `value-${field.id}`;
   box.setAttribute('aria-label', field.name);
   bindBox(ctx, node, field, made);
@@ -239,7 +241,7 @@ function renderOne(ctx, node, field) {
   made.reading?.show();
   const unit = (text) => mk(doc, 'span', 'tk-f-unit', text);
   wrap.append(name);
-  if (field.kind === 'money') wrap.append(unit(currencySign(field.settings.currency)));
+  if (field.kind === 'money') wrap.append(unit(currencySign(currencyOfItem(field, node))));
   wrap.append(box);
   if (field.kind === 'percent') wrap.append(unit('%'));
   if (field.kind === 'duration') wrap.append(unit(say('days', { count: Number(box.value) })));

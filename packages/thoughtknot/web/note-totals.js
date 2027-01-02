@@ -1,9 +1,18 @@
 // Totals under the columns of a table and beside the headings of groups (#3346). They cover the items that show.
 
 import { compareNumbers, over, plus, sumOf } from './exact-decimals.js';
-import { Mistake, canHaveFields, currencyDigits, dateOf, isNumberKind, readValue } from './field-values.js';
+import {
+  Mistake,
+  canHaveFields,
+  currencyDigits,
+  dateOf,
+  isCurrencyFromItem,
+  isNumberKind,
+  readValue,
+} from './field-values.js';
 import { totalOver } from './field-answers.js';
 import { isFormula } from './formula-parse.js';
+import { currencyOfItem, orderCurrencies } from './money-groups.js';
 import { inWords } from './note-fields-data.js';
 import { CHECKED, keyFor } from './note-rules.js';
 import { region } from './region.js';
@@ -122,6 +131,24 @@ export function totalOf(field, kind, items, fields = []) {
   if (field.kind === 'date') {
     const days = fits.map(([, key]) => key.value).sort((a, b) => a - b);
     return { text: inWords(field, dateOf(kind === 'lowest' ? days[0] : days.at(-1))), leftOut };
+  }
+  if (isCurrencyFromItem(field) && ['sum', 'average', 'middle', 'lowest', 'highest'].includes(kind)) {
+    const grouped = Map.groupBy(fits, ([node]) => currencyOfItem(field, node));
+    const totalLeftOut = leftOut + (grouped.get('')?.length ?? 0);
+    const currencies = orderCurrencies([...grouped.keys()]);
+    const byCurrency = {};
+    for (const cur of currencies) {
+      const groupVals = grouped.get(cur).map(([, key]) => key.value);
+      const val = ofNumbers({ ...field, settings: { ...field.settings, currency: cur } }, groupVals, kind);
+      byCurrency[cur] = { text: region().money(val, cur), size: Number(val), raw: val };
+    }
+    return {
+      text: currencies.map((c) => byCurrency[c].text).join(' · '),
+      leftOut: totalLeftOut,
+      currencies,
+      byCurrency,
+      ...(currencies.length === 1 ? { size: Number(byCurrency[currencies[0]].raw), currency: currencies[0] } : {}),
+    };
   }
   const total = ofNumbers(
     field,

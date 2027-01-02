@@ -13,6 +13,8 @@ import {
   extractProposalInputs,
 } from './mcp-data-tools-helpers.mjs';
 import { FINANCE_SUMS } from './ai-tool-jobs.mjs';
+import { primaryFinanceCurrency } from './language-settings.mjs';
+import { stripFinanceFromDerived } from './leave-out.mjs';
 import { repeatsCheckedRecord } from './checked-records.mjs';
 import { startOf, versionOf } from './core-repo-several.mjs';
 import { DATA_MCP_TOOLS } from './mcp-data-tools-schema.mjs';
@@ -184,8 +186,17 @@ async function handleGetDerived(id, args, ctx) {
   for (const col of deriveCollectionLists().LIVE_MISSION_STORES) {
     missionStores[col] = await readLiveOrLocalList(ctx, ZONE, col, null);
   }
-  const derived = computeMissionDerived(missionStores, { today: args.today ? String(args.today) : null, cashFloor });
   const isWithoutFinance = Boolean(ctx.leaveOut?.includes('finance'));
+  const { currency: primaryCurrency, fallback: fallbackCurrency } = isWithoutFinance
+    ? { currency: null, fallback: 'AUD' }
+    : primaryFinanceCurrency(ctx.appSettings);
+  const rawDerived = computeMissionDerived(missionStores, {
+    today: args.today ? String(args.today) : null,
+    cashFloor,
+    primaryCurrency,
+    fallbackCurrency,
+  });
+  const derived = isWithoutFinance ? stripFinanceFromDerived(rawDerived) : rawDerived;
   let keys = Object.keys(derived).filter((key) => !isWithoutFinance || !FINANCE_SUMS.includes(key));
   if (hasSectionFilter) {
     if (args.sections != null && !Array.isArray(args.sections)) {
@@ -197,6 +208,9 @@ async function handleGetDerived(id, args, ctx) {
     for (const k of keys) {
       if (!Object.prototype.hasOwnProperty.call(derived, k))
         throw new Refusal('schema', `Unknown derived section: ${k}`);
+      if (isWithoutFinance && FINANCE_SUMS.includes(k)) {
+        throw new Refusal('forbidden', "Finance isn't included.");
+      }
     }
   }
   const selected = Object.fromEntries(keys.map((k) => [k, derived[k]]));
@@ -218,6 +232,8 @@ async function handleGetDerived(id, args, ctx) {
   return okRes(id, outText, sc);
 }
 
+const pick = (obj, keys) => Object.fromEntries(keys.map((k) => [k, obj[k]]));
+
 function handleListTypes(id, args, ctx) {
   const scope = ctx?.scope || null;
   const detail = parseDetail(args.detail);
@@ -233,28 +249,10 @@ function handleListTypes(id, args, ctx) {
         scope?.isExternal ? v.researchScoped === true && v.stores.every((s) => isCollectionAllowed(scope, s)) : true,
       )
     : [];
-  const types =
-    detail === 'full'
-      ? rawTypes
-      : rawTypes.map(({ id: tid, label, group, writable, liveMission, trusted }) => ({
-          id: tid,
-          label,
-          group,
-          writable,
-          liveMission,
-          trusted,
-        }));
-  const views =
-    detail === 'full'
-      ? rawViews
-      : rawViews.map(({ id: vid, label, group, researchScoped, publishable, supportsNotes }) => ({
-          id: vid,
-          label,
-          group,
-          researchScoped,
-          publishable,
-          supportsNotes,
-        }));
+  const typeKeys = ['id', 'label', 'group', 'writable', 'liveMission', 'trusted'];
+  const viewKeys = ['id', 'label', 'group', 'researchScoped', 'publishable', 'supportsNotes'];
+  const types = detail === 'full' ? rawTypes : rawTypes.map((t) => pick(t, typeKeys));
+  const views = detail === 'full' ? rawViews : rawViews.map((v) => pick(v, viewKeys));
   const text = formatTypesText(types, views, detail, includeViews);
   return okRes(id, text, {
     zone: ZONE,

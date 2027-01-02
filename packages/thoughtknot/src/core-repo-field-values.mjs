@@ -93,7 +93,8 @@ function partFacts(node, set) {
   for (const one of Object.entries(set)) (isFact(one[0]) ? facts : rest).push(one);
   const content = parse(node.content_json);
   const kept = facts.map(([id, raw]) => {
-    const fact = raw === null || ['string', 'number'].includes(typeof raw) ? factToKeep(node, id, raw) : null;
+    const fact =
+      raw === null || ['string', 'number', 'boolean'].includes(typeof raw) ? factToKeep(node, id, raw) : null;
     if (!fact) throw new Refusal('schema', `"${node.title || node.id}" has nothing like that to fill in.`);
     if (fact.isWrong) throw new Refusal('schema', `"${fact.value}" ${NOT_A[fact.field.kind] ?? NOT_A.text}.`);
     return [fact.key, fact.value];

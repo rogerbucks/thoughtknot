@@ -17,12 +17,16 @@ import { listReview } from '../src/core-repo-review.mjs';
 import { compactRevisions, logRevision } from '../src/core-revisions.mjs';
 import { listDrafts, putDraft } from '../src/kept-drafts.mjs';
 import { addReminder, listReminders } from '../src/reminders.mjs';
-import { answerWithout } from '../src/leave-out.mjs';
+import { languageSettings } from '../src/language-settings.mjs';
+import { answerWithout, withoutParts } from '../src/leave-out.mjs';
 import { ROWS } from '../src/leave-out-rows.mjs';
 import { guardChanges, hideBehindViews } from '../src/leave-out-views.mjs';
 import { needsWithoutTables } from '../src/only-for-user.mjs';
+import { FINANCE_SUMS } from '../src/ai-tool-jobs.mjs';
+import { handleDataToolCall } from '../src/mcp-data-tools.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { resolveMcpScope } from '../src/mcp-scope.mjs';
+import { Refusal } from '../src/schema.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { contentTables, fillVault } from './full-vault-fixture.mjs';
 
@@ -54,7 +58,7 @@ function start(t, options = {}) {
     prepare(own.db, ['finance']);
     return own.db;
   };
-  return { dir, handler, repo, researchDb, call, connect };
+  return { dir, handler, coordinator, repo, researchDb, call, connect };
 }
 
 test('a table that nobody has thought about is empty for an AI without Finance', (t) => {
@@ -645,4 +649,392 @@ test('a record keeps its own word for what its row is not named after (#3930)', 
   await kept.create({ store: 'goals', payload: { id: 'dig', title: 'Dig' } });
   repo.updateNode('dig', repo.getNode('dig').rev, { title: 'Dig deep' }, HUMAN);
   assert.equal((await kept.get({ store: 'goals', id: 'dig' })).payload.title, 'Dig deep');
+});
+
+test('an AI without Finance is blocked from finance records, finance_topics, *live: queries, *fact: values, view_overrides, and derived sums (#3930)', async (t) => {
+  const { handler, coordinator, repo, researchDb, call } = start(t);
+  const { missionAdapter: kept } = coordinator;
+  const seed = async (store, id, payload) => kept.create({ store, payload: { id, topic: 'garden', ...payload } });
+  await seed('spend_ongoing', 'power', { title: 'Power bill', monthly: 21501 });
+  await seed('spend_one_off', 'solar', { title: 'Solar panel', amount: 34123 });
+  await seed('assets', 'savings', { title: 'Savings account', value: 12567, debt: 0, liquid: true });
+  await seed('contracts', 'lease-svc', { title: 'Lease svc', cost: 48912 });
+  await seed('goals', 'goal-1', { title: 'Plant orchard', status: 'active' });
+  await seed('risks', 'risk-1', { title: 'Frost risk', severity: 'high' });
+
+  // Note inside finance_topics.
+  const finTopic = { properties_json: { _legacy_collection: 'topics', _legacy_id: 'vault-fin' } };
+  repo.createNode({ id: 'vault-fin', role: 'container', kind: 'topics', title: 'Secret Nest', topic: 'vault-fin', ...finTopic }, HUMAN); // prettier-ignore
+  setFinanceTopics(researchDb, ['vault-fin'], [{ id: 'vault-fin', title: 'Secret Nest' }]);
+  repo.createNode({ id: 'fin-note', role: 'element', kind: 'items', title: 'Tax folder', topic: 'vault-fin' }, HUMAN);
+
+  // Finance *fact: value, finance-only field, and a container formula summing finance + non-finance children.
+  setFieldValues(repo, { changes: [{ node_id: 'power', expected_rev: repo.getNode('power').rev, set: { '*fact:monthly': 45678 } }] }, HUMAN); // prettier-ignore
+  const finOnlyField = createField(researchDb, { name: 'FolioCost', kind: 'number' }, HUMAN);
+  setFieldValues(repo, { changes: [{ node_id: 'power', expected_rev: repo.getNode('power').rev, set: { [finOnlyField.id]: 88812 } }] }, HUMAN); // prettier-ignore
+  const [fee, sum] = ['Fee', 'Sum'].map((name) => createField(researchDb, { name, kind: 'number' }, HUMAN).id);
+  repo.createNode({ id: 'box', role: 'container', kind: 'note', title: 'Budget box', topic: 'garden' }, HUMAN);
+  repo.createNode({ id: 'twig', role: 'element', kind: 'note', title: 'Twig', topic: 'garden' }, HUMAN);
+  for (const child of ['twig', 'power']) {
+    repo.createPlacement({ id: `box>${child}`, parent_id: 'box', child_id: child, order_idx: 0 }, HUMAN);
+  }
+  setFieldValues(repo, { changes: [{ node_id: 'twig', expected_rev: repo.getNode('twig').rev, set: { [fee]: 50 } }] }, HUMAN); // prettier-ignore
+  setFieldValues(repo, { changes: [{ node_id: 'power', expected_rev: repo.getNode('power').rev, set: { [fee]: 90012 } }] }, HUMAN); // prettier-ignore
+  setFieldValues(repo, { changes: [{ node_id: 'box', expected_rev: repo.getNode('box').rev, set: { [sum]: '=SUM(inside [Fee])' } }] }, HUMAN); // prettier-ignore
+
+  const voPlain = repo.createViewOverride(
+    { target_container_id: 'plain', owner_id: 'app:options', deltas_json: { zoom: 1 } },
+    HUMAN,
+  );
+  const financeRows = [
+    ['spend_ongoing', 'power', 'Power bill'],
+    ['spend_one_off', 'solar', 'Solar panel'],
+    ['assets', 'savings', 'Savings account'],
+    ['contracts', 'lease-svc', 'Lease svc'],
+  ];
+
+  // 1. Without finance: cannot read finance records or notes inside finance_topics.
+  for (const [col, id, secret] of financeRows) {
+    const got = await call('thoughtknot_get', { collection: col, id });
+    assert.equal(got.result.isError, true, col);
+    assert.doesNotMatch(got.text, new RegExp(`${secret}|${id}`));
+    const listed = await call('thoughtknot_list', { collection: col });
+    assert.deepEqual(listed.result.structuredContent?.records ?? [], [], col);
+    assert.doesNotMatch(listed.text, new RegExp(`${secret}|${id}`));
+    const nodeRes = await call('thoughtknot_core_request', { path: `/nodes/${id}` });
+    assert.equal(nodeRes.result.structuredContent.ok, false, id);
+    assert.doesNotMatch(nodeRes.text, new RegExp(secret));
+    const kindRes = await call('thoughtknot_core_request', { path: `/nodes?kind=${col}` });
+    assert.deepEqual(kindRes.result.structuredContent?.data?.nodes ?? [], [], col);
+    assert.doesNotMatch(kindRes.text, new RegExp(secret));
+  }
+  const topicNoteGet = await call('thoughtknot_get', { collection: 'items', id: 'fin-note' });
+  assert.equal(topicNoteGet.result.isError, true);
+  assert.doesNotMatch(topicNoteGet.text, /Tax folder|Secret Nest/);
+  const topicNoteList = await call('thoughtknot_list', { collection: 'items' });
+  assert.doesNotMatch(topicNoteList.text, /fin-note|Tax folder/);
+  const topicNode = await call('thoughtknot_core_request', { path: '/nodes/fin-note' });
+  assert.equal(topicNode.result.structuredContent.ok, false);
+  assert.doesNotMatch(topicNode.text, /Tax folder/);
+  const topicFilter = await call('thoughtknot_core_request', { path: '/nodes?topic=vault-fin' });
+  assert.deepEqual(topicFilter.result.structuredContent.data.nodes, []);
+  assert.doesNotMatch(topicFilter.text, /Tax folder|Secret Nest/);
+
+  // 2. Without finance: cannot query pure or mixed *live: lists via thoughtknot_core_query or thoughtknot_core_request.
+  const liveSpecs = ['*live:assets', '*live:goals,assets', '*live:risks,contracts@garden'];
+  for (const live of liveSpecs) {
+    for (const query of [live, { from: live }]) {
+      const qRes = await call('thoughtknot_core_query', { query });
+      assert.equal(qRes.result.isError, true, JSON.stringify(query));
+      assert.doesNotMatch(qRes.text, /Savings|Lease|Quokka|Power|Solar/);
+    }
+    const getLive = await call('thoughtknot_core_request', { path: `/nodes?from=${encodeURIComponent(live)}` });
+    assert.equal(getLive.result.isError, true, live);
+    assert.doesNotMatch(getLive.text, /Savings|Lease|Quokka/);
+    for (const body of [{ query: { from: live } }, { from: live }, { query: live }]) {
+      const postLive = await call('thoughtknot_core_request', { method: 'POST', path: '/nodes/query', body });
+      assert.equal(postLive.result.isError, true, JSON.stringify(body));
+      assert.doesNotMatch(postLive.text, /Savings|Lease|Quokka/);
+    }
+  }
+
+  // 3. Without finance: cannot read finance *fact: values, finance-only fields, or finance totals.
+  const nodesList = await call('thoughtknot_core_request', { path: '/nodes?limit=200' });
+  assert.doesNotMatch(nodesList.text, /45678|34123|12567|48912|90062|88812/);
+  const boxNode = await call('thoughtknot_core_request', { path: '/nodes/box' });
+  assert.match(boxNode.text, /50/);
+  assert.doesNotMatch(boxNode.text, /90062|90012|45678/);
+  const fieldsList = await call('thoughtknot_core_request', { path: '/fields' });
+  assert.doesNotMatch(fieldsList.text, /FolioCost|88812|45678/);
+
+  // 4. Without finance: cannot create/update/delete finance records, *fact:monthly values, or finance *live: view_overrides.
+  for (const [col, id] of financeRows) {
+    const proposed = await call('thoughtknot_propose_record', {
+      collection: col,
+      record: { id: `ai-${col}`, name: `AI ${col}`, topic: 'garden' },
+    });
+    assert.equal(proposed.result.isError, true, col);
+    assert.equal(repo.getNode(`ai-${col}`), null);
+
+    const posted = await call('thoughtknot_core_request', {
+      method: 'POST',
+      path: '/nodes',
+      body: { id: `core-${col}`, role: 'element', kind: col, title: `Core ${col}`, topic: 'garden' },
+    });
+    assert.equal(posted.result.isError, true, col);
+    assert.equal(repo.getNode(`core-${col}`), null);
+
+    const before = repo.getNode(id);
+    const patched = await call('thoughtknot_core_request', {
+      method: 'PATCH',
+      path: `/nodes/${id}`,
+      body: { expected_rev: before.rev, patch: { title: 'Changed' } },
+    });
+    assert.equal(patched.result.structuredContent.ok, false, id);
+    assert.deepEqual(repo.getNode(id), before);
+
+    const deleted = await call('thoughtknot_core_request', {
+      method: 'DELETE',
+      path: `/nodes/${id}`,
+      body: { expected_rev: before.rev },
+    });
+    assert.equal(deleted.result.structuredContent.ok, false, id);
+    assert.ok(repo.getNode(id));
+  }
+
+  const factSetPlain = await call('thoughtknot_core_request', {
+    method: 'POST',
+    path: '/fields/values',
+    body: { changes: [{ node_id: 'plain', expected_rev: repo.getNode('plain').rev, set: { '*fact:monthly': 999 } }] },
+  });
+  assert.equal(factSetPlain.result.isError, true);
+  const powerRevBefore = repo.getNode('power').rev;
+  const factSetPower = await call('thoughtknot_core_request', {
+    method: 'POST',
+    path: '/fields/values',
+    body: { changes: [{ node_id: 'power', expected_rev: powerRevBefore, set: { '*fact:monthly': 999 } }] },
+  });
+  assert.equal(factSetPower.result.isError, true);
+  assert.match(repo.getNode('power').content_json, /45678/);
+
+  for (const live of liveSpecs) {
+    for (const deltas_json of [{ from: live }, JSON.stringify({ from: live })]) {
+      const voPost = await call('thoughtknot_core_request', {
+        method: 'POST',
+        path: '/view-overrides',
+        body: { target_container_id: 'plain', owner_id: 'app:options', deltas_json },
+      });
+      assert.equal(voPost.result.isError, true, String(deltas_json));
+      const voPatch = await call('thoughtknot_core_request', {
+        method: 'PATCH',
+        path: `/view-overrides/${voPlain.id}`,
+        body: { expected_rev: 1, patch: { deltas_json } },
+      });
+      assert.equal(voPatch.result.isError, true, String(deltas_json));
+    }
+  }
+  const savedVoPlain = researchDb.db.prepare('SELECT deltas_json FROM view_overrides WHERE id = ?').pluck().get(voPlain.id); // prettier-ignore
+  assert.deepEqual(JSON.parse(savedVoPlain), { zoom: 1 });
+
+  // 5. Without finance: FINANCE_SUMS are refused, connection_atlas.lenses.money is empty, and handleDataToolCall throws Refusal('forbidden').
+  for (const section of FINANCE_SUMS) {
+    const sumRes = await call('thoughtknot_get_derived', { section });
+    assert.equal(sumRes.result.isError, true, section);
+    assert.doesNotMatch(sumRes.text, /45678|34123|12567|48912/);
+  }
+  const derivedAll = await call('thoughtknot_get_derived', { detail: 'full' });
+  assert.equal(derivedAll.result.isError, undefined, derivedAll.text);
+  for (const section of FINANCE_SUMS) {
+    assert.equal(derivedAll.result.structuredContent.sections.includes(section), false, section);
+  }
+  assert.doesNotMatch(derivedAll.text, /45678|34123|12567|48912/);
+  const moneyLens = derivedAll.result.structuredContent.derived.connection_atlas.lenses.money;
+  assert.deepEqual(moneyLens.nodes, []);
+  assert.deepEqual(moneyLens.gaps, []);
+
+  const atlasOnly = await call('thoughtknot_get_derived', { section: 'connection_atlas' });
+  assert.equal(atlasOnly.result.isError, undefined, atlasOnly.text);
+  assert.deepEqual(atlasOnly.result.structuredContent.derived.connection_atlas.lenses.money.nodes, []);
+  assert.deepEqual(atlasOnly.result.structuredContent.derived.connection_atlas.lenses.money.gaps, []);
+
+  const directCtx = { sqlcipherAdapter: kept, store: handler.store };
+  await assert.rejects(
+    () => handleDataToolCall(1, 'thoughtknot_get_derived', { section: 'assets' }, { ...directCtx, leaveOut: ['finance'] }), // prettier-ignore
+    (err) => err instanceof Refusal && err.code === 'forbidden',
+  );
+
+  // 6. Granted finance: all reads, queries, *fact: values, view_overrides, FINANCE_SUMS, and connection_atlas work cleanly.
+  for (const [col, id, secret] of financeRows) {
+    const got = await call('thoughtknot_get', { collection: col, id }, {});
+    assert.equal(got.result.isError, undefined, got.text);
+    assert.match(got.text, new RegExp(secret));
+    const listed = await call('thoughtknot_list', { collection: col }, {});
+    assert.ok(
+      listed.result.structuredContent.records.some((r) => r.id === id),
+      col,
+    );
+    assert.match((await call('thoughtknot_core_request', { path: `/nodes/${id}` }, {})).text, new RegExp(secret));
+  }
+  assert.match((await call('thoughtknot_get', { collection: 'items', id: 'fin-note' }, {})).text, /Tax folder/);
+  const qAssets = await call('thoughtknot_core_query', { query: 'kind:assets limit:10', grammar: 'kv_v1' }, {});
+  assert.match(qAssets.text, /Savings account/);
+  const qMixed = await call(
+    'thoughtknot_core_request',
+    { method: 'POST', path: '/nodes/query', body: { query: { where: [{ field: 'kind', op: 'in', value: ['goals', 'assets'] }], limit: 10 } } }, // prettier-ignore
+    {},
+  );
+  assert.match(qMixed.text, /Plant orchard/);
+  assert.match(qMixed.text, /Savings account/);
+  assert.match((await call('thoughtknot_core_request', { path: '/nodes/box' }, {})).text, /90062/);
+  assert.match((await call('thoughtknot_core_request', { path: '/fields' }, {})).text, /FolioCost/);
+
+  const madeAsset = await call(
+    'thoughtknot_propose_record',
+    { collection: 'assets', record: { id: 'bond', name: 'Treasury bond', value: 2000, topic: 'garden' } },
+    {},
+  );
+  assert.equal(madeAsset.result.isError, undefined, madeAsset.text);
+  const bondRev = repo.getNode('bond').rev;
+  const patchedBond = await call(
+    'thoughtknot_core_request',
+    { method: 'PATCH', path: '/nodes/bond', body: { expected_rev: bondRev, patch: { title: 'Updated bond' } } },
+    {},
+  );
+  assert.equal(patchedBond.result.structuredContent.ok, true);
+  const updatedFact = await call(
+    'thoughtknot_core_request',
+    {
+      method: 'POST',
+      path: '/fields/values',
+      body: {
+        changes: [{ node_id: 'power', expected_rev: repo.getNode('power').rev, set: { '*fact:monthly': 5100 } }],
+      },
+    },
+    {},
+  );
+  assert.equal(updatedFact.result.structuredContent.ok, true, updatedFact.text);
+  assert.match(repo.getNode('power').content_json, /5100/);
+
+  const voCreated = await call(
+    'thoughtknot_core_request',
+    {
+      method: 'POST',
+      path: '/view-overrides',
+      body: { target_container_id: 'plain', owner_id: 'app:custom', deltas_json: { from: '*live:goals,assets' } },
+    },
+    {},
+  );
+  assert.equal(voCreated.result.structuredContent.ok, true, voCreated.text);
+  const voId = voCreated.result.structuredContent.data.view_override.id;
+  const voPatched = await call(
+    'thoughtknot_core_request',
+    {
+      method: 'PATCH',
+      path: `/view-overrides/${voId}`,
+      body: { expected_rev: 1, patch: { deltas_json: JSON.stringify({ from: '*live:risks,contracts@garden' }) } },
+    },
+    {},
+  );
+  assert.equal(voPatched.result.structuredContent.ok, true, voPatched.text);
+
+  const deletedBond = await call(
+    'thoughtknot_core_request',
+    { method: 'DELETE', path: '/nodes/bond', body: { expected_rev: repo.getNode('bond').rev } },
+    {},
+  );
+  assert.equal(deletedBond.result.structuredContent.ok, true);
+  assert.equal(repo.getNode('bond'), null);
+
+  for (const section of FINANCE_SUMS) {
+    const sumRes = await call('thoughtknot_get_derived', { section }, {});
+    assert.equal(sumRes.result.isError, undefined, `${section}: ${sumRes.text}`);
+  }
+  const derivedGranted = await call('thoughtknot_get_derived', { section: 'connection_atlas' }, {});
+  assert.ok(derivedGranted.result.structuredContent.derived.connection_atlas.lenses.money.nodes.length > 0);
+  const directGranted = await handleDataToolCall(1, 'thoughtknot_get_derived', { section: 'assets' }, directCtx);
+  assert.ok(directGranted.result.structuredContent.derived.assets);
+});
+
+test('external-research scope remains fail-closed against finance collections, finance_topics, and core/derived tools (#3930)', async (t) => {
+  assert.throws(
+    () => resolveMcpScope({ profile: 'external-research', topics: ['garden'], collections: ['assets'], clientId: 'ExternalAI' }), // prettier-ignore
+    (err) => err instanceof Refusal && err.code === 'forbidden',
+  );
+  const scope = resolveMcpScope({ profile: 'external-research', topics: ['garden'], clientId: 'ExternalAI' });
+  const { coordinator, handler, repo, researchDb, call } = start(t, { scope });
+  const { missionAdapter: kept } = coordinator;
+  await kept.create({ store: 'spend_ongoing', payload: { id: 'power', title: 'Power bill', monthly: 215, topic: 'garden' } }); // prettier-ignore
+  await kept.create({ store: 'spend_one_off', payload: { id: 'solar', title: 'Solar panel', amount: 3400, topic: 'garden' } }); // prettier-ignore
+  await kept.create({ store: 'assets', payload: { id: 'savings', title: 'Savings account', value: 12500, topic: 'garden' } }); // prettier-ignore
+  await kept.create({ store: 'contracts', payload: { id: 'lease-svc', title: 'Lease svc', cost: 480, topic: 'garden' } }); // prettier-ignore
+  const finTopic = { properties_json: { _legacy_collection: 'topics', _legacy_id: 'vault-fin' } };
+  repo.createNode({ id: 'vault-fin', role: 'container', kind: 'topics', title: 'Secret Nest', topic: 'vault-fin', ...finTopic }, HUMAN); // prettier-ignore
+  setFinanceTopics(researchDb, ['vault-fin'], [{ id: 'vault-fin', title: 'Secret Nest' }]);
+  repo.createNode({ id: 'fin-note', role: 'element', kind: 'items', title: 'Tax folder', topic: 'vault-fin' }, HUMAN);
+
+  for (const [col, id, secret] of [
+    ['spend_ongoing', 'power', 'Power bill'],
+    ['spend_one_off', 'solar', 'Solar panel'],
+    ['assets', 'savings', 'Savings account'],
+    ['contracts', 'lease-svc', 'Lease svc'],
+  ]) {
+    const listed = await call('thoughtknot_list', { collection: col }, {});
+    assert.equal(listed.result.isError, true, col);
+    assert.doesNotMatch(listed.text, new RegExp(secret));
+    const got = await call('thoughtknot_get', { collection: col, id }, {});
+    assert.equal(got.result.isError, true, id);
+    assert.doesNotMatch(got.text, new RegExp(secret));
+  }
+  const searchSavings = await call('thoughtknot_search', { query: 'Savings' }, {});
+  assert.equal(searchSavings.result.structuredContent.count, 0);
+  assert.deepEqual(searchSavings.result.structuredContent.results, []);
+  const searchTopic = await call('thoughtknot_search', { query: 'Tax folder' }, {});
+  assert.equal(searchTopic.result.structuredContent.count, 0);
+  assert.deepEqual(searchTopic.result.structuredContent.results, []);
+  assert.equal((await call('thoughtknot_get', { collection: 'items', id: 'fin-note' }, {})).result.isError, true);
+
+  for (const [tool, args] of [
+    ['thoughtknot_get_derived', { section: 'assets' }],
+    ['thoughtknot_core_query', { query: { limit: 10 } }],
+    ['thoughtknot_core_request', { path: '/nodes?limit=50' }],
+    ['thoughtknot_propose_record', { collection: 'assets', record: { id: 'x', name: 'X' } }],
+  ]) {
+    const raw = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }, {}); // prettier-ignore
+    assert.ok(raw.error || raw.result?.isError, tool);
+    assert.doesNotMatch(JSON.stringify(raw), /Savings|Power|Solar|Lease|Tax folder/);
+  }
+});
+
+test('leaveOut finance ignores financeCurrency in appSettings and withoutParts strips crunch gates, scenario_assumptions, and money lens without mutating', async (t) => {
+  const { dir, coordinator, handler } = start(t);
+  const configDir = path.join(dir, 'config');
+  languageSettings(configDir, {
+    region: { currency: 'GBP', financeCurrency: 'USD' },
+    device: { language: 'en-GB' },
+  });
+  const { missionAdapter: kept } = coordinator;
+  await kept.create({ store: 'assets', payload: { id: 'a1', title: 'Cash', category: 'cash', currency: 'USD', gross_value: 100, debt: 0, liquid: true } }); // prettier-ignore
+  await kept.create({ store: 'spend_ongoing', payload: { id: 's1', title: 'Rent', currency: 'USD', amount: 5000, frequency: 'monthly' } }); // prettier-ignore
+
+  const res = await handleDataToolCall(
+    1,
+    'thoughtknot_get_derived',
+    { section: 'lenses', detail: 'full' },
+    { sqlcipherAdapter: kept, store: handler.store, appSettings: { configDir }, leaveOut: ['finance'] },
+  );
+  const lenses = res.result.structuredContent.derived.lenses;
+  const serialized = JSON.stringify(res);
+  assert.doesNotMatch(serialized, /USD/);
+  assert.equal(
+    lenses.cashflow_gates.some((g) => String(g?.id || '').startsWith('crunch-')),
+    false,
+  );
+  assert.deepEqual(lenses.scenario_assumptions, []);
+
+  const input = {
+    derived: {
+      assets: { total: 100 },
+      lenses: {
+        cashflow_gates: [{ id: 'keep-1' }, { id: 'crunch-2027-02' }],
+        scenario_assumptions: [{ id: 'sa-1' }],
+      },
+      connection_atlas: {
+        lenses: {
+          money: { nodes: [{ id: 'm1' }], edges: [{ id: 'e1' }], gaps: [{ id: 'g1' }], extra: true },
+          time: { nodes: [{ id: 't1' }] },
+        },
+      },
+    },
+    missionStores: { assets: [{ id: 'a1' }], goals: [{ id: 'g1' }] },
+  };
+  const copy = structuredClone(input);
+  const out = withoutParts(input, ['finance']);
+  assert.deepEqual(input, copy, 'withoutParts does not mutate input');
+  assert.equal(out.isFinanceLeftOut, true);
+  assert.equal(out.derived.assets, undefined);
+  assert.deepEqual(out.derived.lenses.cashflow_gates, [{ id: 'keep-1' }]);
+  assert.deepEqual(out.derived.lenses.scenario_assumptions, []);
+  assert.deepEqual(out.derived.connection_atlas.lenses.money, { nodes: [], edges: [], gaps: [], extra: true });
+  assert.deepEqual(out.derived.connection_atlas.lenses.time, { nodes: [{ id: 't1' }] });
+  assert.deepEqual(out.missionStores, { goals: [{ id: 'g1' }] });
 });

@@ -31,6 +31,9 @@ const say = wordsFor('language', {
   calendar: 'Calendar',
   units: 'Units',
   currency: 'Money for new fields',
+  financeCurrency: 'Primary finance currency',
+  financeCurrencyAuto: 'First finance record',
+  financeCurrencyHint: 'Used for finance rollups, projections, and mixed-currency warnings.',
   timeZone: 'Time zone',
   dmy: 'Day first',
   mdy: 'Month first',
@@ -303,6 +306,12 @@ function rows(at) {
       'currency',
       CURRENCIES.map((code) => [code, `${code}, ${name('currency', code)}`]),
       but('currency').currency || say('none'),
+    ),
+    row(
+      'financeCurrency',
+      CURRENCIES.map((code) => [code, `${code}, ${name('currency', code)}`]),
+      say('financeCurrencyAuto'),
+      say('financeCurrencyHint'),
     ),
     row(
       'timeZone',

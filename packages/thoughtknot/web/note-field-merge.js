@@ -2,7 +2,7 @@
 // has both and they differ, the user picks, and nothing is merged until every one of those has an answer.
 
 import { takeAll } from './note-views-held.js';
-import { formulaOf } from './field-values.js';
+import { formulaOf, isCurrency, isCurrencyFromItem } from './field-values.js';
 import { kindInside } from './field-words.js';
 import { inWords, whenReleased } from './note-fields-data.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -49,7 +49,8 @@ const canGoInto = (field) => (other) =>
   other.id !== field.id &&
   other.kind === field.kind &&
   !formulaOf(other) &&
-  other.settings.currency === field.settings.currency;
+  Boolean(other.settings.currencyFromItem) === Boolean(field.settings.currencyFromItem) &&
+  (other.settings.currency ?? null) === (field.settings.currency ?? null);
 
 async function look(ctx, view, field, into) {
   view.why = '';
@@ -89,8 +90,10 @@ async function merge(ctx, view, field, into) {
 }
 
 /** What one side of a clash says, such as `$9` or `$9, from =[Hours]*3`. */
-function words(field, { value, formula }) {
-  const text = inWords(field, value);
+function words(field, { value, formula }, currency = '') {
+  const own =
+    isCurrencyFromItem(field) && isCurrency(currency) ? { ...field, settings: { ...field.settings, currency } } : field;
+  const text = inWords(own, value);
   if (!formula) return text || say('empty');
   return text ? say('valueFrom', { value: text, formula }) : formula;
 }
@@ -108,7 +111,7 @@ function pickRow(ctx, view, field, into, clash) {
     ['from', field],
     ['into', into],
   ]) {
-    const text = words({ ...into, choices }, clash[keep]);
+    const text = words({ ...into, choices }, clash[keep], clash.currency);
     const run = () => {
       picks.set(clash.node_id, keep);
       view.draw();

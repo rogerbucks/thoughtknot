@@ -256,6 +256,35 @@ export async function answerWithout({
 export const sayLeftOut = (answer, leaveOut) =>
   leaveOut.length === 0 ? answer : endWith(answer, leaveOut.map((job) => SAID[job]).join(' '));
 
+function sanitizeLenses(lenses) {
+  if (!isPlainObject(lenses)) return lenses;
+  return {
+    ...lenses,
+    ...(Array.isArray(lenses.cashflow_gates)
+      ? { cashflow_gates: lenses.cashflow_gates.filter((g) => !String(g?.id || '').startsWith('crunch-')) }
+      : {}),
+    ...(Object.hasOwn(lenses, 'scenario_assumptions') ? { scenario_assumptions: [] } : {}),
+  };
+}
+
+function sanitizeAtlas(atlas) {
+  if (!isPlainObject(atlas) || !isPlainObject(atlas.lenses) || !isPlainObject(atlas.lenses.money)) return atlas;
+  return {
+    ...atlas,
+    lenses: { ...atlas.lenses, money: { ...atlas.lenses.money, nodes: [], edges: [], gaps: [] } },
+  };
+}
+
+/** Removes finance summaries, crunch gates, scenario assumptions, and the atlas money lens without mutating input. */
+export function stripFinanceFromDerived(derived, { dropSums = false } = {}) {
+  if (!isPlainObject(derived)) return derived;
+  const entries = Object.entries(derived).filter(([k]) => !dropSums || !FINANCE_SUMS.includes(k));
+  const next = Object.fromEntries(entries);
+  if (Object.hasOwn(next, 'lenses')) next.lenses = sanitizeLenses(next.lenses);
+  if (Object.hasOwn(next, 'connection_atlas')) next.connection_atlas = sanitizeAtlas(next.connection_atlas);
+  return next;
+}
+
 /** Everything that is there now, without the lists and sums that would say nothing, or zero. */
 export function withoutParts(snapshot, leaveOut) {
   if (!leaveOut.includes('finance')) return snapshot;
@@ -265,7 +294,7 @@ export function withoutParts(snapshot, leaveOut) {
     ...snapshot,
     // So that the finance screen says so, and doesn't look empty.
     isFinanceLeftOut: true,
-    derived: without(snapshot.derived, FINANCE_SUMS),
+    derived: stripFinanceFromDerived(snapshot.derived, { dropSums: true }),
     missionStores: without(snapshot.missionStores, TYPES_BY_JOB.finance),
   };
 }

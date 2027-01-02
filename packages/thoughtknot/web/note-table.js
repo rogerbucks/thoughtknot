@@ -3,6 +3,7 @@
 
 import { Mistake, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { thisIsNotFit } from './field-words.js';
+import { fieldForItem, mixedCurrencyBanner, mixedCurrencyNotesIn } from './money-groups.js';
 import { colourCell, colourRow, hitsFor } from './note-colours.js';
 import { drawFoot, groupRow } from './note-groups-view.js';
 import { drawerFor } from './note-looks.js';
@@ -45,12 +46,12 @@ function readCell(ctx, node, col) {
   if (draft?.why) return { text: typedWords(col, draft.text), why: draft.why };
   const raw = rawOf(node, col);
   if (raw instanceof Mistake) return { text: '', why: raw.why };
-  const text = isEmptyValue(raw) ? '' : inWords(col, raw);
+  const text = isEmptyValue(raw) ? '' : inWords(col, raw, node);
   return {
     text,
     isWorked: text !== '' && hasFormula(node, col),
     isWaiting: Boolean(waitingFormula(node, col)),
-    why: readValue(col, raw).fits ? '' : thisIsNotFit(col.kind),
+    why: readValue(fieldForItem(col, node), raw).fits ? '' : thisIsNotFit(col.kind),
   };
 }
 
@@ -279,6 +280,9 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false, firstCo
   grid.append(thead, tbody, drawFoot(table, note, all));
   const scroll = mk(doc, 'div', 'tk-t-scroll');
   scroll.append(grid);
+  for (const warning of mixedCurrencyNotesIn(cols, all, { hasValue: (n, f) => !isEmptyValue(rawOf(n, f)) })) {
+    wrap.append(mixedCurrencyBanner(doc, warning));
+  }
   wrap.append(scroll);
   wrap.tabIndex = 0;
   wrap.dataset.k = `table-${note.id}${firstCopy > 0 ? `|${firstCopy}` : ''}`;

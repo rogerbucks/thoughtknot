@@ -1,6 +1,7 @@
 // Changing the cells of a table (#3346): one in place, or several that are pasted from a spreadsheet.
 
 import { canHaveFields, formulaOf, readValue, takesFormula } from './field-values.js';
+import { fieldForItem } from './money-groups.js';
 import { openScore } from './note-score-panel.js';
 import { SCORE, canKeep } from './record-facts.js';
 import { makeBox } from './note-fields.js';
@@ -61,6 +62,42 @@ const canChange = ({ node, col }) =>
 const visits = new WeakMap();
 const visitsOf = (local) => visits.get(local) ?? visits.set(local, new Map()).get(local);
 
+/** Event bindings for an active table cell editor box. */
+function bindCellBox({ box, edit, isPick, isLong, table, cell, reading, keep, finish }) {
+  const { col } = cell;
+  box.oninput = () => {
+    edit.text = box.value;
+    keep();
+    reading?.show();
+  };
+  // Some browsers tell of a change at every arrow key, so a choice made with keys waits for Enter, Tab or leaving.
+  let isByKey = false;
+  box.onchange = () => {
+    edit.text = box.value;
+    if (isPick && !isByKey) finish(cell);
+  };
+  box.onpointerdown = () => void (isByKey = false);
+  box.onblur = () => finish();
+  for (const type of ['onclick', 'ondblclick']) box[type] = (ev) => ev.stopPropagation();
+  box.onkeydown = (ev) => {
+    ev.stopPropagation();
+    isByKey = true;
+    if (ev.isComposing || !['Escape', 'Enter', 'Tab'].includes(ev.key)) return;
+    // In a text of several lines, Shift and Enter makes another one.
+    if (isLong && ev.key === 'Enter' && ev.shiftKey) return;
+    ev.preventDefault();
+    // Escape saves too, so typing is never lost.
+    if (ev.key === 'Escape') return void finish(cell);
+    const step = ev.shiftKey ? -1 : 1;
+    const isEnter = ev.key === 'Enter';
+    const next = isEnter ? table.next(cell, 0, step) : table.next(cell, step, 0, { wraps: true });
+    // Staying on a cell that is filled now would let the next word replace it.
+    finish(next ?? (() => (ev.shiftKey ? table.goBefore(col) : table.goAfter(isEnter ? col : null))), {
+      again: isEnter,
+    });
+  };
+}
+
 /** The box in a cell. What is typed is kept beside it, so it is still there after the note is drawn again. */
 export function openCell(table, cell) {
   const { ctx } = table;
@@ -69,7 +106,8 @@ export function openCell(table, cell) {
   const edit = local.cellEdit;
   const value = isName(col) ? node.title || '' : textOf(ctx, node, col);
   const draft = isName(col) ? null : local.fieldDrafts.get(draftKey(ctx, node, col));
-  const fits = isName(col) || readValue(col, rawOf(node, col)).fits;
+  const ownCol = isName(col) ? col : fieldForItem(col, node);
+  const fits = isName(col) || readValue(ownCol, rawOf(node, col)).fits;
   // A formula is text. So is a date that was typed over, or that can't be read as one.
   const isWorked = !isName(col) && (hasFormula(node, col) || (takesFormula(col) && edit.text?.startsWith('=')));
   const isText = isName(col) || isWorked || (col.kind === 'date' && (edit.isTyped || draft?.why));
@@ -88,7 +126,7 @@ export function openCell(table, cell) {
   box.dataset.k = `box-${keyOf(cell)}`;
   td.classList.add('is-editing');
   td.append(box);
-  const reading = isName(col) || isPick ? null : readingLine(doc, col, box);
+  const reading = isName(col) || isPick ? null : readingLine(doc, ownCol, box);
   const own = isName(col) ? null : draftKey(ctx, node, col);
   // For what was typed before the app closed, it counts what stood there at that time.
   const from = (draft?.isUnfinished ? draft.from : null) ?? edit.from.text;
@@ -146,37 +184,7 @@ export function openCell(table, cell) {
   }
   // After the button, so that the button stays beside the box.
   if (reading) td.append(reading.line);
-  box.oninput = () => {
-    edit.text = box.value;
-    keep();
-    reading?.show();
-  };
-  // Some browsers tell of a change at every arrow key, so a choice made with keys waits for Enter, Tab or leaving.
-  let isByKey = false;
-  box.onchange = () => {
-    edit.text = box.value;
-    if (isPick && !isByKey) finish(cell);
-  };
-  box.onpointerdown = () => void (isByKey = false);
-  box.onblur = () => finish();
-  for (const type of ['onclick', 'ondblclick']) box[type] = (ev) => ev.stopPropagation();
-  box.onkeydown = (ev) => {
-    ev.stopPropagation();
-    isByKey = true;
-    if (ev.isComposing || !['Escape', 'Enter', 'Tab'].includes(ev.key)) return;
-    // In a text of several lines, Shift and Enter makes another one.
-    if (isLong && ev.key === 'Enter' && ev.shiftKey) return;
-    ev.preventDefault();
-    // Escape saves too, so typing is never lost.
-    if (ev.key === 'Escape') return void finish(cell);
-    const step = ev.shiftKey ? -1 : 1;
-    const isEnter = ev.key === 'Enter';
-    const next = isEnter ? table.next(cell, 0, step) : table.next(cell, step, 0, { wraps: true });
-    // Staying on a cell that is filled now would let the next word replace it.
-    finish(next ?? (() => (ev.shiftKey ? table.goBefore(col) : table.goAfter(isEnter ? col : null))), {
-      again: isEnter,
-    });
-  };
+  bindCellBox({ box, edit, isPick, isLong, table, cell, reading, keep, finish });
   return box;
 }
 
@@ -288,9 +296,10 @@ function planPaste(table, start, copied) {
         else plan.titles.push([cell.node.id, text.trim()]);
       } else {
         done.add(one);
-        const value = readPasted(cell.col, text);
-        const read = readTyped(table.ctx, cell.col, value);
-        const local = readLocal(cell.col, value);
+        const ownCol = fieldForItem(cell.col, cell.node);
+        const value = readPasted(ownCol, text);
+        const read = readTyped(table.ctx, cell.col, value, cell.node);
+        const local = readLocal(ownCol, value);
         if (read.why) plan.refused += 1;
         else if (others[x] && local.isUnsure && !local.isOtherWay) {
           plan.refused += 1;
@@ -300,7 +309,7 @@ function planPaste(table, start, copied) {
           set[cell.col.id] = read.value;
           plan.values.set(cell.node.id, set);
           plan.count += 1;
-          plan.unsure ||= howRead(cell.col, value);
+          plan.unsure ||= howRead(ownCol, value);
         }
       }
     }
