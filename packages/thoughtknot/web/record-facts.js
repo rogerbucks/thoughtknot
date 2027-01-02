@@ -21,7 +21,16 @@ export const FACTS_OF = Object.freeze({
   },
   strategic_goals: { ...WORKED, horizon: 'text', area: 'text', why: 'text' },
   outcomes: { ...WORKED, metric: 'text', target: 'text', horizon: 'text' },
-  outcome_specs: { ...WORKED, metric: 'text', baseline: 'text', target: 'text' },
+  objectives: {
+    ...{ status: ['waiting', 'ready', 'promoted', 'paused', 'archived'], owner: 'text', summary: 'text' },
+    ...{ horizon: 'text', target_date: 'date' },
+  },
+  outcome_specs: {
+    kind: ['required', 'desired'],
+    ...WORKED,
+    ...{ metric: 'text', baseline: 'text', current: 'text', threshold: 'text', target: 'text', flex_lever: 'text' },
+    why: 'text',
+  },
   now: { ...WORKED, due: 'date', priority: BAD, impact: LEVELS, effort: LEVELS, why: 'text' },
   plans: { ...WORKED, target_date: 'date' },
   schedule: { ...WORKED, start_date: 'date', target_date: 'date', phase: 'text', progress: 'percent' },
@@ -72,6 +81,11 @@ const LABELS = {
   cadence: 'Cadence',
   metric: 'Metric',
   baseline: 'Baseline',
+  current: 'Now',
+  threshold: 'Has to Be',
+  flex_lever: 'What Can Give',
+  need: 'Must or Wish',
+  score: 'Score',
   target: 'Target',
   category: 'Category',
   channel: 'Channel',
@@ -89,6 +103,10 @@ const LABELS = {
 const FACT = '*fact:';
 /** Which kind of record it is. It is read from where the record is kept, and never changed here. */
 const KIND = `${FACT}kind`;
+/** How far a record is. It is worked out in record-scores.js, and never typed. */
+export const SCORE = `${FACT}score`;
+/** The kinds that have a score. */
+export const SCORED = Object.freeze(['strategic_goals', 'outcomes', 'outcome_specs', 'goals']);
 /** Whether a field, or the id of one, is a fact of records. The user has not made it, so it has no name or kind to change. */
 export const isFact = (field) => String(field?.id ?? field ?? '').startsWith(FACT);
 /** The fields that the user made. */
@@ -96,10 +114,12 @@ export const ownFields = (fields) => (fields ?? []).filter((field) => !isFact(fi
 
 /** A goal has an impact to choose, and a risk has one in words. Those are two fields. */
 const isOther = (key, how) => key === 'impact' && how === 'text';
-const idOf = (key, how) => `${FACT}${key}${isOther(key, how) ? '.text' : ''}`;
-const keyOf = (id) => id.slice(FACT.length).replace(/\.text$/, '');
+/** A target keeps under `kind` whether it is a must. That is not what kind of record it is. */
+const NEED = 'kind';
+const idOf = (key, how) => `${FACT}${key}${key === NEED ? '.need' : isOther(key, how) ? '.text' : ''}`;
+const keyOf = (id) => id.slice(FACT.length).replace(/\.(?:text|need)$/, '');
 
-const objectOf = (raw) => {
+export const objectOf = (raw) => {
   try {
     const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -115,13 +135,16 @@ export function kindWithFacts(node) {
   return typeof kind === 'string' && Object.hasOwn(FACTS_OF, kind) ? kind : null;
 }
 
+/** What a record says. A source that was captured keeps what was found in it one level down, and what is set here comes first. */
+export const factsOfRecord = (content) => ({ ...objectOf(objectOf(content.properties).reference), ...content });
+
 const read = new WeakMap();
 /** The facts of a record, each under the id of its field. Nothing for a note. */
 export function factsIn(node) {
   const kind = kindWithFacts(node);
   if (!kind) return null;
   if (read.has(node)) return read.get(node);
-  const record = objectOf(node.content_json);
+  const record = factsOfRecord(objectOf(node.content_json));
   const facts = Object.fromEntries([
     [KIND, kind],
     ...Object.entries(FACTS_OF[kind]).flatMap(([key, how]) =>
@@ -145,7 +168,13 @@ export function factFields(kinds, nodes = []) {
       const isPick = Array.isArray(how);
       const had = fields.get(id);
       const values = [...new Set([...(had?.values ?? []), ...(isPick ? how : [])])];
-      fields.set(id, { id, key: id, name: fieldName(LABELS[key]), kind: isPick ? 'choice' : how, values });
+      fields.set(id, {
+        id,
+        key: id,
+        name: fieldName(id === `${FACT}kind.need` ? LABELS.need : LABELS[key]),
+        kind: isPick ? 'choice' : how,
+        values,
+      });
     }
   }
   for (const node of nodes) {
@@ -161,6 +190,11 @@ export function factFields(kinds, nodes = []) {
       values.map((value) => ({ id: value, name: String(choiceName(value)) })),
     ),
   );
+  if (kinds.some((kind) => SCORED.includes(kind)))
+    all.unshift({
+      ...asField({ id: SCORE, key: SCORE, name: fieldName(LABELS.score), kind: 'percent' }, []),
+      isFixed: true,
+    });
   if (kinds.length < 2) return all;
   const choices = KINDS_IN_ORDER.filter((kind) => kinds.includes(kind)).map((id) => ({ id, name: titleOfKind(id) }));
   return [{ ...asField({ id: KIND, key: KIND, name: fieldName(LABELS.kind), kind: 'choice' }, choices), isFixed: true }, ...all]; // prettier-ignore
@@ -189,12 +223,24 @@ export function factToKeep(node, id, raw) {
 }
 
 /** What a record says that it belongs to or needs, as names that a record keeps the id of another one under. */
-const PART_OF = ['strategic_goal_id', 'outcome_id', 'goal_id', 'parent_id', 'feeds_into'];
+const PART_OF = ['strategic_goal_id', 'outcome_id', 'outcome_ids', 'goal_id', 'goal_ids', 'parent_id', 'feeds_into'];
 const NEEDS = ['depends_on', 'needs'];
 const idsIn = (value) =>
   (Array.isArray(value) ? value : [value])
     .filter((one) => typeof one === 'string' && one.trim())
     .map((one) => one.trim());
+
+/** People by their names in small letters, because an owner is written as a name. Two with one name could be either of them. */
+function peopleByName(records) {
+  const people = new Map();
+  for (const node of records.filter((one) => kindWithFacts(one) === 'people')) {
+    const name = String(node.title ?? '')
+      .trim()
+      .toLowerCase();
+    if (name) people.set(name, people.has(name) ? null : node.id);
+  }
+  return people;
+}
 
 const linked = new WeakMap();
 /**
@@ -210,6 +256,7 @@ export function recordLinks({ nodes }) {
     const { _legacy_id: old } = objectOf(node.properties_json);
     for (const id of [old, node.id]) if (id) byId.set(id, node.id);
   }
+  const people = peopleByName(records);
   const edge = (from, to, kind) =>
     from && to && from !== to
       ? [{ id: `*record:${from}|${to}`, from_id: from, to_id: to, kind, trust_status: 'not checked', _virtual: true }]
@@ -218,6 +265,9 @@ export function recordLinks({ nodes }) {
     const record = objectOf(node.content_json);
     return [
       ...PART_OF.flatMap((key) => idsIn(record[key])).flatMap((id) => edge(node.id, byId.get(id), 'part_of')),
+      ...idsIn(record.owner).flatMap((name) =>
+        edge(node.id, people.get(name.toLowerCase()) ?? byId.get(name), 'owned_by'),
+      ),
       ...NEEDS.flatMap((key) => idsIn(record[key])).flatMap((id) => edge(byId.get(id), node.id, 'needed_by')),
     ];
   });

@@ -308,6 +308,38 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'scores',
+    title: 'See how far an outcome is, and why',
+    also: 'score percent progress target outcome specs show me why calculation average scorecard',
+    steps: [
+      'Open Strategy and press Scores.',
+      'Press a score to see what it was worked out from. Press a part to go further down.',
+      'A goal needs its progress. A target needs a number for now, and one for what it has to be.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'draft-goals',
+    title: 'Draft goals from your notes',
+    also: 'mission generate suggest risks questions research checked',
+    steps: [
+      'Open Strategy and press Draft goals. It lists a goal for each note that you checked, and a risk for each open question.',
+      'Press one to leave it out, then press Add. They are drafts until you check them.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'what-if',
+    title: 'Try other numbers in a what-if',
+    also: 'what if scenario sandbox simulate difference numbers compare plan estimate',
+    steps: [
+      'Press Add, then What-if. It opens as a small table.',
+      'Fill in what something is now, what it could be, and how many times it counts.',
+      'The difference is worked out, with the total at the foot. It stays until you delete it.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'overview',
     title: 'See a topic from further away',
     also: 'overview zoom out level above birds eye pictures thumbnails map whole topic groups links lines',

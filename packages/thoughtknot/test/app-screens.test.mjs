@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SCREEN_IDS, STRATEGY, screenViews } from '../web/app-screens.js';
 import { readLive } from '../web/live-search.js';
-import { factFields } from '../web/record-facts.js';
+import { factFields, factsIn } from '../web/record-facts.js';
 import { placesShown } from '../web/note-views.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
@@ -44,7 +44,18 @@ test('each tab of a screen shows kinds and facts that there are', () => {
       assert.ok(live, `${id} ${name}`);
       const facts = new Set(factFields(live.kinds).map((field) => field.id));
       const named = [...(look.columns ?? []), ...(look.sort ?? []).map((one) => one.field)];
-      named.push(...[look.group?.field, look.measures?.hill].filter(Boolean));
+      named.push(
+        ...[
+          look.group?.field,
+          look.measures?.hill,
+          look.dates?.start,
+          look.dates?.end,
+          look.matrix?.x,
+          look.matrix?.y,
+          look.pivot?.down,
+          look.pivot?.across,
+        ].filter(Boolean),
+      );
       for (const one of named) assert.ok(facts.has(one), `${id} ${name} has ${one}`);
     }
 });
@@ -97,12 +108,12 @@ test('a copy of it is a note of the user with the same tabs, and one Undo takes 
   const views = rows(fx).filter((row) => row.target_container_id === id && row.owner_id === 'app:view');
   assert.deepEqual(
     views.map((row) => row.name),
-    ['Map', 'Hill', 'Situations', 'Records'],
+    ['Map', 'Hill', 'Situations', 'Connections', 'Scores', 'Records'],
   );
   const { viewsOf } = await import('../web/note-views.js');
   const all = viewsOf(fx.ctx, id).map((view) => [view.name, Boolean(view.look.from)]);
   assert.deepEqual(all[0], [null, false], 'the first tab is for what the user puts in the note');
-  assert.equal(all.length, 5);
+  assert.equal(all.length, views.length + 1);
   assert.deepEqual(fx.shown(), ['harvest'], 'the tab that was open is open in the copy');
   const { undoThis } = await import('../web/note-screen-undo.js');
   await undoThis(fx.ctx)();
@@ -127,6 +138,38 @@ test('an assistant window can open it and change nothing of it', async (t) => {
   await fx.pressKeyed(`side-${STRATEGY}`);
   assert.equal(fx.shown().length, 3);
   assert.equal(fx.byKey('screen-copy'), undefined);
+});
+
+test('what was found in a captured source shows, and can be changed and cleared', async (t) => {
+  const fx = await start(t);
+  const reference = { ref_type: 'letter', issuer: 'Council', period_end: '2026-12-31' };
+  fx.repo.createNode(
+    {
+      ...{ id: 'ref', role: 'element', kind: 'sources', title: 'Letter', topic: 'garden' },
+      content_json: { title: 'Letter', properties: { reference, intake: { kind: 'note' } } },
+      properties_json: { _legacy_collection: 'sources' },
+    },
+    ME,
+  );
+  const facts = () => factsIn(fx.repo.getNode('ref'));
+  const set = (values) =>
+    fx.api('/api/core/research/fields/values', {
+      method: 'POST',
+      body: { changes: [{ node_id: 'ref', expected_rev: fx.repo.getNode('ref').rev, set: values }] },
+    });
+  assert.equal(facts()['*fact:issuer'], 'Council');
+  await set({ '*fact:issuer': 'Town hall' });
+  assert.equal(facts()['*fact:issuer'], 'Town hall');
+  assert.doesNotMatch(JSON.stringify(fx.repo.getNode('ref')), /Council/, 'what it was before is in no second place');
+  await set({ '*fact:issuer': null });
+  assert.equal(facts()['*fact:issuer'], undefined);
+  assert.equal(facts()['*fact:ref_type'], 'letter');
+  const kept = fx.repo.getNode('ref').content_json;
+  const { properties } = typeof kept === 'string' ? JSON.parse(kept) : kept;
+  assert.deepEqual(properties, {
+    reference: { ref_type: 'letter', period_end: '2026-12-31' },
+    intake: { kind: 'note' },
+  });
 });
 
 test('nothing is moved in the map of a screen, and it says why, because a screen keeps nothing', async (t) => {

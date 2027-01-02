@@ -3,6 +3,7 @@
 import { appActions } from './app-actions.js';
 import { listPlaceableElements, nextChildOrderIndex } from './containers-ui.js';
 import { renderNewTable } from './new-table.js';
+import { addWhatIf } from './what-if.js';
 import { choosePlace } from './note-embed-menu.js';
 import { chooseFiles } from './note-files.js';
 import { isScreen } from './app-screens.js';
@@ -51,6 +52,8 @@ const say = wordsFor('noteScreenAdd', {
   headingItemsUnder: 'a heading with items under it',
   table: 'Table',
   pasteOneFrom: 'or paste one from a spreadsheet',
+  whatIf: 'What-if',
+  tryNumbers: 'try other numbers and see the difference',
   fromDevice: 'from this device',
   onlyThoughtknotItself: 'only in ThoughtKnot itself',
   photoSoundFile: 'Photo, sound or file',
@@ -286,6 +289,7 @@ export function renderAddPanel(ctx, body, { run: runIn, onNewNote }) {
   const group = make('create_container', { kind: 'section', default_layout: 'flow' });
   row('add-group', say('group'), say('headingItemsUnder'), group);
   row('add-table', say('table'), say('pasteOneFrom'), () => renderNewTable(ctx, body, runIn));
+  row('add-what-if', say('whatIf'), say('tryNumbers'), () => run(() => addWhatIf(ctx)));
   const canKeep = Boolean(ctx.userApi());
   const where = canKeep ? say('fromDevice') : say('onlyThoughtknotItself');
   row('add-media', say('photoSoundFile'), where, () => run(() => void chooseFiles(ctx)), !canKeep);

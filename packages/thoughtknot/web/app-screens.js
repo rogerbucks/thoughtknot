@@ -10,6 +10,8 @@ const say = wordsFor('appScreens', {
   map: 'Map',
   hill: 'Hill',
   situations: 'Situations',
+  connections: 'Connections',
+  scores: 'Scores',
   records: 'Records',
 });
 
@@ -24,6 +26,7 @@ const down = (field) => ({ ...by(field), down: true });
 const SCREENS = {
   [STRATEGY]: {
     name: 'strategy',
+    tools: ['draftGoals', 'whatIf'],
     views: {
       map: {
         layout: 'hierarchy',
@@ -34,9 +37,24 @@ const SCREENS = {
         ...{ layout: 'board', from: liveOf(['situations', 'issues', 'risks']) },
         ...{ group: by('severity'), sort: [down('severity')] },
       },
+      connections: {
+        layout: 'network',
+        from: liveOf(['strategic_goals', 'outcomes', 'goals', 'schedule', 'risks', 'issues', 'people']),
+      },
+      scores: {
+        layout: 'table',
+        from: liveOf(['strategic_goals', 'outcomes', 'outcome_specs']),
+        columns: ['score', 'kind', 'kind.need', 'baseline', 'current', 'threshold', 'status', 'flex_lever'].map(
+          (key) => `*fact:${key}`,
+        ),
+        sort: [{ ...by('score'), down: false }],
+      },
       records: {
         layout: 'table',
-        from: liveOf(['strategic_goals', 'outcomes', 'goals', 'now', 'risks', 'issues', 'situations']),
+        from: liveOf([
+          ...['strategic_goals', 'outcomes', 'objectives', 'goals'],
+          ...['now', 'risks', 'issues', 'situations'],
+        ]),
         columns: ['kind', 'status', 'owner', 'priority', 'severity', 'summary'].map((key) => `*fact:${key}`),
         sort: [{ ...by('kind'), down: false }],
       },
@@ -46,6 +64,8 @@ const SCREENS = {
 
 export const SCREEN_IDS = Object.freeze(Object.keys(SCREENS));
 export const screenTitle = (id) => (Object.hasOwn(SCREENS, id) ? say(SCREENS[id].name) : null);
+/** What can be done from a screen, as the keys of its buttons. */
+export const screenTools = (id) => SCREENS[id]?.tools ?? [];
 /** A screen as a place to go back to, or null. */
 export const screenPlace = (id) => (screenTitle(id) ? { id, title: screenTitle(id) } : null);
 

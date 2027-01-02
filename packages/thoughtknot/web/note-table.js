@@ -16,6 +16,7 @@ import { icon, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
 import { canTakeItems } from './note-screen-used.js';
 import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
+import { SCORE } from './record-facts.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -23,6 +24,7 @@ const say = wordsFor('noteTable', {
   yes: 'Yes',
   no: 'No',
   table: 'Table',
+  why: 'Press to see where this comes from',
   tablePressEnter: 'Table. Press Enter or an arrow to go in, and Escape to come out.',
 });
 
@@ -75,6 +77,7 @@ function fillCell(table, cell) {
   const { text, why, isWorked, isWaiting } = readCell(ctx, node, col);
   if (!isFixed && local.cellEdit?.key === keyOf(cell)) return void openCell(table, cell);
   const words = mk(doc, 'span', 'tk-t-text', text);
+  if (col.id === SCORE) td.title = say('why');
   // The sign says that this is worked out. What it is worked out from shows when the cell is changed.
   if (isWorked || isWaiting) td.append(formulaSign(doc, { isWaiting }));
   const draw = why ? null : table.drawers.get(col);
@@ -168,6 +171,8 @@ function bindCell(table, cell) {
     if (ctx.local.cellEdit?.key === keyOf(cell)) return;
     if (!wasHere) choose(table, cell);
     clearTimeout(waiting);
+    // A score can't be changed, so one press already says where it comes from.
+    if (cell.col.id === SCORE) return void startCell(table, cell);
     if (!wasHere || table.isFixed || ev.detail > 1) return;
     const start = () => ctx.doc.activeElement === td && startCell(table, cell);
     waiting = setTimeout(start, DOUBLE_MS);

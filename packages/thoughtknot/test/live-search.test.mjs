@@ -6,7 +6,7 @@ import { BUILTIN_TYPES } from '../src/type-registry-defs.mjs';
 import { SCREEN_IDS, screenViews } from '../web/app-screens.js';
 import { isGivenTitle, newTitle } from '../web/common-words.js';
 import { LIVE_KINDS, isLive, liveNodes, liveOf, readLive } from '../web/live-search.js';
-import { FACTS_OF, factFields, factsIn } from '../web/record-facts.js';
+import { FACTS_OF, factFields, factsIn, recordLinks } from '../web/record-facts.js';
 import { openView, placesShown } from '../web/note-views.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
@@ -259,6 +259,24 @@ test('a view that looked in a topic goes for good when the topic does', async (t
   assert.equal(rows(fx, 'app:view')[0].deltas.from, '*live:risks@garden');
   dropSourced(fx.db.db, ['garden']);
   assert.equal(rows(fx, 'app:view').length, 0);
+});
+
+test('an owner links to the person of that name, and to nobody when two have it', () => {
+  const one = (kind, id, content) => ({
+    ...{ id, role: 'element', kind, title: content.title, topic: 'garden', content_json: content },
+    properties_json: { _legacy_collection: kind },
+  });
+  const nodes = [
+    one('people', 'ann', { title: 'Ann' }),
+    one('people', 'bo1', { title: 'Bo' }),
+    one('people', 'bo2', { title: 'bo' }),
+    one('goals', 'dig', { title: 'Dig', owner: 'ann' }),
+    one('goals', 'sow', { title: 'Sow', owner: 'Bo' }),
+  ];
+  assert.deepEqual(
+    recordLinks({ nodes }).map((link) => [link.from_id, link.kind, link.to_id]),
+    [['dig', 'owned_by', 'ann']],
+  );
 });
 
 test('beside a list of records, a record and a blank note can both be added, and each is what it says', async (t) => {

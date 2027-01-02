@@ -13,6 +13,7 @@ import { asStored, doneLast, readKnown } from './note-done.js';
 import { readGround, readRoles, readTheme, readTones } from './note-theme-values.js';
 import { CHECKED, NAME, partsOf, testOf } from './note-rules.js';
 import { factFields, ownFields } from './record-facts.js';
+import { scoresIn } from './record-scores.js';
 import { liveNodes, livePlaces, readLive } from './live-search.js';
 import { isScreen } from './app-screens.js';
 import { holdLeftOut } from './item-place.js';
@@ -380,8 +381,10 @@ function withSource(ctx, placementsByParent) {
   // What records say of themselves are fields only where a live search shows them.
   const live = liveHere(local, id);
   const own = ownFields(local.fields);
-  if (live) local.fields = [...own, ...factFields(readLive(live).kinds, liveNodes(local, live))];
-  else if (own.length !== local.fields?.length) local.fields = own;
+  if (live) {
+    scoresIn(local);
+    local.fields = [...own, ...factFields(readLive(live).kinds, liveNodes(local, live))];
+  } else if (own.length !== local.fields?.length) local.fields = own;
   if (!local.dataFrom?.isHere) return placementsByParent;
   const { id: from } = local.dataFrom;
   if (live) return new Map(placementsByParent).set(id, livePlaces(local, live, id));

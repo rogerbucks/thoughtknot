@@ -1,0 +1,100 @@
+// How far goals, outcomes and targets are, as one percentage that is worked out and never typed (#3930). Each score also says
+// what it was worked out from, for "Show me why". Nothing of it is stored: it follows the records.
+//
+//   a target     how far its value now is from where it started to where it has to be
+//   a goal       its progress, or all of it once it is done
+//   an outcome   the average of the goals, outcomes and targets that are part of it. So does a strategic goal.
+//
+// What has no score counts for nothing, rather than for zero, and is named.
+
+import { SCORED, kindWithFacts, objectOf, recordLinks } from './record-facts.js';
+
+const DONE = new Set(['done', 'closed', 'complete', 'completed', 'achieved', 'met']);
+
+const AMOUNT = /^\s*(>=|<=|≥|≤|>|<)?\s*([^\d\s.,+-]{0,3})\s*([+-]?\d[\d,]*(?:\.\d+)?)\s*(\D{0,20})$/;
+
+/**
+ * An amount that was written in words, such as "≥ 40%" or "1,200 kg": its number, its unit and its sign. Null where there is
+ * more than one number in it or none, because a guess would look like a fact.
+ */
+export function readAmount(raw) {
+  const [, sign = '', before = '', digits, after = ''] = AMOUNT.exec(String(raw ?? '')) ?? [];
+  if (!digits || (digits.includes(',') && !/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(digits))) return null;
+  const isMost = ['<', '<=', '≤'].includes(sign);
+  return { number: Number(digits.replaceAll(',', '')), unit: `${before}${after}`.trim().toLowerCase(), isMost };
+}
+
+const whole = (share) => Math.round(Math.min(1, Math.max(0, share)) * 100);
+
+/** The score of a target, or why it has none. */
+function ofTarget(record) {
+  const [start, now, goal] = [record.baseline, record.current, record.threshold || record.target].map(readAmount);
+  const used = { start: record.baseline, now: record.current, goal: record.threshold || record.target };
+  if (!now || !goal) return { value: null, how: 'noNumbers', used };
+  if (now.unit !== goal.unit || (start && start.unit !== goal.unit)) return { value: null, how: 'units', used };
+  const how = start ? 'fromStart' : 'toGoal';
+  // "At most 5" is met by anything under it, wherever it started.
+  if (goal.isMost && now.number <= goal.number) return { value: 100, how: 'within', used };
+  if (start) {
+    if (start.number === goal.number) return { value: now.number === goal.number ? 100 : null, how: 'sameStart', used };
+    return { value: whole((now.number - start.number) / (goal.number - start.number)), how, used };
+  }
+  if (goal.isMost) return { value: whole(goal.number / now.number), how: 'over', used };
+  if (goal.number <= 0) return { value: null, how: 'noNumbers', used };
+  return { value: whole(now.number / goal.number), how, used };
+}
+
+function ofGoal(record) {
+  const raw = record.progress;
+  const progress = raw === null || raw === undefined || raw === '' ? NaN : Number(String(raw).replace(/%$/, ''));
+  return Number.isFinite(progress) ? { value: whole(progress / 100), how: 'progress' } : null;
+}
+
+const known = new WeakMap();
+
+/** The score of each record that can have one, by its id: `{ value, how, parts, used }`. Without a value it says why. */
+export function scoresIn(local) {
+  const { nodes } = local;
+  if (!nodes) return new Map();
+  if (known.has(nodes)) return known.get(nodes);
+  const records = new Map();
+  for (const node of nodes) if (!node.deleted_at && SCORED.includes(kindWithFacts(node))) records.set(node.id, node);
+  const partsOf = new Map();
+  for (const { from_id: part, to_id: whole_, kind } of recordLinks(local)) {
+    if (kind !== 'part_of' || !records.has(part) || !records.has(whole_)) continue;
+    if (!partsOf.has(whole_)) partsOf.set(whole_, new Set());
+    partsOf.get(whole_).add(part);
+  }
+  const scores = new Map();
+  const workOut = (id, above) => {
+    if (scores.has(id)) return scores.get(id);
+    const node = records.get(id);
+    const record = objectOf(node.content_json);
+    const kind = kindWithFacts(node);
+    const way = new Set(above).add(id);
+    // Two that are part of each other would never end.
+    const parts = [...(partsOf.get(id) ?? [])].filter((one) => !way.has(one));
+    const isDone = DONE.has(String(record.status ?? '').toLowerCase());
+    let score = null;
+    if (kind === 'outcome_specs') score = ofTarget(record);
+    else if (isDone) score = { value: 100, how: 'done' };
+    else if (kind === 'goals') score = ofGoal(record);
+    if (!score) {
+      const all = parts.map((one) => ({ id: one, value: workOut(one, way).value }));
+      const counted = all.filter((one) => one.value !== null);
+      const sum = counted.reduce((total, one) => total + one.value, 0);
+      const value = counted.length > 0 ? Math.round(sum / counted.length) : null;
+      score = { value, how: all.length > 0 ? 'average' : 'nothing', parts: all };
+    }
+    scores.set(id, score);
+    return score;
+  };
+  for (const id of records.keys()) workOut(id, []);
+  known.set(nodes, scores);
+  for (const [id, { value }] of scores) ofNode.set(records.get(id), value);
+  return scores;
+}
+
+const ofNode = new WeakMap();
+/** The score of a record that was worked out last, or null. */
+export const scoreOf = (node) => (node && ofNode.get(node)) ?? null;
