@@ -50,6 +50,7 @@ import { setOptions } from './note-options.js';
 import { holdOthers } from './note-views-held.js';
 import { drawLeftOut } from './note-left-out.js';
 import { canHaveViews, shownNote } from './note-views.js';
+import { watchTables } from './data-table-model.js';
 import { createDoors } from './note-screen-undo.js';
 import { afterChoosing, showTimeline } from './note-timeline.js';
 import { buildMaps, makeTreeCallbacks, renderFocusSection, runSlash } from './stage2-workspace-actions.js';
@@ -336,6 +337,8 @@ export function createStage2Workspace({
   renderEmptyScreen(ctx);
   return {
     load: () => loadStage(ctx),
+    /** Something was changed in another window, on another device or by an assistant. `by` is the browser it came from. */
+    changedElsewhere: watchTables(ctx),
     ...vaultChange(ctx, () => renderEmptyScreen(ctx)),
     /** Opens a note, and with `at` goes to that spot in it. `from` is the screen it was opened from: its name, and `run`. */
     focusContainer(id, at = null, from = null) {

@@ -8,10 +8,13 @@ export function createOwnTyping(kept) {
   const own = new Map();
   /** Names for which something else was left behind too, which waits until this window's own is saved. */
   const left = new Set();
+  /** What this window had when its vault was locked. Words that were on their way then can still turn out to be saved. */
+  const before = new Map();
   const nameIn = (id) => id.replace(/~[a-z0-9]+$/, '');
   /** It is this window's from now on, until it is dropped or the window closes. */
   const hold = (zone, name) => {
     const at = `${zone}/${name}`;
+    before.delete(at);
     if (!own.has(at)) {
       const id = `${name}~${mine}`;
       own.set(at, { id, letGo: kept.hold(zone, id) });
@@ -30,6 +33,10 @@ export function createOwnTyping(kept) {
       if (one) {
         await kept.drop(zone, one.id);
         one.letGo();
+      } else if (before.has(at)) {
+        const id = before.get(at);
+        before.delete(at);
+        await kept.drop(zone, id);
       }
       return left.delete(at);
     },
@@ -50,6 +57,7 @@ export function createOwnTyping(kept) {
           left.add(at);
         } else if (letGo) {
           own.set(at, { id, letGo });
+          before.delete(at);
           taken.push({ at, name, id });
         } else isElsewhere = true;
       }
@@ -69,7 +77,8 @@ export function createOwnTyping(kept) {
     },
     /** For a vault that was locked. What is kept stays where it is, for when it is opened again. */
     forget(zone) {
-      for (const [at, one] of [...own]) if (at.startsWith(`${zone}/`)) (own.delete(at), one.letGo());
+      for (const [at, one] of [...own])
+        if (at.startsWith(`${zone}/`)) (own.delete(at), before.set(at, one.id), one.letGo());
       kept.forget(zone);
     },
   };

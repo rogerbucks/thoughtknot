@@ -24,6 +24,7 @@ import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfa
 import { Refusal, isPlainObject } from './schema.mjs';
 import { MORE_ROUTES, READS } from './server-core-more-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
+import { broadcasterTo } from './space-bundle.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { listViewOverrides } from './user-views.mjs';
 
@@ -380,6 +381,14 @@ export async function handleCoreRoutes(ctx) {
   // In a workspace, `sess` is a copy with a token of its own.
   const about = { appSettings: ctx.appSettings, coordinator, sessions, sess: ctx.signIn ?? ctx.sess };
   const vault = { store, zone: m[1], studioDb, repo, actorCtxFrom, requireExpectedRev, ...about };
-  for (const fn of ROUTE_HANDLERS) if (await fn({ req, res, method, rest: m[2], url, ...vault })) return true;
+  const isWatched = method !== 'GET' && ctx.sseClients?.size > 0;
+  const before = isWatched ? studioDb.changeSeq() : 0;
+  for (const fn of ROUTE_HANDLERS) {
+    if (!(await fn({ req, res, method, rest: m[2], url, ...vault }))) continue;
+    // The other windows and devices look whether what they show has changed. It says which vault, and nothing of what it was.
+    if (isWatched && studioDb.isOpen() && studioDb.changeSeq() !== before)
+      broadcasterTo(ctx.sseClients)({ type: 'notes_changed', zone: m[1], by: req._device });
+    return true;
+  }
   return false;
 }

@@ -1,6 +1,6 @@
 // Changing cells of a data table where they stand (#3542): one at a time, or several that are pasted from a spreadsheet.
 
-import { readValue } from './field-values.js';
+import { NOT_A, readValue } from './field-values.js';
 import { makeBox } from './note-fields.js';
 import { isHalfDate } from './note-fields-data.js';
 import { readingLine } from './note-typed.js';
@@ -28,6 +28,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('dataEdit', {
   end: 'The table ends here, so nothing was changed. Press Enter to change this cell, or add a row.',
   half: '{name} was not changed, because the date was not complete.',
+  notUsed: '"{typed}" {why}, so {name} was not changed.',
   pasted: { one: 'Pasted {count} cell.', other: 'Pasted {count} cells.' },
   added: { one: '{count} row was added for it.', other: '{count} rows were added for it.' },
   misfits: { one: '{count} value does not fit, and is marked.', other: '{count} values do not fit, and are marked.' },
@@ -166,6 +167,11 @@ export function openBox(view, td, { i, row, field }) {
       if (value !== raw) void saveCell(ctx, model, { row: row.row, field, was: edit.was.raw ?? null, value });
     };
     if (pick && (isBack || stays(ctx, field, raw, pick, useRow))) return leave();
+    // What can't be right is not worth losing what was there for. Enter, Tab and leaving still keep it, and mark it.
+    if (isEscape && out.isMisfit) {
+      ctx.setStatus(say('notUsed', { typed: out.value, why: NOT_A[field.kind] ?? NOT_A.text, name: field.name }));
+      return leave();
+    }
     if (out.unsure) ctx.setStatus(out.unsure);
     const { raw: was } = edit.was;
     if (out.value === (was ?? null) && !out.before) {
@@ -214,7 +220,7 @@ export function openBox(view, td, { i, row, field }) {
     // In a text of several lines, Shift and Enter makes another one.
     if (isLong && ev.key === 'Enter' && ev.shiftKey) return;
     ev.preventDefault();
-    // Escape saves too, so typing is never lost.
+    // Escape saves too, so typing is never lost. Only what doesn't fit the column goes, and a message says what it was.
     finish(nextOf(ev), { again: ev.key === 'Enter', isEscape: ev.key === 'Escape' });
   };
 }

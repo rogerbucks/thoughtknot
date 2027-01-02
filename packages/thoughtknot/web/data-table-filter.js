@@ -42,7 +42,7 @@ function afterPress(body, draw) {
 }
 
 /** Opens a panel that is filled again with every change of the table, unless the user is typing in it. */
-export function openPanel(view, key, button, fill, { isFresh = false } = {}) {
+export function openPanel(view, key, button, fill, { isFresh = false, title = null } = {}) {
   const { ctx, model } = view;
   const { doc, screen } = ctx;
   const body = screen.body[key];
@@ -54,6 +54,7 @@ export function openPanel(view, key, button, fill, { isFresh = false } = {}) {
     if (at?.dataset?.typed && body.contains(at)) return;
     keepFocus(doc, body, () => {
       body.textContent = '';
+      if (title) screen.panels.nameAs(key, title());
       fill(body);
     });
   };

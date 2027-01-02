@@ -2609,7 +2609,8 @@
   min-width: 44px;
   min-height: 44px;
   margin-block: -10px;
-  margin-inline: -16px -14px;
+  /* Its end stops where the title begins. */
+  margin-inline: -16px -6px;
 }
 
 /* Search inside the note (#3437) */

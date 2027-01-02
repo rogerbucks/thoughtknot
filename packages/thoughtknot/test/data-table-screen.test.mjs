@@ -613,3 +613,55 @@ test('a column of choices without any says where to add them', async (t) => {
   assert.match(hint.textContent, /No choices yet/);
   assert.equal(hint.disabled, true);
 });
+
+test('Escape on a value that does not fit gives the saved one back, and says what was typed', async (t) => {
+  const fx = await openData(t);
+  await fx.type(0, 'Price', 'a lot', 'Escape');
+  assert.equal((await fx.read())[0].c_2, '12.5');
+  assert.match(fx.text(0, 'Price'), /12\.50/);
+  assert.match(fx.said(), /"a lot" is not an amount in this currency, so Price was not changed/);
+  await fx.type(0, 'Price', '14', 'Escape');
+  assert.equal((await fx.read())[0].c_2, '14', 'what fits is saved, also with Escape');
+});
+
+test('the panel of a column has the name of that column', async (t) => {
+  const fx = await openData(t);
+  await fx.tap(fx.head('Price'));
+  const name = () =>
+    fx
+      .all()
+      .find((el) => el.classList.contains('tk-nm-data-column'))
+      .getAttribute('aria-label');
+  assert.equal(name(), 'Price');
+  fx.ws.render();
+  assert.equal(name(), 'Price');
+});
+
+test('a table on the screen shows what another device changed, and waits while the user types', async (t) => {
+  const fx = await openData(t);
+  const tulip = (was, now) =>
+    fx.ask([{ op: 'change_rows', table: fx.id, columns: [{ id: 'c_1', kind_rev: 1 }], rows: [{ row: 1, set: [now], was: [was] }] }]); // prettier-ignore
+  const later = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await settle();
+  };
+  await tulip('Rose', 'Tulip');
+  assert.equal(fx.text(0, 'Plant'), 'Rose');
+  fx.ws.changedElsewhere({ by: 'another-device' });
+  await later();
+  assert.equal(fx.text(0, 'Plant'), 'Tulip');
+  await fx.tap(fx.cell(1, 'Plant'));
+  await fx.key(fx.cell(1, 'Plant'), 'F2');
+  fx.box(1, 'Plant').value = 'Half a na';
+  fx.box(1, 'Plant').oninput();
+  await tulip('Tulip', 'Daisy');
+  fx.ws.changedElsewhere({ by: 'another-device' });
+  await later();
+  assert.equal(fx.box(1, 'Plant').value, 'Half a na');
+  assert.equal(fx.text(0, 'Plant'), 'Tulip');
+  await fx.key(fx.box(1, 'Plant'), 'Enter');
+  fx.table().dispatch('focusout', { relatedTarget: null });
+  await settle();
+  assert.equal(fx.text(0, 'Plant'), 'Daisy');
+  assert.equal((await fx.read())[1].c_1, 'Half a na');
+});

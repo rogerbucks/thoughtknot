@@ -258,6 +258,8 @@ export function placeBeside({ ui, hostEl }, at, bar = ui.itemBar, { isBelow = fa
 /** Keeps the panels of the screen. Only one is open at a time. While `isBusy`, Escape is for something else. */
 export function createPanels({ doc, hostEl, onChange = null, isBusy = () => false }) {
   const panels = new Map();
+  /** What is in a panel now, for one that shows several things. */
+  const ownNames = new Map();
   let openKey = null;
   let anchorKey = null;
 
@@ -314,15 +316,22 @@ export function createPanels({ doc, hostEl, onChange = null, isBusy = () => fals
     );
   };
 
+  const nameOne = (key, label) => {
+    const panel = panels.get(key);
+    if (panel.getAttribute('aria-label') === label) return;
+    panel.setAttribute('aria-label', label);
+    nameHead(panel.children[0], key, label);
+  };
+
   return {
+    /** Names one panel after what is in it now, until it gets another name. */
+    nameAs(key, label) {
+      ownNames.set(key, label);
+      nameOne(key, label);
+    },
     /** Gives the panels their names again, where the user has chosen another language. */
     rename(nameOf) {
-      for (const [key, panel] of panels) {
-        const label = nameOf(key);
-        if (panel.getAttribute('aria-label') === label) continue;
-        panel.setAttribute('aria-label', label);
-        nameHead(panel.children[0], key, label);
-      }
+      for (const key of panels.keys()) nameOne(key, ownNames.get(key) ?? nameOf(key));
     },
     add(key, label) {
       const panel = mk(doc, 'div', `tk-nm tk-nm-${key}`);
