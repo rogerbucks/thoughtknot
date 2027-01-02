@@ -45,27 +45,42 @@ const isPlain = (line) =>
   !lookOn(line)?.style.visibility;
 
 const isSame = (a, b) =>
-  a.line === b.line && a.nth === b.nth && a.at.every((n, i) => n === b.at[i]) && ['width', 'height'].every((way) => a.by[way] === b.by[way]); // prettier-ignore
+  a.line === b.line && a.at.every((n, i) => n === b.at[i]) && ['width', 'height'].every((way) => a.by[way] === b.by[way]); // prettier-ignore
+const keyOf = ({ drawing, line }) => `${drawing}/${line.id}`;
 
 /**
- * Draws only the lines again that are others now. False when it has to be drawn as a whole: it has other lines or another
- * order, or something else is in it, such as an effect of a timeline.
+ * Draws only the lines again that are others now, puts in those that are new, and takes away those that are gone. False
+ * when it has to be drawn as a whole: the order is another one, or something else is in it, such as an effect of a
+ * timeline.
  */
 export function changePicture(svg, drawings, measured) {
-  const was = shown.get(svg);
+  const was = new Map((shown.get(svg) ?? []).map((part) => [keyOf(part), part]));
   const now = partsOf(drawings, measured);
-  const isIts = ({ drawing, line }, i) => was[i].drawing === drawing && was[i].line.id === line.id;
-  if (!was || was.length !== now.length || !now.every(isIts)) return false;
-  const own = new Set(was.flatMap(({ el }) => [el, lookOn(el)]));
-  if (![...svg.children].every((el) => own.has(el) || el.dataset?.grain)) return false;
-  const next = now.map((part, i) => {
-    const { el } = was[i];
-    if (isSame(was[i], part) && isPlain(el)) return was[i];
-    const line = addPart(svg, part);
-    el.before(...[line, lookOn(line)].filter(Boolean));
-    removeLine(el);
-    return { ...part, el: line };
+  const own = new Set([...was.values()].flatMap(({ el }) => [el, lookOn(el)]));
+  if (was.size === 0 || ![...svg.children].every((el) => own.has(el) || el.dataset?.grain)) return false;
+  const keys = now.map(keyOf);
+  const isIn = new Set(keys);
+  const stays = [...was.keys()].filter((key) => isIn.has(key));
+  const order = keys.filter((key) => was.has(key));
+  if (isIn.size !== keys.length || !stays.every((key, i) => key === order[i])) return false;
+  for (const [key, { el }] of was) if (!isIn.has(key)) removeLine(el);
+  // From the front to the back, so that each goes right behind the one before it here.
+  let front = null;
+  const next = now.toReversed().map((part, i) => {
+    const old = was.get(keys[keys.length - 1 - i]);
+    let el = old?.el;
+    if (!old || !isSame(old, part) || !isPlain(el)) {
+      el = addPart(svg, part);
+      const its = [el, lookOn(el)].filter(Boolean);
+      if (front) front.before(...its);
+      if (old) removeLine(old.el);
+    } else if (old.nth !== part.nth) {
+      if (part.nth === undefined) delete el.dataset.nth;
+      else el.dataset.nth = part.nth;
+    }
+    front = el;
+    return { ...part, el };
   });
-  shown.set(svg, next);
+  shown.set(svg, next.reverse());
   return true;
 }

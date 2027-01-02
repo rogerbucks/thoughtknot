@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bindCanvasKeys } from '../web/canvas-keys.js';
 
-test('the canvas takes no key from any place where words are typed, and deletes nothing while it is hidden', () => {
+test('the canvas takes no key from any place where words are typed, and changes nothing while it is hidden', () => {
   let press;
   const did = [];
   const on = { isShown: true };
@@ -33,7 +33,10 @@ test('the canvas takes no key from any place where words are typed, and deletes 
   key('Z', canvas, { ctrlKey: true, shiftKey: true });
   key('Escape', canvas);
   assert.deepEqual(did, ['delete', 'undo', 'redo', 'select']);
+  key('y', canvas, { ctrlKey: true });
+  assert.equal(did.at(-1), 'redo', 'Ctrl+Y is Redo here too (#3989)');
   on.isShown = false;
   assert.equal(key('Delete', canvas), false);
-  assert.equal(did.length, 4);
+  assert.equal(key('z', canvas, { metaKey: true }), false, 'no Undo of what cannot be seen');
+  assert.equal(did.length, 5);
 });

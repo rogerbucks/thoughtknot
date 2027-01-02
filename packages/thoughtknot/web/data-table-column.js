@@ -15,8 +15,8 @@ import {
   setColumn,
   wasClash,
 } from './data-table-choices.js';
-import { addRule, filterKey, openFilter, openPanel, seg } from './data-table-filter.js';
-import { sortByOne } from './data-table-order.js';
+import { addRule, openPanel, seg } from './data-table-filter.js';
+import { openOrder, orderKey, sortByOne } from './data-table-order.js';
 import { askMatch, askTable } from './data-table-link-column.js';
 import { untitled } from './common-words.js';
 import { bigSend, valuesOf } from './data-table-big.js';
@@ -28,6 +28,7 @@ import { CURRENCIES, region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataColumn', {
+  all: 'Columns',
   name: 'Name of the column',
   filterBy: 'Filter by this',
   total: 'Total',
@@ -271,7 +272,7 @@ export function openColumns(view, button, how = {}) {
     const add = () => openNewColumn(view, button, { isFresh: true });
     body.append(menuRow(doc, { key: 'data-add-another', label: say('addAnother'), run: add }));
   };
-  openPanel(view, 'data-column', button, fill, how);
+  openPanel(view, 'data-column', button, fill, { ...how, title: () => say('all') });
 }
 
 /** The panel of one column, from its heading. */
@@ -297,7 +298,7 @@ export function openColumn(view, id, button, how = {}) {
     }
     const filter = () => {
       // The panel opens beside its button first, because the bar is drawn again with the new rule.
-      openFilter(view, nowOf(view).bar.querySelector(`[data-k="${filterKey(view)}"]`));
+      openOrder(view, nowOf(view).bar.querySelector(`[data-k="${orderKey(view)}"]`), 'filter');
       void addRule(view, field);
     };
     body.append(menuRow(doc, { key: 'data-filter-by', label: say('filterBy'), run: filter }));
@@ -330,7 +331,8 @@ export function openColumn(view, id, button, how = {}) {
       menuRow(doc, { key: 'data-add-another', label: say('addAnother'), run: add }),
     );
   };
-  openPanel(view, 'data-column', button, fill, how);
+  const title = () => model.fields.find((f) => f.id === id)?.name || say('all');
+  openPanel(view, 'data-column', button, fill, { ...how, title });
 }
 
 /** A new column: its name, and then its kind. */
@@ -363,7 +365,7 @@ export function openNewColumn(view, button, how = {}) {
     };
     for (const [kind, label] of Object.entries(DATA_KINDS))
       kinds.append(menuRow(doc, { key: `data-new-${kind}`, label, run: () => void make(kind) }));
-    input.oninput = () => (input.dataset.typed = '1');
+    input.oninput = () => void (input.dataset.typed = '1');
     input.onkeydown = (ev) => {
       if (ev.key !== 'Enter' || ev.isComposing) return;
       ev.preventDefault();
@@ -371,5 +373,5 @@ export function openNewColumn(view, button, how = {}) {
     };
     body.append(input, told, menuHeading(doc, say('newKind')), kinds);
   };
-  openPanel(view, 'data-column', button, fill, how);
+  openPanel(view, 'data-column', button, fill, { ...how, title: () => say('addAnother') });
 }

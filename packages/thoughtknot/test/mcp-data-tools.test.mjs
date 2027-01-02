@@ -493,9 +493,9 @@ test('thoughtknot_list_types defaults to compact summary, returns full fields[] 
     assert.equal(sumRes.result.isError, undefined);
     const sum = sumRes.result.structuredContent;
     assert.equal(sum.detail, 'summary');
-    assert.equal(sum.typeCount, 47);
+    assert.equal(sum.typeCount, 48);
     assert.equal(sum.viewCount, 9);
-    assert.equal(sum.types.length, 47);
+    assert.equal(sum.types.length, 48);
     assert.equal(sum.views.length, 9);
     const decSum = sum.types.find((t) => t.id === 'decisions');
     assert.deepEqual(Object.keys(decSum).sort(), ['group', 'id', 'label', 'liveMission', 'trusted', 'writable']);
@@ -513,7 +513,7 @@ test('thoughtknot_list_types defaults to compact summary, returns full fields[] 
       ctx,
     );
     const mw = missionWritable.result.structuredContent;
-    assert.equal(mw.typeCount, 15);
+    assert.equal(mw.typeCount, 16);
     assert.equal(mw.viewCount, 0);
     assert.equal(mw.views, undefined);
     assert.ok(mw.types.every((t) => t.group === 'mission' && t.writable === true));

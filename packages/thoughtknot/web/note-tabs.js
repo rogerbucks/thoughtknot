@@ -1,16 +1,15 @@
-// The tabs of a note, one for each of its views (#3851), and the line that says when the open one was changed. On a wide screen
-// they are under the title, and on a phone at the foot. What does not fit is under "more", and the open one always shows.
+// The tabs of a note, one for each of its views (#3851). On a wide screen they are under the title, and on a phone at the foot.
+// What does not fit is under "more", and the open one always shows. A dot says that a view was changed: what can be done about it
+// is in the menu of the tab, so that no line comes and goes above the items.
 
 import { nameBox, watchPress } from './name-box.js';
 import { barButton, isPhoneWide, mk, panelButton } from './note-screen-menus.js';
 import { layoutPicture } from './layout-picker.js';
 import { isScreen } from './app-screens.js';
 import { copyScreen, putScreenBack } from './app-screen-copy.js';
-import { canChangeViews, canHaveViews, draftRow, openView, viewsOf } from './note-views.js';
-import { nameOf, putBack, renameView, saveAsNew, saveView, showView } from './note-view-jobs.js';
+import { canChangeViews, canHaveViews, openView, viewsOf } from './note-views.js';
+import { nameOf, renameView, showView } from './note-view-jobs.js';
 import { bindTabDrag } from './note-tab-drag.js';
-import { takeAll } from './note-views-held.js';
-import { region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteTabs', {
@@ -19,20 +18,15 @@ const say = wordsFor('noteTabs', {
   moreLabel: '{count} more views',
   add: 'Add a view',
   menu: 'Change this view',
+  menuChanged: 'Change this view, or save what you changed',
   isChanged: '{name}, changed',
+  isHeld: '{name}, changed in another window',
   name: 'Name of the view',
-  changed: 'You changed this view. It is kept for you.',
-  changedOn: 'You changed this view on {date}. It is kept for you.',
-  elsewhere: 'This view was changed in another window.',
-  show: 'Show',
-  save: 'Save view',
-  saveNew: 'Save as new view',
   putBack: 'Put it back',
   own: 'This screen keeps itself up to date.',
   ownTried: 'You changed how this tab looks. It stays so until you close the app.',
   copy: 'Make my own copy',
 });
-const DAY_MS = 86_400_000;
 
 /** What stands before the name of a view: the emoji that the user picked, or the picture of its layout. */
 export function viewSign(doc, view) {
@@ -46,7 +40,7 @@ export function bindTabs(ctx, add) {
   const { ui } = ctx;
   add('tabs', 'tk-views').hidden = true;
   add('tabRow', 'tk-view-row', ui.tabs);
-  add('tabSaid', 'tk-view-said', ui.tabs);
+  add('tabSaid', 'tk-view-said', ui.tabs).hidden = true;
   ui.tabRow.setAttribute('role', 'group');
   ui.tabRow.addEventListener?.('dblclick', (ev) => {
     const tab = ev.target.closest?.('[data-view]');
@@ -66,7 +60,7 @@ function boxFor(ctx, view) {
   const end = (text) => {
     ctx.local.namingView = null;
     renderTabs(ctx);
-    if (text !== null) void renameView(ctx, view.id, text);
+    void renameView(ctx, view.id, text);
   };
   const after = () => ctx.ui.tabRow.querySelector?.('.is-open .tk-view-tab')?.focus?.();
   const { isPressed } = ctx.ui.tabs;
@@ -82,7 +76,8 @@ function tabOf(ctx, view, { isOpen, canChange }) {
     return tab;
   }
   const name = nameOf(view);
-  const label = view.draft ? say('isChanged', { name }) : name;
+  const isHeld = isOpen && canChange && Boolean(local.isHeld);
+  const label = isHeld ? say('isHeld', { name }) : view.draft ? say('isChanged', { name }) : name;
   const run = () => showView(ctx, view.id);
   const button = barButton(doc, {
     key: `view-${view.id}`,
@@ -93,12 +88,15 @@ function tabOf(ctx, view, { isOpen, canChange }) {
     run,
   });
   button.prepend(viewSign(doc, view));
-  if (view.draft) button.append(mk(doc, 'span', 'tk-view-dot'));
+  if (view.draft || isHeld) button.append(mk(doc, 'span', 'tk-view-dot'));
   tab.append(button);
-  if (isOpen && canChange)
-    tab.append(
-      panelButton(screen, doc, 'view-menu', 'view', { label: say('menu'), iconName: 'more', cls: 'tk-view-dots' }),
-    );
+  if (isOpen && canChange) {
+    const label = say(view.draft ? 'menuChanged' : 'menu');
+    const dots = panelButton(screen, doc, 'view-menu', 'view', { label, iconName: 'more', cls: 'tk-view-dots' });
+    // Words beside it would change with the view, and move the other tabs.
+    dots.dataset.tkNoWords = '';
+    tab.append(dots);
+  }
   return tab;
 }
 
@@ -155,32 +153,6 @@ function drawRow(ctx, id, { canChange }) {
   }
 }
 
-/** The line that shows while the open view was changed, with the three things that can be done about it. */
-function drawSaid(ctx, id, { canChange }) {
-  const { doc, ui } = ctx;
-  const view = openView(ctx, id);
-  const { isHeld } = ctx.local;
-  ui.tabSaid.textContent = '';
-  ui.tabSaid.hidden = !canChange || !(view.draft || isHeld);
-  if (ui.tabSaid.hidden) return;
-  if (isHeld) {
-    const show = () => (takeAll(ctx), ctx.loadStage());
-    const button = barButton(doc, { key: 'view-show', label: say('show'), text: say('show'), run: show });
-    return void ui.tabSaid.append(mk(doc, 'span', 'tk-view-told', say('elsewhere')), button);
-  }
-  const since = draftRow(ctx, id, view.id)?.updated_at;
-  const isOld = since && Date.now() - Date.parse(since) > DAY_MS;
-  const text = isOld ? say('changedOn', { date: region().dayOfInstant(since) }) : say('changed');
-  const button = (key, label, run, cls = '') =>
-    barButton(doc, { key, label, text: label, cls, run: () => void run(ctx) });
-  ui.tabSaid.append(
-    mk(doc, 'span', 'tk-view-told', text),
-    button('view-save', say('save'), saveView, 'is-main'),
-    button('view-save-new', say('saveNew'), saveAsNew),
-    button('view-put-back', say('putBack'), putBack),
-  );
-}
-
 /** The line of one of the app's own screens (#3930). It stays as it is, and a copy of it is the user's to change. */
 function drawOwn(ctx, id) {
   const { doc, ui } = ctx;
@@ -215,6 +187,6 @@ export function renderTabs(ctx) {
   place(ctx);
   const can = { canChange: canChangeViews(ctx, id) };
   if (!isNaming) drawRow(ctx, id, can);
+  ui.tabSaid.hidden = !isScreen(id);
   if (isScreen(id)) drawOwn(ctx, id);
-  else drawSaid(ctx, id, can);
 }

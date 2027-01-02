@@ -7,18 +7,35 @@ import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { barButton, icon, menuRow, mk } from './note-screen-menus.js';
 import { bindTabDrag } from './note-tab-drag.js';
 import { saveViewRow } from './save-this.js';
-import { addView, moveView, nameOf, removeView, saveAsNew, savedCount, setIcon, showView } from './note-view-jobs.js';
+import {
+  addView,
+  moveView,
+  nameOf,
+  putBack,
+  removeView,
+  saveAsNew,
+  savedCount,
+  saveView,
+  setIcon,
+  showView,
+} from './note-view-jobs.js';
 import { nameView, viewSign } from './note-tabs.js';
-import { oneSign } from './region.js';
+import { takeAll } from './note-views-held.js';
+import { oneSign, region } from './region.js';
 import { pinFor, togglePin } from './side-bar-pins.js';
 import { startLine } from './start-page.js';
-import { canChangeViews, canHaveViews, isTable, openView, viewsOf } from './note-views.js';
+import { canChangeViews, canHaveViews, draftRow, isTable, openView, viewsOf } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteViewPanels', {
   rename: 'Rename',
   changeIcon: 'Change the icon',
+  elsewhere: 'Show what another window changed',
+  save: 'Save view',
   saveNew: 'Save as new view',
+  putBack: 'Put it back',
+  since: 'changed on {date}',
+  nothing: 'nothing was changed',
   moveLeft: 'Move left',
   moveRight: 'Move right',
   remove: 'Remove',
@@ -32,7 +49,23 @@ const say = wordsFor('noteViewPanels', {
   other: 'Any other emoji',
   use: 'Use it',
 });
+const DAY_MS = 86_400_000;
 const EMOJI = '⭐ ❤️ 🔥 ✅ ⏰ 📅 💰 🧾 🏠 🌱 🔨 🎨 📌 📷 📦 🚚 👋 👩‍🔧 🎯 🧠 ⚠️ ❓ 🎉 🔒'.split(' ');
+
+/** What can be done with a change. The rows are always there, so that nothing in the menu moves. */
+function changeRows(ctx, id, view, row) {
+  const isSame = !view.draft;
+  const since = draftRow(ctx, id, view.id)?.updated_at;
+  const isOld = since && Date.now() - Date.parse(since) > DAY_MS;
+  const hint = isSame ? say('nothing') : isOld ? say('since', { date: region().dayOfInstant(since) }) : null;
+  const show = () => (takeAll(ctx), ctx.loadStage());
+  return [
+    ...(ctx.local.isHeld ? [row('view-show', say('elsewhere'), show)] : []),
+    row('view-save', say('save'), () => saveView(ctx), isSame, hint),
+    row('view-save-new', say('saveNew'), () => saveAsNew(ctx)),
+    row('view-put-back', say('putBack'), () => putBack(ctx), isSame),
+  ];
+}
 
 function fillMenu(ctx, body) {
   const { doc, local, screen, ui } = ctx;
@@ -51,10 +84,10 @@ function fillMenu(ctx, body) {
   const isOut = (to) => to < 0 || to >= views.length;
   body.textContent = '';
   body.append(
+    ...changeRows(ctx, id, view, row),
     row('view-rename', say('rename'), () => nameView(ctx, view.id)),
     row('view-icon', say('changeIcon'), () => screen.panels.open('view-icon', button())),
     ...(isTable(local.nodes.find((n) => n.id === id)) ? [] : [dataFromRow(ctx, button)]),
-    row('view-copy', say('saveNew'), () => saveAsNew(ctx)),
     saveViewRow(ctx, body, () => screen.panels.close()),
     row('view-start', ...startLine(ctx, id, view.id)),
     row('view-pin', say(pinFor(ctx, id, view.id) ? 'unpin' : 'pin'), () => togglePin(ctx, id, view.id)),

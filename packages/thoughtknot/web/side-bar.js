@@ -129,6 +129,8 @@ function arrowOf(ctx, { id, path, title, isOpen }) {
     run: () => setOpen(ctx, id, !isOpen),
   });
   arrow.setAttribute('aria-expanded', String(isOpen));
+  // With words beside every picture there is no room for the names of the notes.
+  arrow.dataset.tkNoWords = '';
   return arrow;
 }
 
@@ -155,7 +157,7 @@ function boxFor(ctx, { id, path, node, saved }) {
   const end = (text) => {
     side.naming = null;
     drawSideBar(ctx);
-    if (text !== null) (saved ? renameSaved : nameRow)(ctx, id, text, was);
+    (saved ? renameSaved : nameRow)(ctx, id, text, was);
   };
   const after = () => findRow(side.list, path)?.querySelector('.tk-side-name')?.focus();
   const { isPressed } = side;

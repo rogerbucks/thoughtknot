@@ -22,6 +22,8 @@ const say = wordsFor('noteScreenFind', {
   at: '{at} of {count}',
   none: 'No match',
   hidden: { one: '+{count} hidden', other: '+{count} hidden' },
+  inClosed: { one: '{count} in closed notes', other: '{count} in closed notes' },
+  openClosed: 'Open the closed notes with a match, and go to the first',
   whyHidden: 'Items that are folded, in another tab or filtered out have a match too',
   matchCapitals: 'Match capitals',
   matchCase: 'Aa',
@@ -83,13 +85,14 @@ export function itemsWithin(local, rootId) {
   return nodes.filter((n) => inside.has(n.id) && !n.deleted_at);
 }
 
-/** How many items have a match that the screen does not show: folded, in another tab, or filtered out. */
-export function countUnseen(local, rootId, seen, query, options) {
+/** The items that have a match that the screen does not show: folded, in another tab, or filtered out. */
+export function findUnseen(local, rootId, seen, query, options) {
   const find = finderOf(query, options);
   const has = (text) => find(text).length > 0;
   const isFound = (n) => has(n.title || '') || allWords(n).some((words) => has(plainWords(words, Infinity)));
-  return itemsWithin(local, rootId).filter((n) => !seen.has(n.id) && isFound(n)).length;
+  return itemsWithin(local, rootId).filter((n) => !seen.has(n.id) && isFound(n));
 }
+export const countUnseen = (...given) => findUnseen(...given).length;
 
 /** The words of the note, in runs that belong together. Some of them can be folded away. */
 function runsIn(root) {
@@ -213,15 +216,39 @@ export function createFind(ctx, screen) {
   const count = mk(doc, 'span', 'tk-find-count');
   count.setAttribute('role', 'status');
 
+  /** In the list of everything, a match can be in a note that is closed. What was opened already is not offered again. */
+  let closed = [];
+  let opened = new Set();
+  let toFind = null;
+  const openClosed = () => {
+    const ids = closed.map((n) => n.id);
+    for (const id of ids) opened.add(id);
+    toFind = new Set(ids);
+    local.openFound = ids;
+    ctx.renderStage();
+    look();
+    bar.querySelector?.('[data-k="find-next"]')?.focus?.();
+  };
+  const closedButton = barButton(doc, { key: 'find-closed', label: say('openClosed'), text: ' ', run: openClosed });
+  closedButton.hidden = true;
+
   const data = mk(doc, 'div', 'tk-find-row tk-find-data');
   data.hidden = true;
 
   const showCount = () => {
     drawDataFind(ctx, data, find.isOpen ? find.query : '');
+    closedButton.hidden = true;
     if (!find.query.trim()) return void (count.textContent = '');
     const options = { capitals: find.capitals };
     const seen = new Set([...ranges.map(idOf), ...writtenIn(ctx).map((el) => el.dataset.nodeId)]);
-    const unseen = countUnseen(local, local.activeContainerId, seen, find.query, options);
+    const { activeContainerId: here } = local;
+    const all = findUnseen(local, here, seen, find.query, options);
+    closed = isAllAreas(here) && local.isShutInAll ? all.filter((n) => !opened.has(n.id)) : [];
+    const unseen = all.length - closed.length;
+    closedButton.hidden = closed.length === 0;
+    const words = say('inClosed', { count: closed.length });
+    closedButton.querySelector('.tk-nb-text').textContent = words;
+    closedButton.setAttribute('aria-label', `${words}. ${say('openClosed')}`);
     const where = ranges.length > 0 ? say('at', { at: at + 1, count: ranges.length }) : say('none');
     count.textContent = `${where}${unseen > 0 ? ` ${say('hidden', { count: unseen })}` : ''}`;
     count.title = unseen > 0 ? say('whyHidden') : '';
@@ -246,6 +273,12 @@ export function createFind(ctx, screen) {
     const runs = find.isOpen ? [...(title ? runsIn(title) : []), ...words.read()] : [];
     ranges = rangesIn(runs, find.query, { capitals: find.capitals });
     if (showOnly(ctx, find.isOpen && find.only, ranges, wasOut)) ctx.drawMarks?.();
+    const first = toFind ? ranges.findIndex((r) => toFind.has(idOf(r))) : -1;
+    // The notes that were opened are drawn in steps, so their words can come a little later.
+    if (first > -1) {
+      toFind = null;
+      return goTo(first);
+    }
     const same = was
       ? ranges.findIndex((r) => r.startContainer === was.startContainer && r.startOffset === was.startOffset)
       : -1;
@@ -283,6 +316,8 @@ export function createFind(ctx, screen) {
     watcher?.disconnect();
     words?.stop();
     words = null;
+    // The notes that it opened are closed again by what comes next, so they are offered again.
+    [opened, toFind] = [new Set(), null];
     bar.hidden = true;
     hostEl.classList.remove('is-finding');
     look();
@@ -318,6 +353,7 @@ export function createFind(ctx, screen) {
 
   input.oninput = () => {
     find.query = input.value;
+    [opened, toFind] = [new Set(), null];
     look({ isNew: true });
   };
   bar.addEventListener('keydown', (ev) => {
@@ -366,7 +402,7 @@ export function createFind(ctx, screen) {
     barButton(doc, { key: 'find-all', label: say('searchAllNotes'), text: say('allNotes'), run: everywhere }),
     barButton(doc, { key: 'find-close', label: say('closeSearch'), iconName: 'close', run: () => close() }),
   );
-  bar.append(main, more, data);
+  bar.append(main, closedButton, more, data);
   return { open, close, forget, toggle: () => (find.isOpen ? close() : open()), isOpen: () => find.isOpen };
 }
 

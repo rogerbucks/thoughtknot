@@ -11,7 +11,7 @@ export const TYPES_BY_JOB = Object.freeze({
     words(
       'topics items relations questions plans sources reviews boardels layout pages containers comments outputs decisions ' +
         'feedback feeds provenance placements sections livelists recipes layouts templates captures highlights copies ' +
-        'missions now outcomes strategic_goals outcome_specs recurring_items schedule people glossary risks issues ' +
+        'missions now outcomes objectives strategic_goals outcome_specs recurring_items schedule people glossary risks issues ' +
         'situations page_presets files journal goals entities',
     ),
   ),
@@ -22,7 +22,7 @@ export const FINANCE_SUMS = Object.freeze(['spend_plan', 'spend_12m', 'assets', 
 /** The other ones. They can still have a finance record in them. */
 export const OTHER_SUMS = Object.freeze(
   words(
-    'strategic_outcomes strategic_goals outcome_specs outcome_specs_summary workstreams recurring_items lenses schedule ' +
+    'strategic_outcomes objectives objectives_rollup strategic_goals outcome_specs outcome_specs_summary workstreams recurring_items lenses schedule ' +
       'situations people connection_atlas',
   ),
 );

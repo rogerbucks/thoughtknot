@@ -1,8 +1,8 @@
-// What the filter of a view leaves out (#3851): "5 hidden" above the items opens them in a list under the view. It counts what
+// What the filter of a view leaves out (#3851): "5 hidden" under the view opens them in a list there. It counts what
 // the saved view hides and what a change hides together.
 
 import { itemsIn, leftIn } from './note-options.js';
-import { barButton, menuRow, mk } from './note-screen-menus.js';
+import { barButton, keepFocus, menuRow, mk } from './note-screen-menus.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -21,32 +21,31 @@ function leftOut(ctx) {
   return itemsIn(ctx, id).filter((node) => !fits.has(node.id));
 }
 
-/** The button that says how many are hidden, or nothing when none is. */
-export function hiddenButton(ctx) {
-  const count = leftOut(ctx).length;
-  if (count === 0) return [];
+/** The button that says how many are hidden. */
+function hiddenButton(ctx, count) {
   const { doc, local } = ctx;
   const isOpen = local.showsHidden === local.activeContainerId;
   const run = () => {
     local.showsHidden = isOpen ? null : local.activeContainerId;
-    ctx.screen.drawSubline();
-    drawLeftOut(ctx);
+    keepFocus(doc, ctx.ui.leftOut, () => drawLeftOut(ctx));
     if (!isOpen) ctx.ui.leftOut.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   };
   const button = barButton(doc, {
     ...{ key: 'left-out', label: isOpen ? say('hide') : say('show', { count }), text: say('hidden', { count }), run },
   });
   button.setAttribute('aria-expanded', String(isOpen));
-  return [button];
+  return button;
 }
 
 /** The list under the view. An item opens from it as from anywhere else. */
 export function drawLeftOut(ctx) {
   const { doc, ui, local } = ctx;
-  const items = local.showsHidden === local.activeContainerId ? leftOut(ctx) : [];
+  const items = leftOut(ctx);
   ui.leftOut.textContent = '';
   ui.leftOut.hidden = items.length === 0;
   if (items.length === 0) return;
+  ui.leftOut.append(hiddenButton(ctx, items.length));
+  if (local.showsHidden !== local.activeContainerId) return;
   ui.leftOut.append(mk(doc, 'h3', 'tk-nm-head', say('title')));
   for (const node of items) {
     const label = node.title || untitled();

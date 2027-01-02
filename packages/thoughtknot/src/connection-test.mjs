@@ -85,7 +85,11 @@ async function verifyFastmailMailbox({
   jmapOpts,
   startedAt,
   nowImpl,
+  hidesWords,
 }) {
+  // The name of a mailbox can name a client, so another workspace is not told it.
+  const named = hidesWords ? 'The mailbox of Settings' : `Mailbox "${mailbox}"`;
+  const shown = hidesWords ? {} : { mailbox };
   const mbResp = await jmapFetchJson(
     fetchImpl,
     apiUrl,
@@ -108,8 +112,8 @@ async function verifyFastmailMailbox({
   if (!found) {
     return fastmailFail(
       'failed',
-      `Signed in to Fastmail, but mailbox "${mailbox}" was not found. Create it in Fastmail or update the mailbox name.`,
-      { latencyMs, details: { authOk: true, mailbox, mailboxFound: false } },
+      `Signed in to Fastmail. ${named} was not found. Create it in Fastmail or update the mailbox name.`,
+      { latencyMs, details: { authOk: true, ...shown, mailboxFound: false } },
     );
   }
   return {
@@ -118,8 +122,8 @@ async function verifyFastmailMailbox({
     state: 'connected',
     latencyMs,
     attempts: 1,
-    details: { authOk: true, mailbox, mailboxFound: true },
-    message: `Connected to Fastmail · Mailbox "${mailbox}" found (${latencyMs} ms).`,
+    details: { authOk: true, ...shown, mailboxFound: true },
+    message: `Connected to Fastmail · ${named} found (${latencyMs} ms).`,
   };
 }
 
@@ -295,6 +299,7 @@ export async function testFastmailConnection({
         jmapOpts,
         startedAt,
         nowImpl,
+        hidesWords: appSettings?.hidesWords === true,
       });
     }
     const latencyMs = Math.max(0, nowImpl() - startedAt);

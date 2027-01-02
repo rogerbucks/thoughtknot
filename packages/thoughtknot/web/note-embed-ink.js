@@ -2,7 +2,7 @@
 
 import { addLineTo } from './ink-line.js';
 import { byPlace } from './ink-order.js';
-import { boxRound } from './kept-ink.js';
+import { boxRound } from './ink-under.js';
 import { linesOf } from './word-ink.js';
 
 const SVG = 'http://www.w3.org/2000/svg';

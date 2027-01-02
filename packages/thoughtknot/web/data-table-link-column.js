@@ -13,6 +13,7 @@ const say = wordsFor('dataLinkColumn', {
   back: 'Back',
   reading: 'Getting the tables.',
   failed: 'That could not be read. {why}',
+  notListed: 'Is a table missing? Only data tables are listed. A table in the words of a note has no rows to link to.',
   match: { one: '{count} cell matches a row of {table}.', other: '{count} cells match a row of {table}.' },
   none: {
     one: '{count} cell has no row there, such as "{first}". It stays as it is, and is marked.',
@@ -46,7 +47,7 @@ export async function askTable(ctx, model, body, { pick, back }) {
       const run = () => pick({ table: id, title: title || untitled() });
       return menuRow(doc, { key: `data-link-to-${id}`, label: title || untitled(), hint, run });
     });
-    draw(...rows);
+    draw(...rows, note(say('notListed')));
   } catch (err) {
     draw(note(say('failed', { why: err.message })));
   }

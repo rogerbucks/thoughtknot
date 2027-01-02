@@ -25,7 +25,7 @@
   display: flex;
   position: relative;
   flex-direction: column;
-  width: clamp(200px, var(--side-width, 231px), min(50cqw, 100cqw - 720px));
+  width: clamp(200px, var(--side-width, calc(231px * (1 + var(--tk-text-scale, 1)) / 2)), min(50cqw, 100cqw - 720px));
   min-height: 0;
   background: var(--tk-card);
   color: var(--tk-ink);

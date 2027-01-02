@@ -13,7 +13,7 @@ import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { parseRevEtag } from './rev-etag.mjs';
 import { goOnEmptying } from './core-repo-bin-empty.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
-import { sanitizeFts } from './sqlite-vault-helpers.mjs';
+import { wordsToFind } from './search-lines.mjs';
 import { createVaultBackup, listVaultBackups } from './vault-backup.mjs';
 import { noteSaved } from './who-writes.mjs';
 
@@ -158,21 +158,21 @@ export class SqliteMissionAdapter {
 
   async search({ zone = 'research', query, store = null, limit = 50 }) {
     assertTier2Zone(zone);
-    const clean = sanitizeFts(query);
-    if (!clean) return { query, count: 0, items: [] };
+    const words = wordsToFind(this.studioDb.db, query);
+    if (!words) return { query, count: 0, items: [] };
     const cap = Math.min(Math.max(1, Number(limit) || 50), 200);
     const sql = store
       ? `SELECT n.* FROM nodes_fts f JOIN nodes n ON n.rowid = f.rowid
-         WHERE nodes_fts MATCH ? AND n.deleted_at IS NULL
+         WHERE ${words.sql} AND n.deleted_at IS NULL
            AND (json_extract(n.properties_json, '$._mission_store') = ?
              OR json_extract(n.properties_json, '$._legacy_collection') = ?)
          LIMIT ?`
       : `SELECT n.* FROM nodes_fts f JOIN nodes n ON n.rowid = f.rowid
-         WHERE nodes_fts MATCH ? AND n.deleted_at IS NULL
+         WHERE ${words.sql} AND n.deleted_at IS NULL
          LIMIT ?`;
     const rows = store
-      ? this.studioDb.db.prepare(sql).all(clean, store, store, cap)
-      : this.studioDb.db.prepare(sql).all(clean, cap);
+      ? this.studioDb.db.prepare(sql).all(...words.params, store, store, cap)
+      : this.studioDb.db.prepare(sql).all(...words.params, cap);
     const items = rows.map((n) => {
       const props = JSON.parse(n.properties_json || '{}');
       return nodeToMissionItem(n, store || props._mission_store || props._legacy_collection || n.kind);

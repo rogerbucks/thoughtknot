@@ -8,6 +8,7 @@ const KINDS = new Map([
   ['goals', 'Goals'],
   ['strategic_goals', 'Strategy'],
   ['outcomes', 'Outcomes'],
+  ['objectives', 'Objectives'],
   ['outcome_specs', 'Outcome Specs'],
   ['now', 'Now'],
   ['plans', 'Plans'],

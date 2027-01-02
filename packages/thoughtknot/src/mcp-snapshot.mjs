@@ -81,7 +81,9 @@ export async function collectStudioSnapshot(
     }
   }
   const pick = (n) => (Array.isArray(missionStores[n]) ? missionStores[n] : []);
-  const mCols = Object.fromEntries(['goals', 'outcomes', 'now', 'risks', 'issues'].map((c) => [c, pick(c)]));
+  const mCols = Object.fromEntries(
+    ['goals', 'outcomes', 'objectives', 'now', 'risks', 'issues'].map((c) => [c, pick(c)]),
+  );
   const sKeys =
     'questions,sources,comments,feeds,files,decisions,pages,containers,sections,placements,livelists,layouts';
   const sCols = Object.fromEntries(sKeys.split(',').map((c) => [c, store.list(ZONE, c)]));

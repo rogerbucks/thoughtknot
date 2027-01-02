@@ -93,8 +93,9 @@ export function scopeActiveContainer(ctx) {
       totalCount: pruned.totalCount,
       visibleCount: pruned.visibleCount,
       hiddenCount,
-      others: others?.visibleCount ?? 0,
-      hiddenOthers: others ? others.totalCount - others.visibleCount : 0,
+      // While all is shown for a moment, none of them is left out.
+      others: (local.peekingAll ? others?.totalCount : others?.visibleCount) ?? 0,
+      hiddenOthers: others && !local.peekingAll ? others.totalCount - others.visibleCount : 0,
       // A container that holds a match stays on the screen, so it isn't marked as filtered out.
       hopByNodeId: new Map([...pruned.keptIds.map((id) => [id, 0]), ...evaluation.hopByNodeId]),
     },

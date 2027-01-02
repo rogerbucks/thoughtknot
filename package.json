@@ -22,7 +22,9 @@
     "recovery-key": "node packages/thoughtknot/src/recovery-key.mjs",
     "lint": "eslint . --max-warnings 0",
     "test": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 packages/thoughtknot/test/*.test.mjs test/*.test.js",
+    "test:one": "node scripts/dev-fast.mjs test",
     "test:ai": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 --test-reporter=./scripts/quiet-reporter.mjs packages/thoughtknot/test/*.test.mjs test/*.test.js",
+    "check:fast": "node scripts/dev-fast.mjs check",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

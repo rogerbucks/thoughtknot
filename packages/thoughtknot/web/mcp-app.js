@@ -53,6 +53,7 @@
     workBackHow: 'Trace prerequisites backwards from active goals to today.',
     workBack: '⏪ Work-Back Plan',
     hillInkSaved: 'Saved Ink-on-Hill stroke.',
+    promotedObjective: 'Promoted objective to mission {id}.',
     addRecord: '+ Add Record',
     newRecord: 'New {kind}',
     noneInTopic: 'No records in this topic yet. Select a store above to add one.',
@@ -275,6 +276,7 @@
     boardels: [],
     goals: [],
     outcomes: [],
+    objectives: [],
     now: [],
     risks: [],
     issues: [],
@@ -496,6 +498,7 @@
     state.boardels = [];
     state.goals = [];
     state.outcomes = [];
+    state.objectives = [];
     state.now = [];
     state.risks = [];
     state.issues = [];
@@ -652,6 +655,7 @@
     state.boardels = byTopic(snap.boardels);
     state.goals = Array.isArray(snap.goals) ? snap.goals : [];
     state.outcomes = Array.isArray(snap.outcomes) ? snap.outcomes : [];
+    state.objectives = Array.isArray(snap.objectives) ? snap.objectives : [];
     state.now = Array.isArray(snap.now) ? snap.now : [];
     state.risks = Array.isArray(snap.risks) ? snap.risks : [];
     state.issues = Array.isArray(snap.issues) ? snap.issues : [];
@@ -868,6 +872,85 @@
           outcomes: getStoreList('outcomes'),
           goals: goalsList,
           onSelect: (storeName, rec) => openRecord(storeName, rec),
+        }),
+      );
+    }
+    const objShelf = window.__TK_STAGE2_MODULES__?.['./objectives-shelf.js'];
+    if (objShelf && state.lens === 'mission') {
+      stack.appendChild(
+        objShelf.renderObjectivesShelf({
+          doc: document,
+          objectives: getStoreList('objectives'),
+          outcomes: getStoreList('outcomes'),
+          strategicGoals: getStoreList('strategic_goals'),
+          goals: goalsList,
+          schedule: getStoreList('schedule'),
+          onSelect: (storeName, rec) => openRecord(storeName, rec),
+          onAddObjective: async () => {
+            try {
+              const id = uid('obj');
+              const record = makeRecord('objectives', id, state.activeTopic);
+              const res = await callTool('thoughtknot_app_save', { collection: 'objectives', record });
+              applySnapshot(res.structuredContent);
+              const created = getStoreList('objectives').find((r) => r.id === id) || record;
+              void openRecord('objectives', created);
+            } catch (err) {
+              setStatus(err?.message || String(err));
+            }
+          },
+          onToggleDependency: async (rawObj, depId) => {
+            try {
+              const clean = objShelf.stripObjectiveDisplayFields(rawObj);
+              const depStores = {
+                outcomes: getStoreList('outcomes'),
+                strategicGoals: getStoreList('strategic_goals'),
+                goals: goalsList,
+                schedule: getStoreList('schedule'),
+                objectives: getStoreList('objectives'),
+              };
+              const next = objShelf.toggleObjectiveDependency(clean, depId, depStores);
+              const revNum = Number(clean.rev ?? clean.current_version ?? 0);
+              const etag = clean.etag || (revNum > 0 ? `rev:${revNum}` : undefined);
+              const res = await callTool('thoughtknot_app_save', {
+                collection: 'objectives',
+                record: { ...clean, depends_on: next, ...(etag ? { etag } : {}) },
+              });
+              applySnapshot(res.structuredContent);
+            } catch (err) {
+              setStatus(err?.message || String(err));
+            }
+          },
+          onPromoteObjective: async (rawObj) => {
+            try {
+              const depStores = {
+                outcomes: getStoreList('outcomes'),
+                strategicGoals: getStoreList('strategic_goals'),
+                goals: goalsList,
+                schedule: getStoreList('schedule'),
+                objectives: getStoreList('objectives'),
+              };
+              const { outcomeRecord, updatedObjective, alreadyExists } = objShelf.buildPromotedOutcome(rawObj, {
+                activeTopic: state.activeTopic,
+                existingOutcomes: depStores.outcomes,
+                stores: depStores,
+              });
+              if (!alreadyExists) {
+                const outRes = await callTool('thoughtknot_app_save', {
+                  collection: 'outcomes',
+                  record: outcomeRecord,
+                });
+                applySnapshot(outRes.structuredContent);
+              }
+              const res = await callTool('thoughtknot_app_save', {
+                collection: 'objectives',
+                record: updatedObjective,
+              });
+              applySnapshot(res.structuredContent);
+              setStatus(say('promotedObjective', { id: outcomeRecord.id }));
+            } catch (err) {
+              setStatus(err?.message || String(err));
+            }
+          },
         }),
       );
     }
@@ -2757,6 +2840,7 @@
     saving: keeping?.saving,
     readNotes: (page) => stage2Host?.coreApi(`/nodes?${page}`),
     openNote: (id) => stage2Host?.openContainer(id),
+    openSpot: (id, at) => stage2Host?.openContainer(id, at),
     leaveNotes: () => stage2Host?.closeNotesOverlay(),
     isOverNotes: () => Boolean(stage2Host?.isOverlayOpen()),
     isReady: () => Boolean(state.runtime && !state.setupStatus?.needsSetup),

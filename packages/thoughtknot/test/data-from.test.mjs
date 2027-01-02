@@ -9,7 +9,7 @@ import { windowPass } from '../src/app-window.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { softDeleteViewOverride, updateViewOverride } from '../src/core-repo-crud.mjs';
-import { dropSourced } from '../src/core-view-source.mjs';
+import { dropSourced, viewsOfBin } from '../src/core-view-source.mjs';
 import { sweepEphemeralSurfaces } from '../src/ephemeral-surfaces.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { collect } from '../src/space-copy-read.mjs';
@@ -173,8 +173,10 @@ test('a view goes for good with its source: the words of its filter, its name, i
   // A draft alone can have it too.
   const third = fx.make('app:view', { v: 1 }, { name: 'Third' });
   fx.make('app:draft', { v: 1, of: third.id, from: 'bills', filter: filter('Tapir') });
+  assert.equal(viewsOfBin(fx.studioDb.db), 0);
   gone(fx, 'bills');
   assert.equal(fx.live('app:view').length, 3, 'they wait for the note to be put back');
+  assert.equal(viewsOfBin(fx.studioDb.db), 2, 'the user is told of the view, and of the change that is not saved');
   const left = empty(t, fx);
   assert.doesNotMatch(left, WORDS);
   assert.deepEqual(
@@ -238,4 +240,20 @@ test('a draft that was saved goes with the source it was about, also when its vi
     SELECT diff_json FROM revisions WHERE table_name = 'view_overrides'`;
   assert.doesNotMatch(fx.studioDb.db.prepare(find).pluck().all().join(), /Zebra|bills/);
   assert.equal(fx.live('app:view').length, 1);
+});
+
+test('the list of Undo cuts a line only after the title of a hidden note is out of it', async (t) => {
+  const fx = start(t);
+  const title = 'Quokka settlement of ninety thousand dollars, as agreed after the long audit';
+  fx.note('lease', title, { kind: 'contracts' });
+  const text = (more) => `Call them${more}. See [${title}](tk:note/lease) ok`;
+  fx.note('calls', 'Calls', { content_json: { text: text('') } });
+  const rev = fx.repo.getNode('calls').rev;
+  const body = { expected_rev: rev, patch: { content_json: { text: text(' soon') } } };
+  await fx.core('/nodes/calls', { method: 'PATCH', body, givenName: 'One' });
+  const list = async (more) => JSON.stringify(await fx.core('/steps/list', { givenName: 'Two', ...more }));
+  assert.match(await list(), /Quokka/, 'one that may read the note is told');
+  const told = await list({ leaveOut: ['finance'] });
+  assert.match(told, /Call them soon/);
+  assert.doesNotMatch(told, /Quokka|settlement|lease/);
 });

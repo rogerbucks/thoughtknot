@@ -12,6 +12,7 @@ import { sizeRow } from './note-screen-size.js';
 import { slideRow } from './note-slide-choices.js';
 import { magnetRow } from './note-screen-map.js';
 import { spaceRow } from './note-screen-space.js';
+import { fieldsRow } from './note-fields-shown.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
 import { reasonRow } from './note-reasons.js';
@@ -231,6 +232,7 @@ export function renderMoreTop(ctx, body, view) {
   reviewRow(ctx, body);
   historyRow(ctx, body, { key: 'more-history' });
   toggle('more-details', say('details'), local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
+  fieldsRow(ctx, body, activeNode);
   whereRow(ctx, body);
   if (!activeNode._virtual && canHoldItems(activeNode)) {
     const isOpen = Boolean(local.timelineOpen && ctx.timeline?.data);
@@ -290,7 +292,6 @@ export function renderMoreTop(ctx, body, view) {
     shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
     remindRow(ctx, body, { node: activeNode, key: 'note-remind', run });
     if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
-    linkRow(ctx, body, { node: activeNode, key: 'note-link', run });
     // Only the user can keep a copy, so an assistant's window does not offer it.
     if (ctx.userApi()) {
       body.appendChild(

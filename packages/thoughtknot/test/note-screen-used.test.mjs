@@ -117,7 +117,7 @@ test('each item shows its count, and each line in the list goes there', async (t
   assert.ok(!fx.isOpen('used'));
   await fx.click(fx.byKey('used-diary'));
   await fx.press('used-to-0');
-  assert.equal(fx.byKey('title').textContent, 'jobs');
+  assert.equal(fx.byKey('title').textContent, 'seeds');
 });
 
 test('the item menu and the More menu both open the list', async (t) => {
@@ -165,6 +165,31 @@ test('making another keeps both, and a new name is made with Enter', async (t) =
   await wait(30);
   assert.equal(titled('Compost').length, 1);
   assert.match(fx.said(), /Added/);
+});
+
+test('a name that could not be saved is still in the box', async (t) => {
+  const fx = await open(t);
+  fx.before = (method) => {
+    if (method === 'POST') throw new Error('offline');
+  };
+  await fx.press('add');
+  typeName(fx, 'Compost');
+  fx.byKey('add-name').onkeydown({ key: 'Enter', preventDefault() {} });
+  await wait(30);
+  assert.deepEqual([fx.isOpen('add'), fx.byKey('add-name').value], [true, 'Compost']);
+  // So is the name of a table.
+  typeName(fx, '');
+  await fx.press('add-table');
+  fx.byKey('table-name').value = 'Seeds bought';
+  fx.byKey('table-name').oninput();
+  await fx.press('table-make');
+  await wait(30);
+  assert.deepEqual([fx.isOpen('add'), fx.byKey('table-name').value], [true, 'Seeds bought']);
+  fx.before = null;
+  await fx.press('table-make');
+  await wait(30);
+  assert.equal(fx.isOpen('add'), false);
+  assert.match(fx.said(), /Seeds bought/);
 });
 
 test('renaming to a name in use is saved, says where the other is, and can show it or be undone', async (t) => {

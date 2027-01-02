@@ -39,7 +39,7 @@ export function saveBox(doc, { key, label, value, save }) {
       });
     }
   };
-  box.oninput = () => (box.dataset.typed = '1');
+  box.oninput = () => void (box.dataset.typed = '1');
   box.onblur = commit;
   box.onkeydown = (ev) => {
     if (ev.key !== 'Enter' || ev.isComposing) return;

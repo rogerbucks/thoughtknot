@@ -137,6 +137,7 @@ export function createDoors({ api, userApi, getZone = () => null, saving = null 
     /** Asks for something that takes more words than an address can hold. It changes no note, so it is no step. */
     ask: (url, body) => (userApi() ?? api)(`${url}?by=${device}`, { method: 'POST', body }),
     newStep: newName,
+    device,
     /** For changes that go on for a while, such as typing: they share a step, and nothing else has to wait for them. */
     inOwnStep: (name) => (url, opts) => userApi()(named(url, opts, name), opts),
     /** Whether an action is going on. */

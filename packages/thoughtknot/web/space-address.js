@@ -33,17 +33,29 @@
     isOpen = status.privateVault?.unlocked === true;
   }
 
+  async function askToken(kind) {
+    const res = await fetch(`${kind === 'own' ? base : ''}/api/status`, { credentials: 'same-origin' });
+    if (!res.ok) return '';
+    const status = await res.json();
+    if (kind === 'own') saw(status);
+    else tokens.app = status.csrf || '';
+    if (kind === 'app' && status.csrf) tellSignedIn();
+    return tokens[kind];
+  }
+
+  // A page that opens sends many requests at once. They all wait for one answer, instead of each asking for its own.
+  const asking = { app: null, own: null };
+
   async function token(url) {
     const kind = base && isOwn(url) ? 'own' : 'app';
-    if (!tokens[kind]) {
-      const res = await fetch(`${kind === 'own' ? base : ''}/api/status`, { credentials: 'same-origin' });
-      if (!res.ok) return '';
-      const status = await res.json();
-      if (kind === 'own') saw(status);
-      else tokens.app = status.csrf || '';
-      if (kind === 'app' && status.csrf) tellSignedIn();
+    if (tokens[kind]) return tokens[kind];
+    if (!asking[kind]) {
+      const asked = askToken(kind).finally(() => {
+        if (asking[kind] === asked) asking[kind] = null;
+      });
+      asking[kind] = asked;
     }
-    return tokens[kind];
+    return asking[kind];
   }
 
   globalThis.__TK_SPACE__ = Object.freeze({
@@ -59,6 +71,9 @@
     signedIn(csrf) {
       tokens.app = csrf || '';
       tokens.own = '';
+      // An answer that is still on its way belongs to the sign-in before this one.
+      asking.app = null;
+      asking.own = null;
     },
     /** The address of a page. In the first workspace links stay as they always were. */
     page: (path) => (isFirst ? '' : base) + path,

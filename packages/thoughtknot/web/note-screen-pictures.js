@@ -3,20 +3,11 @@
 import { placeOfDrawing } from './ink-order.js';
 import { anchorsAdded, anchorsOf, anchorsRubbed, itemsIn as itemsOn, shiftOf, startOf } from './ink-on-items.js';
 import { canvasOf, columnOf, holdColumn } from './item-place.js';
+import { sizeAgain } from './item-size.js';
 import { turnedAround } from './item-turn.js';
 import { addLineTo, penOn, setPoints } from './ink-line.js';
-import {
-  changeKept,
-  boxRound,
-  drawKeptInk,
-  dropKept,
-  isBeside,
-  keptOf,
-  letGo,
-  mostlyOn,
-  onItems,
-  pictureItem,
-} from './kept-ink.js';
+import { changeKept, clearKept, drawKeptInk, dropKept, keptOf, letGo } from './kept-ink.js';
+import { boxRound, isBeside, mostlyOn, onItems, pictureItem } from './ink-under.js';
 import { openTab } from './layout-registry.js';
 import { canHoldItems } from './note-page.js';
 import { readPen } from './ink-style.js';
@@ -156,22 +147,30 @@ export function drawPictures(ctx, layoutMode, isShown) {
 
 /**
  * Where these drawings show now, for when only they moved (#3942): each element with its pictures. Null when one of them
- * shows in another way, such as on words, and then all of the note is drawn again.
+ * shows in another way, such as on words, and then all of the note is drawn again. `holders` are what a drawing came on or
+ * went away from. Those are the note and what is right on its canvas, or it is null too.
  */
-export function shownAs({ local, ui }, drawings, layoutMode) {
+export function shownAs({ local, ui }, drawings, layoutMode, holders = new Set()) {
   if (drawings.size === 0) return [];
   const root = frameOf(ui);
   if ((local.marks ?? []).some((one) => drawings.has(one.drawing))) return null;
   const on = new Set((local.edges ?? []).filter(({ from_id: id }) => drawings.has(id)).map(({ to_id: id }) => id));
   const shown = new Set();
+  const canvas = canvasOf(root);
+  const held = new Set();
   const found = [root, ...root.querySelectorAll(ITEM)].flatMap((el) => {
-    if (!on.has(el.dataset.nodeId) || el.tagName === 'TR') return [];
+    const isHolder = holders.has(el.dataset.nodeId);
+    if (!(isHolder || on.has(el.dataset.nodeId)) || el.tagName === 'TR') return [];
     const isPage = el === root;
     const its = shownOn(local, { el, isPage }, layoutMode, drawings);
     for (const { id } of its) shown.add(id);
-    return its.length > 0 ? [{ el, isPage, layoutMode, moved: drawings }] : [];
+    if (isHolder && (isPage || el.parentElement.parentElement === canvas)) held.add(el);
+    return isHolder || its.length > 0 ? [{ el, isPage, layoutMode, moved: drawings, isHolder }] : [];
   });
-  return [...drawings].every((id) => shown.has(id)) ? found : null;
+  const isIn = new Set([...held].map((el) => el.dataset.nodeId));
+  const isAll =
+    found.every(({ el, isHolder }) => !isHolder || held.has(el)) && [...holders].every((id) => isIn.has(id));
+  return isAll && [...drawings].every((id) => shown.has(id)) ? found : null;
 }
 
 const shownOn = (local, { el, isPage }, layoutMode, its = null) =>
@@ -179,17 +178,24 @@ const shownOn = (local, { el, isPage }, layoutMode, its = null) =>
     isPage ? showsAsPage(local, el.dataset.nodeId, kept, layoutMode) : kept.as === 'card',
   );
 
-/** Draws the pictures on those again. Everything else on the screen stays. */
+/**
+ * Draws the pictures on those again. Everything else on the screen stays. `isHolder` is for one that got a drawing or lost
+ * one: then it can have another size, and an item without any is as it was before the first one.
+ */
 export function drawThese(ctx, found) {
   const { local } = ctx;
-  for (const { el, isPage, layoutMode, moved } of found) {
+  for (const { el, isPage, layoutMode, moved, isHolder } of found) {
     const as = isPage ? null : 'card';
-    if (isPage && changeKept(el, drawingsOf(local, shownOn(local, { el, isPage }, layoutMode, moved), as))) continue;
-    dropKept(el);
-    drawKeptInk(
-      [heldBy(local, el, shownOn(local, { el, isPage }, layoutMode), as)],
-      isPage ? () => ctx.drawings?.again() : null,
-    );
+    const its = shownOn(local, { el, isPage }, layoutMode);
+    if (isPage && isHolder) holdPlaces(local, el, its, layoutMode);
+    const changed = isPage && its.filter(({ id }) => moved.has(id));
+    const ids = its.map(({ id }) => id);
+    if (isPage && ids.length > 0 && changeKept(el, ids, drawingsOf(local, changed, as))) continue;
+    if (isHolder) clearKept(el);
+    else dropKept(el);
+    const held = heldBy(local, el, its, as);
+    if (ids.length > 0) drawKeptInk([held], isPage ? () => ctx.drawings?.again() : null);
+    if (isHolder && !isPage) sizeAgain(el.parentElement);
   }
 }
 

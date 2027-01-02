@@ -87,13 +87,13 @@ test('a new group is made under the topic with its name ready to type, and Undo 
   assert.deepEqual({ ...made }, { kind: 'section', role: 'container', topic: 'garden' });
 });
 
-test('a group is named by pressing its name twice, and Escape keeps the old name', async (t) => {
+test('a group is named by pressing its name twice, and Escape keeps the new one', async (t) => {
   const fx = await start(t);
   const press = () => fx.click(fx.byKey('side-garden/beds'));
   await press();
   await press();
-  await fx.name('Nothing', 'Escape');
-  assert.equal(tree(fx)[2], 'Beds');
+  await fx.name('Veg', 'Escape');
+  assert.equal(tree(fx)[2], 'Veg');
   await fx.menu('garden/beds', 'side-m-rename');
   await fx.name('Flower beds');
   assert.equal(tree(fx)[2], 'Flower beds');

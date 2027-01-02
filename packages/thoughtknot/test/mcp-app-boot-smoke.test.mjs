@@ -1572,3 +1572,119 @@ test('Antigravity app: finance that was left out says so, and does not look empt
   assert.match(words, /Finance isn't included here/);
   assert.doesNotMatch(words, /Add your first spend line|\+ Asset/);
 });
+
+test('Strategy Horizon Objectives shelf picks prerequisites, promotes idempotently without duplicates, and clears on sign-out (#4000)', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const base = makeFixtureSnapshot();
+  const outcomes = [{ id: 'm-1', code: 'M1', title: 'Primary Milestone', status: 'done', rev: 1, etag: 'rev:1' }];
+  const objectives = [
+    {
+      id: 'obj-trip',
+      topic: 'workspace-main',
+      title: 'Post-Milestone Break',
+      summary: 'Secret horizon summary that must vanish on sign-out.',
+      status: 'waiting',
+      depends_on: ['M1'],
+      rev: 1,
+      etag: 'rev:1',
+    },
+  ];
+  let failObjectiveSaveOnce = true;
+  const savedCalls = [];
+  const makeSnap = () => ({
+    ...base,
+    outcomes: structuredClone(outcomes),
+    objectives: structuredClone(objectives),
+    missionStores: {
+      ...base.missionStores,
+      outcomes: structuredClone(outcomes),
+      objectives: structuredClone(objectives),
+    },
+  });
+
+  const { win, byId, ctx, flushRaf } = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async (name, args) => {
+        if (name === 'thoughtknot_app_save') {
+          savedCalls.push({ collection: args.collection, record: structuredClone(args.record) });
+          if (args.collection === 'outcomes') {
+            outcomes.push({ ...args.record, etag: 'rev:1' });
+          } else if (args.collection === 'objectives') {
+            if (failObjectiveSaveOnce) {
+              failObjectiveSaveOnce = false;
+              return { isError: true, content: [{ type: 'text', text: 'Conflict: stale objective etag' }] };
+            }
+            const idx = objectives.findIndex((o) => o.id === args.record.id);
+            if (idx >= 0) objectives[idx] = { ...args.record, rev: 2, etag: 'rev:2' };
+            else objectives.push({ ...args.record, rev: 1, etag: 'rev:1' });
+          }
+        }
+        return { structuredContent: makeSnap() };
+      },
+      __tkHostApi: async (url) => {
+        if (url === '/api/auth/logout') return { ok: true };
+        return { authenticated: true, privateVault: { initialised: false, unlocked: false }, pendingConfirms: 0 };
+      },
+    },
+  });
+  for (const [i, script] of extractInlineScripts(html).entries()) {
+    new vm.Script(script, { filename: `mcp-app-obj-${i}.js` }).runInContext(ctx);
+  }
+  const rest = () => new Promise((resolve) => setTimeout(resolve, 10));
+  await rest();
+  win.__tkStudioUpdate(makeSnap());
+  flushRaf();
+
+  byId.get('lensMission').click();
+  const stage = byId.get('lensStage');
+  assert.match(collectText(stage), /Horizon Objectives/);
+  assert.match(collectText(stage), /Post-Milestone Break/);
+
+  // Picker test: unpicking a prerequisite that was stored as mission code `'M1'` removes `'M1'` cleanly (no ghost token),
+  // and picking it again links canonical ID `'m-1'`.
+  failObjectiveSaveOnce = false;
+  const findPickerBtn = () =>
+    stage.querySelectorAll('button').find((b) => collectText(b).includes('M1 · Primary Milestone'));
+  const unpickBtn = findPickerBtn();
+  assert.ok(unpickBtn, 'Expected M1 prerequisite toggle button in Horizon shelf');
+  await unpickBtn.onclick();
+  await rest();
+  assert.deepEqual([...objectives[0].depends_on], [], 'Unpicking code-based prerequisite must empty depends_on');
+  const repickBtn = findPickerBtn();
+  assert.ok(repickBtn, 'Expected M1 prerequisite toggle button after unpicking');
+  await repickBtn.onclick();
+  await rest();
+  assert.deepEqual([...objectives[0].depends_on], ['m-1'], 'Re-picking prerequisite stores canonical record ID');
+  failObjectiveSaveOnce = true;
+
+  // 1st click on Promote: outcome saves, objective save fails once -> surfaces error in status, outcome created once.
+  const findPromoteBtn = () =>
+    stage.querySelectorAll('button').find((b) => collectText(b).includes('Promote to Mission'));
+  const btn1 = findPromoteBtn();
+  assert.ok(btn1, 'Expected Promote to Mission button on Strategy');
+  await btn1.onclick();
+  await rest();
+  assert.match(byId.get('status').textContent, /Conflict: stale objective etag/);
+  assert.equal(outcomes.filter((o) => o.id === 'outcome-trip').length, 1);
+
+  // 2nd click (retry): skips duplicate outcome creation, updates objective cleanly without computed display keys!
+  const btn2 = findPromoteBtn();
+  assert.ok(btn2, 'Objective remains promotable after transient failure');
+  await btn2.onclick();
+  await rest();
+  assert.equal(
+    savedCalls.filter((c) => c.collection === 'outcomes').length,
+    1,
+    'Retry must not save duplicate outcomes records',
+  );
+  const objSave = savedCalls.findLast((c) => c.collection === 'objectives');
+  assert.equal('prerequisites' in objSave.record, false, 'Saved objective must not include display prerequisites');
+  assert.equal(objSave.record.status, 'promoted');
+  assert.equal(objSave.record.promoted_outcome_id, 'outcome-trip');
+
+  // Sign-out must clear state.objectives even when missionStores is reset!
+  await byId.get('hostAuthBtn').onclick();
+  await rest();
+  flushRaf();
+  assert.doesNotMatch(collectText(stage), /Post-Milestone Break|Secret horizon summary/);
+});

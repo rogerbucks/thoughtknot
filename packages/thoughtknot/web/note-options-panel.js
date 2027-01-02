@@ -55,8 +55,7 @@ const say = wordsFor('noteOptionsPanel', {
   stopSorting: 'Stop sorting by {name}',
   itemsOrderYou: 'Items are in the order you put them.',
   sortBy: 'Sort by',
-  then: 'Then by',
-  thenBy: 'then {name}',
+  nth: '{n}. {name}',
   width: 'Width',
   narrower: 'Narrower',
   wider: 'Wider',
@@ -122,6 +121,8 @@ export function buildOptions(ctx, body, add) {
   add('filterHost', 'tk-focus-host', parts.filter);
   add('lookHost', 'tk-nm-part', parts.look);
   ui.showOptions = show;
+  // At the foot, so that the tabs stay in place when this gets longer.
+  add('onPart', 'tk-nm-part tk-o-on', body);
   show('fields');
 }
 
@@ -246,14 +247,13 @@ function partPicker(doc, rule, key, save) {
  * next rules from those of now, and `none` says what the order is without any.
  */
 export function sortRules({ doc }, { rules, fields, change, none, most = Infinity }) {
-  const box = [];
-  for (const [i, rule] of rules.entries()) {
+  const lineOf = (rule, i) => {
     const { name } = rule.field;
     // By its field, because the list can have changed since it was drawn.
     const put = (next) => change((all) => all.map((one) => (one.field.id === rule.field.id ? next : one)));
     const row = mk(doc, 'div', 'tk-f-choice tk-o-rule');
     row.append(
-      mk(doc, 'span', 'tk-o-name', i === 0 ? name : say('thenBy', { name })),
+      mk(doc, 'span', 'tk-o-name', rules.length > 1 ? say('nth', { n: i + 1, name }) : name),
       ...partPicker(doc, rule, `sort-part-${i}`, put),
       small(doc, `sort-way-${i}`, say('turnRound', { name, way: directionOf(rule) }), directionOf(rule), () =>
         put({ ...rule, down: !rule.down }),
@@ -265,17 +265,21 @@ export function sortRules({ doc }, { rules, fields, change, none, most = Infinit
         run: () => change((all) => all.filter((one) => one.field.id !== rule.field.id)),
       }),
     );
-    box.push(row);
-  }
-  if (rules.length === 0) box.push(mk(doc, 'p', 'tk-nm-note', none));
-  const rest = fields.filter((f) => !rules.some((rule) => rule.field.id === f.id));
-  if (rest.length === 0 || rules.length >= most) return box;
-  box.push(menuHeading(doc, rules.length === 0 ? say('sortBy') : say('then')));
-  for (const field of rest) {
-    const run = () => change((all) => [...all, { field, part: null, down: false }]);
-    box.push(menuRow(doc, { key: `sort-by-${field.id}`, label: field.name, run }));
-  }
-  return box;
+    return row;
+  };
+  // Each field keeps its place, so that what was pressed stays under the pointer. The numbers say which one goes first.
+  const gone = rules.map((rule) => rule.field).filter((field) => !fields.some((f) => f.id === field.id));
+  return [
+    menuHeading(doc, say('sortBy')),
+    ...[...fields, ...gone].map((field) => {
+      const i = rules.findIndex((rule) => rule.field.id === field.id);
+      if (i >= 0) return lineOf(rules[i], i);
+      const run = () => change((all) => [...all, { field, part: null, down: false }]);
+      const disabled = rules.length >= most;
+      return menuRow(doc, { key: `sort-by-${field.id}`, label: field.name, disabled, run });
+    }),
+    ...(rules.length === 0 ? [mk(doc, 'p', 'tk-nm-note', none)] : []),
+  ];
 }
 
 function fillSort(ctx, note, { eff }) {

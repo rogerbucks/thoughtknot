@@ -321,6 +321,14 @@ export function sizeAll(bodies) {
   for (const body of all.filter(isMapBody)) placeItems(body);
 }
 
+/** Sizes one item of a canvas again after a drawing came on it or went away. */
+export function sizeAgain(slot) {
+  slot.querySelector('.tk-fit-zoom')?.remove();
+  fitted.delete(slot);
+  apply(slot, roomOf(slot), 'spatial');
+  fill(slot);
+}
+
 /** Those that are being changed keep their place on a map, and the others make way. */
 const trying = new WeakMap();
 /** Whether sizes that are not saved show on this canvas, or did until it was last drawn. */
@@ -331,8 +339,8 @@ function placeItems(body, onlyMoved = false) {
   placeOnMap(body, slots, placeFor, { first: trying.get(body), onlyMoved });
 }
 
-/** Puts the items of a canvas in their places after some only moved. Each has its size, and keeps it (#3962). */
-export const placeAgain = (canvas) => placeItems(canvas, true);
+/** Puts the items of a canvas in their places after some moved. Where they `onlyMoved` each keeps its size (#3962). */
+export const placeAgain = (canvas, onlyMoved) => placeItems(canvas, onlyMoved);
 
 function sizeItems(body, tier) {
   const mode = modeOf(body);

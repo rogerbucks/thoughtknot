@@ -197,7 +197,7 @@ function renderNamed(ctx, list, name, run) {
   }
 }
 
-export function renderAddPanel(ctx, body, { run, onNewNote }) {
+export function renderAddPanel(ctx, body, { run: runIn, onNewNote }) {
   const { doc, local } = ctx;
   body.textContent = '';
   const inAll = isAllAreas(local.activeContainerId);
@@ -208,6 +208,19 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   if (!doc.defaultView?.matchMedia?.('(pointer: coarse)').matches) input.dataset.first = '1';
   input.placeholder = say('nameNewNote');
   input.setAttribute('aria-label', say('nameNewNote'));
+  const run = (fn) => {
+    const name = input.value;
+    // A name that could not be saved is still there to try again with.
+    const again = () => {
+      ctx.screen.panels.open('add', ctx.hostEl.querySelector?.('[data-k="add"]'));
+      const box = ctx.hostEl.querySelector?.('[data-k="add-name"]');
+      if (!box) return;
+      box.value = name;
+      box.oninput();
+      box.focus?.();
+    };
+    return runIn(fn, name.trim() ? { again } : {});
+  };
   const named = mk(doc, 'div', 'tk-nm-list');
   const kinds = mk(doc, 'div', 'tk-nm-list');
   input.oninput = () => {
@@ -250,7 +263,7 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   row('add-holder', say('noteHoldsOthers'), null, make('create_container', { kind: 'note', default_layout: 'flow' }));
   const group = make('create_container', { kind: 'section', default_layout: 'flow' });
   row('add-group', say('group'), say('headingItemsUnder'), group);
-  row('add-table', say('table'), say('pasteOneFrom'), () => renderNewTable(ctx, body, run));
+  row('add-table', say('table'), say('pasteOneFrom'), () => renderNewTable(ctx, body, runIn));
   const canKeep = Boolean(ctx.userApi());
   const where = canKeep ? say('fromDevice') : say('onlyThoughtknotItself');
   row('add-media', say('photoSoundFile'), where, () => run(() => void chooseFiles(ctx)), !canKeep);

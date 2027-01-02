@@ -1,5 +1,10 @@
 /* The fields under a note's title, and their two panels (#3346). */
 
+/* Out of sight until the user turns them on (#3991). Where something typed could not be saved, they show. */
+html:not([data-tk-fields]) .tk-note-screen .tk-fields:not(:has([aria-invalid='true'], [role='alert'])) {
+  display: none;
+}
+
 .tk-fields {
   display: flex;
   flex-wrap: wrap;

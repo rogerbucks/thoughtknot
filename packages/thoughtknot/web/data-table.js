@@ -88,7 +88,11 @@ function drawRow(view, i) {
     td.setAttribute('aria-colindex', String(x + 2));
     td.dataset.k = cellKey(view, i, field);
     td.tabIndex = -1;
-    td.onmousedown = () => (view.wasHere = doc.activeElement === td);
+    td.onmousedown = (ev) => {
+      view.wasHere = doc.activeElement === td;
+      // With Shift it marks rows, and the browser would mark their words too.
+      if (ev?.shiftKey && !ev.target.closest('.tk-dt-box, input, textarea')) ev.preventDefault();
+    };
     td.onclick = (ev) => {
       ev.stopPropagation();
       if (isEdited(model, i, field)) return;

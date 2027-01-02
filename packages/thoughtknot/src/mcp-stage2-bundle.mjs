@@ -55,6 +55,7 @@ export const STAGE2_JS_ENTRIES = Object.freeze([
   'container-nav-bar.js',
   'containers-ui.js',
   'dashboard-notes.js',
+  'objectives-shelf.js',
   'record-page.js',
   'research-scope.js',
   'ink-anywhere.js',
