@@ -261,9 +261,7 @@ export function createStage2Workspace({
     checkUrl: host.checkUrl || (() => ''),
     startsWith: host.startsWith,
     onChecked: host.onChecked || (async () => {}),
-    inkController: null,
-    slashPalette: null,
-    quickLook: null,
+    ...{ inkController: null, slashPalette: null, quickLook: null },
     loadStage: (how) => loadStage(ctx, { moved: how?.moved === true }),
     renderStage: () => renderStage(ctx),
     renderInspector: (nodesById, activeNode) => {
