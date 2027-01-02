@@ -213,7 +213,14 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null, no
       draw();
     }
   };
-  const go = () => !state.isBusy && (state.big ? goBig() : run(() => make(ctx, { title: input.value.trim(), copied })));
+  const go = () => {
+    if (state.isBusy) return;
+    if (state.big) return goBig();
+    const title = input.value.trim();
+    // Where it goes in the words of a note, its own panel sees to that.
+    const again = make === addTable && (title || copied) ? () => openAgain(ctx, { title, copied }) : null;
+    return run(() => make(ctx, { title, copied }), { again });
+  };
   const draw = () => keepFocus(doc, list, fill);
   const fill = () => {
     list.textContent = '';
@@ -290,7 +297,8 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null, no
   };
   if (given) {
     input.value = given.title;
-    state.big = { found: given.found };
+    if (given.found) state.big = { found: given.found };
+    if (given.copied) takeSmall(given.copied);
   }
   draw();
   body.append(input, told, list, files);

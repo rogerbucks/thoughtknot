@@ -2,13 +2,13 @@
 // shows what they lined up with. With Ctrl or Command held there are no magnets.
 
 import { boxAt, freeSpots, pullTo } from './item-map.js';
-import { isOnItsWay, leftOutOn, showAt, showBack, spotOf } from './item-place.js';
+import { isOnItsWay, leftOutOn, showGoing, spotOf } from './item-place.js';
+import { placeFor } from './item-size.js';
 import { turnedAround } from './item-turn.js';
 import { optionsOf } from './note-options.js';
 import { showsOthers } from './note-views.js';
 import { bodyOf, boxOn, idIn, isMap, keyOf, moveOnMap, movingOn } from './note-screen-map.js';
 import { alongWith } from './note-screen-map-ink.js';
-import { showWaiting } from './note-screen-hold.js';
 import { linesAlong } from './note-screen-lines.js';
 import { mk } from './note-screen-menus.js';
 import { dropOn } from './note-screen-move.js';
@@ -112,17 +112,16 @@ export function dropOnMap(ctx, what, drag, under) {
   );
   // One that was still on its way from here to another place when it was picked up has to be saved here again.
   const stays = isSame && dx === 0 && dy === 0 && !known.isOnItsWay;
+  let arrived = null;
   const choice = isSame
     ? {
         say: words(also ? 'moveHereAlso' : 'moveHere', { also }),
         run: async () => {
           try {
             await painted();
-            // The drop before this one can have been saved while this one was held, and then the items have other versions.
-            showWaiting(ctx);
             await moveOnMap(ctx, what, spotsNow);
           } finally {
-            showBack(known.moving);
+            arrived?.({ isOwed: ctx.local.ink.isOwed });
             ctx.ui.itemBar.style.visibility = '';
             linesAlong(ctx, null);
           }
@@ -130,7 +129,8 @@ export function dropOnMap(ctx, what, drag, under) {
         /** It is there at once, and not only when it is saved and read again. */
         show() {
           const to = spotsNow(known.moving, others);
-          known.moving.forEach((slot, i) => showAt(slot, { l: round(to[i].l), t: round(to[i].t) }));
+          const goal = (i) => ({ l: round(to[i].l), t: round(to[i].t) });
+          arrived = showGoing(known.moving.map((slot, i) => ({ id: placeFor(slot).id, slot, to: goal(i) })));
           // Its bar comes back when it has been placed.
           ctx.ui.itemBar.style.visibility = 'hidden';
           return new Map(known.moving.map((slot, i) => [idIn(slot), to[i]]));

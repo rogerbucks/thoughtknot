@@ -30,6 +30,8 @@ const versions = new WeakMap();
 /** The items of a canvas and their boxes, where none of them had to make way when they were last placed. */
 const calm = new WeakMap();
 const shown = new Set();
+/** Where items go that were let go, by the ids of their places, until that is saved. */
+const goals = new Map();
 const tried = new WeakSet();
 /** How large each place on a canvas was when it last showed, by its id: the item itself, and the box round it. */
 const sizes = new Map();
@@ -144,8 +146,8 @@ function atFullSize(body, measure) {
   }
 }
 
-/** Shows an item of a map where it was let go, until it gets its place there or `showBack` says that it does not (#3962). */
-export function showAt(slot, { l, t }) {
+/** Shows an item of a map somewhere else than in its place (#3962). */
+function showAt(slot, { l, t }) {
   const { l: wasL, t: wasT } = spotOf(slot);
   slot.style.translate = `${l - wasL}px ${t - wasT}px`;
   shown.add(slot);
@@ -154,8 +156,44 @@ export function showAt(slot, { l, t }) {
 /** Whether it shows where it was let go, and has not got its place there yet. */
 export const isOnItsWay = (slot) => shown.has(slot);
 
-export function showBack(slots) {
+function showBack(slots) {
   for (const slot of slots) if (shown.delete(slot)) slot.style.translate = '';
+}
+
+/**
+ * Shows items where they were let go until that is saved, also where the note is drawn again for another one meanwhile.
+ * `places` has the id of each item's place, its box on the screen and where it goes. Gives what ends it.
+ */
+export function showGoing(places) {
+  const mine = places.map(({ id, slot, to }) => {
+    const goal = { slot, to, isOver: false };
+    goals.set(id, goal);
+    showAt(slot, to);
+    return [id, goal];
+  });
+  return ({ isOwed = false } = {}) => {
+    for (const [id, goal] of mine) {
+      // It was let go somewhere else since.
+      if (goals.get(id) !== goal) continue;
+      goal.isOver = true;
+      // While the screen waits to show what was saved, its old place would be the wrong one.
+      if (isOwed) continue;
+      goals.delete(id);
+      showBack([goal.slot]);
+    }
+  };
+}
+
+/** Those that are on their way, in the boxes that they have now. */
+function goOn(slots, placeOf) {
+  if (goals.size === 0) return;
+  for (const slot of slots) {
+    const { id } = placeOf(slot);
+    const goal = goals.get(id);
+    if (!goal) continue;
+    if (goal.isOver) goals.delete(id);
+    else showAt((goal.slot = slot), goal.to);
+  }
 }
 
 /** Goes up each time the items of a map get their places, so what was worked out from those is known to be old. */
@@ -240,6 +278,7 @@ export function placeOnMap(body, slots, placeOf, { first = [], onlyMoved = false
     insets.set(at[i], all[i].inset);
     if (first.length === 0) rested.set(slot, at[i]);
   });
+  goOn(slots, placeOf);
   spots.set(body, at);
   versions.set(body, versionOf(body) + 1);
   makeRoom(body);

@@ -21,6 +21,7 @@ import { isGroup } from './note-screen-used.js';
 import { markUsed } from './note-used-list.js';
 import { editRow } from './note-table.js';
 import { styleButtons } from './note-theme-panel.js';
+import { placeToast } from './toast-place.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenItem', {
@@ -70,6 +71,7 @@ export function placeItemBar(ctx, screen, { onlyMoved = false } = {}) {
   const at = doc.activeElement;
   if (at && ui.itemBar.contains?.(at)) local.barKey = at.dataset?.k || '';
   drawBar(ctx, screen, onlyMoved);
+  placeToast();
   nameNewNote(ctx);
   // A long note is drawn in several steps, and the item may not be there yet.
   if (local.barKey === undefined || local.renderer?._queue?.length > 0) return;

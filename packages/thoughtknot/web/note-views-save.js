@@ -49,8 +49,10 @@ export async function change(ctx, row, patch) {
   return next;
 }
 
-export async function remove(ctx, row) {
-  await ctx.userApi()(at(ctx, row), { method: 'DELETE', body: {} });
+/** With `isAsSeen`, it is refused when another window changed the row since it was read here. */
+export async function remove(ctx, row, { isAsSeen = false } = {}) {
+  const body = isAsSeen ? { expected_rev: row.rev } : {};
+  await ctx.userApi()(at(ctx, row), { method: 'DELETE', body });
   if (LISTS[row.owner_id]) hold(ctx, { ...row, deleted_at: 'now' });
 }
 

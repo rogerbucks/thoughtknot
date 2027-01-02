@@ -200,6 +200,21 @@ test('a linked item that is not here is offered, and is added or left out only b
   assert.equal(fx.byKey('lines-away'), undefined);
 });
 
+test('the name of a linked item opens it, from the line above the canvas and from the list of links', async (t) => {
+  const fx = await openLinked(t);
+  const ctx = fx.ws.inner();
+  await fx.press('lines-away');
+  await fx.press('line-open-packet');
+  await rest();
+  assert.equal(ctx.local.activeContainerId, 'packet');
+  await fx.press('linked');
+  const line = fx.all().find((el) => /^used-(to|from)-0$/.test(el.dataset.k ?? ''));
+  const name = fx.words(line);
+  await fx.click(line);
+  await rest();
+  assert.match(name, new RegExp(ctx.local.nodes.find((n) => n.id === ctx.local.activeContainerId).title));
+});
+
 test('beside an assistant the lines show, and nothing can be led, added or counted there', async (t) => {
   const fx = await openLinked(t, { assistant: true });
   assert.equal(fx.ways().length, 1);

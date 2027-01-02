@@ -2757,6 +2757,7 @@
     saving: keeping?.saving,
     readNotes: (page) => stage2Host?.coreApi(`/nodes?${page}`),
     openNote: (id) => stage2Host?.openContainer(id),
+    openSpot: (id, at) => stage2Host?.openContainer(id, at),
     leaveNotes: () => stage2Host?.closeNotesOverlay(),
     isOverNotes: () => Boolean(stage2Host?.isOverlayOpen()),
     isReady: () => Boolean(state.runtime && !state.setupStatus?.needsSetup),

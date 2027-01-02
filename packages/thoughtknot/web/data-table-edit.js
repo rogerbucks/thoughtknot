@@ -100,11 +100,15 @@ export function openBox(view, td, { i, row, field }) {
       isTyping();
     };
   }
-  const { box, isDate, isLong } = pick ?? makeBox(doc, isText ? { kind: 'text' } : field, value, fits || empty);
-  const stored = box.value;
+  // Half a date can't be read from its box, so that box goes on where the table is drawn again.
+  const half = edit.made?.isDate && isHalfDate(edit.made.box) ? edit.made : null;
+  const made = pick ?? half ?? makeBox(doc, isText ? { kind: 'text' } : field, value, fits || empty);
+  const { box, isDate, isLong } = made;
+  const stored = half?.stored ?? box.value;
+  edit.made = { box, isDate, isLong, stored };
   // What stood there when typing began, also when somebody changes it meanwhile.
   edit.was ??= { raw: draft?.isClash ? draft.now : draft ? draft.was : now };
-  box.value = edit.text ?? stored;
+  if (!half) box.value = edit.text ?? stored;
   box.classList.add('tk-t-box');
   box.maxLength = LONGEST;
   box.dataset.k = `box-${td.dataset.k}`;
@@ -210,7 +214,7 @@ export function openBox(view, td, { i, row, field }) {
     edit.text = box.value;
     if (isPick(field) && !isByKey) finish([i, model.fields.indexOf(field)]);
   };
-  box.onpointerdown = () => (isByKey = false);
+  box.onpointerdown = () => void (isByKey = false);
   box.onblur = () => finish();
   for (const type of ['onclick', 'ondblclick', 'onmousedown']) box[type] = (ev) => ev.stopPropagation();
   box.onkeydown = (ev) => {

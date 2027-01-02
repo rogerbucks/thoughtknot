@@ -29,11 +29,11 @@ body.mm-shell {
   --atlas-cat-7: #1e81b0;
   --atlas-cat-8: #9b4d8a;
   --atlas-cat-9: #4f7d3a;
-  --mm-font-size: var(--mm-font-size-light, 13px);
-  --mm-font-weight: var(--mm-font-weight-light, 400);
-  --mm-head-weight: var(--mm-head-weight-light, 700);
-  --mm-small-size: var(--mm-small-size-light, 12px);
-  --mm-small-weight: var(--mm-small-weight-light, 600);
+  --mm-font-size: 13px;
+  --mm-font-weight: var(--tk-words-bold, 400);
+  --mm-head-weight: var(--tk-heads-bold, 700);
+  --mm-small-size: 12px;
+  --mm-small-weight: 600;
   margin: 0;
   min-height: 100dvh;
   background: var(--tk-base);
@@ -57,11 +57,6 @@ html[data-theme='dark'] body.mm-shell {
   --atlas-cat-7: #63c5ea;
   --atlas-cat-8: #d68cc4;
   --atlas-cat-9: #8cc474;
-  --mm-font-size: var(--mm-font-size-dark, 13px);
-  --mm-font-weight: var(--mm-font-weight-dark, 400);
-  --mm-head-weight: var(--mm-head-weight-dark, 700);
-  --mm-small-size: var(--mm-small-size-dark, 12px);
-  --mm-small-weight: var(--mm-small-weight-dark, 600);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -76,11 +71,6 @@ html[data-theme='dark'] body.mm-shell {
     --atlas-cat-7: #63c5ea;
     --atlas-cat-8: #d68cc4;
     --atlas-cat-9: #8cc474;
-    --mm-font-size: var(--mm-font-size-dark, 13px);
-    --mm-font-weight: var(--mm-font-weight-dark, 400);
-    --mm-head-weight: var(--mm-head-weight-dark, 700);
-    --mm-small-size: var(--mm-small-size-dark, 12px);
-    --mm-small-weight: var(--mm-small-weight-dark, 600);
   }
 }
 

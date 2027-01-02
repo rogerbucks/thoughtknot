@@ -141,7 +141,7 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate, reading }
   box.onchange = () => {
     if ((isPick || isDate) && !isTyped) commit();
   };
-  box.onpointerdown = () => (isTyped = false);
+  box.onpointerdown = () => void (isTyped = false);
   box.onblur = (_ev, how) => {
     // A date that is only half typed says nothing, and must not clear the one that is stored.
     if (isDate && box.validity?.badInput) {

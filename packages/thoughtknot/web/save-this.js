@@ -3,7 +3,7 @@
 
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { isGroup } from './note-screen-used.js';
-import { job, keepAsNew, nameOf, nameToKeep, opens } from './note-view-jobs.js';
+import { job, keepAsNew, madeWords, nameOf, nameToKeep, opens } from './note-view-jobs.js';
 import { openView } from './note-views.js';
 import { asNew } from './note-views-save.js';
 import { keepAt, keepCopyAt, levelsFor, saveAt } from './saved-here.js';
@@ -17,7 +17,6 @@ const say = wordsFor('saveThis', {
   where: 'Where to keep it',
   here: 'Here, as a tab of {name}',
   save: 'Save',
-  made: '“{name}” is a new view.',
   onlyMade: '“{name}” is a new view of this note. It could not be saved higher up.',
   hint: 'It shows what is there now. Nothing is copied or moved.',
   asIs: 'Keep it as it is now',
@@ -36,9 +35,9 @@ const saveView = (ctx, level, name, isCopy) =>
   job(ctx, async (id, given) => {
     if (isCopy) return keepCopyAt(ctx, level, { to: id, name, view: given });
     if (level === id || given.draft) {
-      const row = await keepAsNew(ctx, id, given, name);
+      const { row, isGone } = await keepAsNew(ctx, id, given, name);
       opens(ctx, id, row.id);
-      if (level === id) return say('made', { name: row.name });
+      if (level === id) return madeWords(row.name, isGone);
       // The tab is there by now, so a failure says that, with Undo.
       const isTab = () => say('onlyMade', { name: row.name });
       return keepAt(ctx, level, { to: id, of: row.id, name }).catch(isTab);

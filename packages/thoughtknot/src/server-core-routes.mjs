@@ -233,10 +233,9 @@ async function handleOverrideRoutes({ req, res, method, rest, url, studioDb, rep
   }
   if (vm && method === 'DELETE') {
     const body = await readJsonBody(req).catch(() => ({}));
-    return (
-      void sendJson(res, 200, softDeleteViewOverride(studioDb, decodeRouteParam(vm[1]), actorCtxFrom(req, body))),
-      true
-    );
+    const how = { expectedRev: body.expected_rev };
+    const gone = softDeleteViewOverride(studioDb, decodeRouteParam(vm[1]), actorCtxFrom(req, body), how);
+    return (void sendJson(res, 200, gone), true);
   }
   return false;
 }

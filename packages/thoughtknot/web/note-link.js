@@ -16,6 +16,7 @@ const wording = wordsFor('noteLink', {
   linkCopied: 'Link copied.',
   copyThis: 'Copy this link: {url}',
   noLinkMade: 'No link was made. {message}',
+  noteGone: 'The note that this link goes to is not here. It can be in the Bin, or in other notes.',
   copyLink: 'Copy link',
   copyLinkNote: 'Copy link to this note',
   copyLinkItem: 'Copy link to this item',
@@ -69,6 +70,20 @@ export async function copyWordsLink(ctx) {
   } catch (err) {
     ctx.setStatus(wording('noLinkMade', { message: err.message }));
   }
+}
+
+/** A link in the words of the open note to another note goes there as any other way does, so Back returns. */
+export function followLinks(ctx) {
+  const follow = (ev) => {
+    const link = ev.target?.closest?.('.tk-tree-host a[data-note]');
+    if (!link || link.dataset.at || ev.button > 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (nodeOf(ctx, link.dataset.note)) ctx.openNote(link.dataset.note);
+    else ctx.setStatus(wording('noteGone'));
+  };
+  // Before the page hears of it (web/app-shell-actions.js), which would open the notes again from the start.
+  ctx.doc.defaultView?.addEventListener?.('click', (ev) => ctx.hostEl.contains?.(ev.target) && follow(ev), true);
 }
 
 /** The button for it in a bar, or nothing where a link can't be made. */

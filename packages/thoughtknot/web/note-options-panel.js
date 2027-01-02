@@ -121,6 +121,8 @@ export function buildOptions(ctx, body, add) {
   add('filterHost', 'tk-focus-host', parts.filter);
   add('lookHost', 'tk-nm-part', parts.look);
   ui.showOptions = show;
+  // At the foot, so that the tabs stay in place when this gets longer.
+  add('onPart', 'tk-nm-part tk-o-on', body);
   show('fields');
 }
 

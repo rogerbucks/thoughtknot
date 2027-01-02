@@ -3191,14 +3191,14 @@ function fieldsOfOpenNote() {
 }
 
 /** Opens a note, in the other vault when it is there, and with `isEvidence` the panel that says what speaks against it. */
-async function openNoteIn(id, zone = state.zone, { isEvidence = false } = {}) {
+async function openNoteIn(id, zone = state.zone, { isEvidence = false, at = null } = {}) {
   if (zone !== state.zone) {
     el.zoneSelect.value = zone;
     await el.zoneSelect.onchange();
   }
   el.btnViewStage2?.click();
   if (isEvidence && stage2Workspace) stage2Workspace.inner().local.wantResearch = id;
-  return stage2Workspace?.focusContainer(id);
+  return stage2Workspace?.focusContainer(id, at);
 }
 
 const stage2Workspace = el.stage2Wrap
@@ -3320,6 +3320,7 @@ startShell({
   openFound: openHit,
   readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
   openNote: openNoteIn,
+  openSpot: (id, at) => openNoteIn(id, state.zone, { at }),
   zones: ['research', 'private'],
   isOverNotes: () => state.surface === 'stage2',
   isReady: () => Boolean(state.authenticated && document.querySelector('dialog[open]') === null),

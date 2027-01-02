@@ -17,6 +17,10 @@
   const SAFE_ANCHOR_RE = /^#[A-Za-z0-9_-]+$/;
   /** Another note in the same vault (#3589). */
   const NOTE_LINK_RE = /^tk:note\/([A-Za-z0-9_.:-]+)$/;
+  /** What Copy link gives (web/note-link.js): the address of a note, and the code of a spot in it. */
+  const NOTE_ADDRESS_RE =
+    /^https?:\/\/([^\s/<>()[\]]+)((?:\/s\/[^\s/]+)?\/app)\?note=([A-Za-z0-9_.:%-]*[A-Za-z0-9_%-])(?:&at=([A-Za-z0-9_.:%-]*[A-Za-z0-9_%-]))?/;
+  const THIS_COMPUTER_RE = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
   const SAFE_HTTPS_RE = /^https:\/\/[^\s<>]+$/i;
 
   const HEADING_RE = /^(#{1,4})\s+(.+?)\s*#*$/d;
@@ -202,6 +206,28 @@
 
   function escapeHrefMeta(href) {
     return String(href).replace(/["'<>]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
+  }
+
+  /** The note that an address of this app starts with, or null. One of another workspace is not in these notes. */
+  function noteAt(text) {
+    const found = NOTE_ADDRESS_RE.exec(text);
+    if (!found) return null;
+    const [address, host, page, id, at] = found;
+    if (host !== globalThis.location?.host && !THIS_COMPUTER_RE.test(host)) return null;
+    if (page !== (globalThis.__TK_SPACE__?.page('/app') ?? '/app')) return null;
+    try {
+      return { address, id: decodeURIComponent(id), at: at ? decodeURIComponent(at) : null };
+    } catch {
+      return null;
+    }
+  }
+
+  function noteLink(doc, { id, at = null }) {
+    const a = mk(doc, 'a', 'tk-md-link');
+    a.setAttribute?.('href', '#');
+    a.setAttribute?.('data-note', id);
+    if (at) a.setAttribute?.('data-at', at);
+    return a;
   }
 
   function isSafeUrl(raw) {
@@ -399,11 +425,10 @@
             const label = src.slice(i + 1, labelEnd);
             const rawUrl = src.slice(labelEnd + 2, urlEnd);
             const [, noteId] = NOTE_LINK_RE.exec(rawUrl) ?? [];
-            if (noteId) {
+            const own = noteId ? { id: noteId } : noteAt(rawUrl.trim());
+            if (own) {
               flush();
-              const a = mk(doc, 'a', 'tk-md-link');
-              a.setAttribute?.('href', '#');
-              a.setAttribute?.('data-note', noteId);
+              const a = noteLink(doc, own);
               appendInline(doc, a, label, from(put, i + 1));
               parent.appendChild(a);
               i = urlEnd + 1;
@@ -432,6 +457,19 @@
             continue;
           }
         }
+      }
+
+      // The address of a note that was pasted as it is. It shows the name of that note.
+      const own = ch === 'h' && !/[\p{L}\p{N}]/u.test(src[i - 1] ?? '') ? noteAt(src.slice(i, i + 400)) : null;
+      if (own) {
+        flush();
+        const a = noteLink(doc, own);
+        const title = window.__TK_MARKDOWN__.titleOfNote?.(own.id);
+        if (title) a.textContent = title;
+        else appendText(doc, a, own.address, put, i);
+        parent.appendChild(a);
+        i += own.address.length;
+        continue;
       }
 
       // 3. Bold **text**
@@ -843,6 +881,8 @@
 
   window.__TK_MARKDOWN__ = {
     renderMarkdown,
+    /** The name of a note, for an address that was pasted. The notes set it (web/stage2-workspace.js). */
+    titleOfNote: null,
     highlightCode,
     tables: { isTableStart, tableLines, splitTableRow, parseTableAlignments, cellsOf, BESIDE, ABOVE },
   };

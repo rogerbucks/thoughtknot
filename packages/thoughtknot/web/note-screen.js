@@ -3,6 +3,7 @@
 
 import { helpButton } from './app-help.js';
 import { openPalette } from './app-palette.js';
+import { drawWhatIsOn } from './note-options-on.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
 import { everythingButton } from './less-on-screen.js';
 import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
@@ -137,12 +138,17 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     panels.rename((key) => (key === 'more' && isPhoneWide(ctx) ? say('tools') : panelTitle(key)));
   };
 
-  /** Closes the open panel, unless it `stays`, then does the job. A failure is shown in words. */
-  const run = async (fn, { stays = false } = {}) => {
+  /**
+   * Closes the open panel, unless it `stays`, then does the job. A failure is shown in words, and `again` opens the panel
+   * with what was typed in it, as long as the user has not gone on to something else.
+   */
+  const run = async (fn, { stays = false, again = null } = {}) => {
     if (!stays) panels.close();
+    const at = local.activeContainerId;
     try {
       await ctx.asStep(fn);
     } catch (err) {
+      if (again && !panels.current() && local.activeContainerId === at) again();
       ctx.setStatus?.(say('failed', { reason: err.message }));
     }
   };
@@ -331,9 +337,10 @@ export function renderNoteScreen(ctx, screen, view) {
   keepFocus(doc, hostEl, () => {
     renderTopBar(ctx, screen, view);
     renderTabs(ctx);
-    screen.drawSubline = () => keepFocus(doc, hostEl, () => renderSubline(ctx, view));
+    screen.drawSubline = () => keepFocus(doc, hostEl, () => (renderSubline(ctx, view), drawWhatIsOn(ctx, view)));
     renderSubline(ctx, view);
     renderFloats(ctx, screen);
+    drawWhatIsOn(ctx, view);
     const drawLayouts = () => renderLayoutPanel(ctx, screen.body.layout, { ...view, run: screen.run });
     drawLayouts();
     renderLookSection(ctx, ui.lookHost, { eff: view.eff });

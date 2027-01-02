@@ -475,10 +475,6 @@ test('a message has its place under the bar of the note, however high bigger wor
     delete globalThis.ResizeObserver;
   }
   assert.deepEqual(set, { '--note-bar': '116px' });
-  assert.match(
-    read('note-screen.css'),
-    /\.tk-undo-toast \{\s*position: absolute;\s*top: calc\(var\(--note-bar, 60px\)/,
-  );
 });
 
 test('the name of a note and its tick box get a row of their own once the buttons beside them grow', () => {

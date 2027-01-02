@@ -11,6 +11,14 @@
     lettersHint: 'Arbux comes with the app. Device is the lettering that your phone or computer uses.',
     arbux: 'Arbux',
     system: 'Device',
+    words: 'How bold words are',
+    wordsHint: 'For easier reading. The size is under Text size.',
+    heads: 'How bold headings are',
+    headsHint: 'Names of notes and groups, and headings in your words.',
+    light: 'Light',
+    usual: 'Usual',
+    firm: 'Firmer',
+    bold: 'Bold',
     signs: 'Icons',
     signsHint:
       'Emoji help you tell the menus apart. Plain icons are lines in the colour of the words. Emoji in your notes stay as you wrote them.',
@@ -42,6 +50,9 @@
   const BASE_CORNERS = 'slight';
   // Each has a mark on the page while it is not the base look. The styles for it are in web/mission-theme.css.
   const LETTERS = Object.freeze({ arbux: {}, system: {} });
+  // How bold, by the choice. The usual one leaves it to the style files.
+  const WORDS = Object.freeze({ light: 300, usual: null, firm: 500, bold: 600 });
+  const HEADS = Object.freeze({ light: 500, usual: null, bold: 800 });
   const SIGNS = Object.freeze({ menus: {}, plain: {}, colour: {} });
   const NORMAL = 16; // What a browser calls a normal text size, in px.
   const NORMAL_IOS = 17; // What an iPhone or iPad calls one.
@@ -79,6 +90,8 @@
   const oneOf = (all, id, base) => (Object.hasOwn(all, id) ? id : base);
   const chosenCorners = (prefs) => oneOf(CORNERS, prefs.corners, BASE_CORNERS);
   const chosenLetters = (prefs) => oneOf(LETTERS, prefs.letters, 'arbux');
+  const chosenWords = (prefs) => oneOf(WORDS, prefs.words, 'usual');
+  const chosenHeads = (prefs) => oneOf(HEADS, prefs.heads, 'usual');
   const chosenSigns = (prefs) => oneOf(SIGNS, prefs.signs, 'menus');
 
   /** Shows a picture and no words. A handle to drag, or a colour to pick, shows neither, and has no room for a name. */
@@ -128,6 +141,11 @@
     root.style.setProperty('--tk-corner', String(corner));
     root.style.setProperty('--tk-button-corner', String(button));
     root.style.setProperty('--tk-pill', pill);
+    const bold = (name, weight) => root.style.setProperty(name, weight === null ? '' : String(weight));
+    bold('--tk-words-bold', WORDS[chosenWords(prefs)]);
+    bold('--tk-heads-bold', HEADS[chosenHeads(prefs)]);
+    // The fields of a note are out of sight until the user asks for them (#3991). web/note-fields-shown.js has the choice.
+    toggle('data-tk-fields', prefs.fields === true);
     toggle('data-tk-device-letters', chosenLetters(prefs) === 'system');
     toggle('data-tk-plain-signs', chosenSigns(prefs) === 'plain');
     toggle('data-tk-colour-signs', chosenSigns(prefs) === 'colour');
@@ -216,6 +234,8 @@
     return {
       corners: card(say('corners'), choices(CORNERS, 'corners', chosenCorners(prefs)), say('cornersHint')),
       letters: card(say('letters'), choices(LETTERS, 'letters', chosenLetters(prefs)), say('lettersHint')),
+      words: card(say('words'), choices(WORDS, 'words', chosenWords(prefs)), say('wordsHint')),
+      heads: card(say('heads'), choices(HEADS, 'heads', chosenHeads(prefs)), say('headsHint')),
       signs: card(say('signs'), choices(SIGNS, 'signs', chosenSigns(prefs)), say('signsHint')),
       text: card(
         say('text'),

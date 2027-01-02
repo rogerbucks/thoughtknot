@@ -51,6 +51,8 @@ import { holdOthers } from './note-views-held.js';
 import { drawLeftOut } from './note-left-out.js';
 import { canHaveViews, shownNote } from './note-views.js';
 import { watchTables } from './data-table-model.js';
+import { followLinks } from './note-link.js';
+import { afterDrops } from './note-screen-hold.js';
 import { createDoors } from './note-screen-undo.js';
 import { afterChoosing, showTimeline } from './note-timeline.js';
 import { buildMaps, makeTreeCallbacks, renderFocusSection, runSlash } from './stage2-workspace-actions.js';
@@ -267,7 +269,10 @@ export function createStage2Workspace({
       placeItemBar(ctx, ctx.screen);
       afterChoosing(ctx);
     },
-    openNote: (id, { back = false, zoomed } = {}) => (endLine(ctx), openNote(ctx, id, back, zoomed)),
+    openNote: (id, { back = false, zoomed } = {}) => (
+      endLine(ctx),
+      afterDrops(ctx, () => openNote(ctx, id, back, zoomed))
+    ),
     backTo: (trail) => backTo(ctx, trail),
     saveTitle: (...title) => saveTitle(ctx, ...title),
     toggleDraw: () => (ctx.inkController.toggleDrawMode(), renderStage(ctx)),
@@ -325,6 +330,7 @@ export function createStage2Workspace({
     },
   });
   ctx.quickLook.bindHost(ui.treeHost);
+  followLinks(ctx);
   acceptDrops(ctx, (plan, more) => capture(ctx, plan, undefined, more));
   bindPeekAllKeyboard({
     isActive: () => isFocusFilterActive(local.focusFilter),
@@ -335,6 +341,9 @@ export function createStage2Workspace({
     },
   });
   renderEmptyScreen(ctx);
+  // An address of a note that was pasted in words shows the name that the note has now.
+  const markdown = globalThis.window?.__TK_MARKDOWN__;
+  if (markdown) markdown.titleOfNote = (id) => local.nodes.find((n) => n.id === id && !n.deleted_at)?.title || null;
   return {
     load: () => loadStage(ctx),
     /** Something was changed in another window, on another device or by an assistant. `by` is the browser it came from. */

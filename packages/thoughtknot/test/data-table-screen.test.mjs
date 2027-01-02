@@ -69,7 +69,7 @@ test('a filter leaves the rows that match, and says how many', async (t) => {
   await fx.tap(fx.head('Bed'));
   await fx.press('data-filter-by');
   await settle();
-  assert.equal(fx.isOpen('data-filter'), true);
+  assert.equal(fx.isOpen('data-order'), true);
   const pick = fx.all().find((el) => el.tagName === 'SELECT' && el.dataset.k?.startsWith('data-f-0') && fx.all(el).some((o) => o._text === 'South')); // prettier-ignore
   pick.value = fx.all(pick).find((o) => o._text === 'South').value;
   pick.onchange();
@@ -407,7 +407,7 @@ test('search in a note offers to look in every row and column, beside the filter
   await settle();
   assert.match(fx.words(fx.table()), /500 rows/);
   // The filter of the user is still there.
-  assert.match(fx.words(fx.table()), /Filter, 1 rule/);
+  assert.match(fx.words(fx.table()), /Sort and filter 1/);
   assert.equal(fx.doc.activeElement, fx.table());
 });
 

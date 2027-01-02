@@ -21,12 +21,51 @@ export function measured(ctx, read) {
 /** Lets go. `job` saves what was done, and that draws the screen itself. What came in and still waits is shown then. */
 export async function free(ctx, job = null) {
   ctx.local.isHolding = false;
+  for (const go of waiting.get(ctx.local) ?? []) go();
+  waiting.delete(ctx.local);
   try {
     await job?.();
   } finally {
     if (!ctx.local.isHolding) ctx.timeline?.putAside(false);
     showWaiting(ctx);
   }
+}
+
+/** Those that wait until nothing is held. */
+const waiting = new WeakMap();
+const whenFree = ({ local }) =>
+  local.isHolding && new Promise((go) => waiting.set(local, [...(waiting.get(local) ?? []), go]));
+
+/**
+ * Saves one drop after the other, each from what the screen shows once the one before it is saved and nothing is held.
+ * From an older screen it would be refused, and the item would jump back.
+ */
+export function inTurn(ctx, save) {
+  const { local } = ctx;
+  const before = local.arranging;
+  const go = async () => {
+    if (before) {
+      await before;
+      await whenFree(ctx);
+      showWaiting(ctx);
+    }
+    await save();
+  };
+  local.drops = (local.drops || 0) + 1;
+  const mine = go().finally(() => {
+    // Going to the notes of another workspace starts the count again.
+    local.drops = Math.max(0, (local.drops || 0) - 1);
+    // The next one has nothing to wait for then.
+    if (local.arranging === mine) local.arranging = null;
+  });
+  return (local.arranging = mine);
+}
+
+const MOST_MS = 4_000;
+/** What was let go is saved from the screen, so another note opens when that is done. A server that is silent holds up nobody. */
+export function afterDrops({ local }, open) {
+  if (!(local.drops > 0)) return open();
+  void Promise.race([local.arranging, new Promise((go) => setTimeout(go, MOST_MS))]).then(open);
 }
 
 /** Shows what came in while something was held, if anything did. */

@@ -243,7 +243,15 @@ export async function openRealScreen(
       el.closest('.tk-tree-host').dispatch('click', { target: el });
       return click(el);
     },
-    press: (key) => click(byKey(key)),
+    press: async (key) => {
+      // What can be done with a changed view is in the menu of its tab.
+      if (/^view-(save|save-new|put-back|show)$/.test(key)) {
+        // The menu is there once the name is typed.
+        byKey('view-name')?.onkeydown({ key: 'Enter' });
+        await click(byKey('view-menu'));
+      }
+      return click(byKey(key));
+    },
     select: (id) => click(all().find((el) => el.dataset.nodeId === id && !el.classList.contains('is-root'))),
     said: () => words(toast()),
     details: () => words(inspectorEl),
