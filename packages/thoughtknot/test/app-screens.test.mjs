@@ -6,7 +6,11 @@ import { readLive } from '../web/live-search.js';
 import { factFields, factsIn } from '../web/record-facts.js';
 import { forgetDrafts } from '../web/research-drafts.js';
 import { groupsIn } from '../web/note-options.js';
-import { openView, placesShown } from '../web/note-views.js';
+import { openView, placesShown, viewsOf } from '../web/note-views.js';
+import { copyScreen } from '../web/app-screen-copy.js';
+import { datedItems, dropOnDay } from '../web/note-dates.js';
+import { linksOn } from '../web/note-tree.js';
+import { addWhatIf } from '../web/what-if.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
 const ME = { actorKind: 'human', actorId: 'human' };
@@ -480,4 +484,112 @@ test('another layout and back again, and Undo of something else, leave the scree
   await untilQuiet();
   assert.equal(fx.ctx.local.activeContainerId, STRATEGY);
   assert.deepEqual(fx.shown(), ['eat', 'full', 'harvest']);
+});
+
+const kept = (kind, id, content) => ({
+  ...{ id, role: 'element', kind, title: id, topic: 'garden', content_json: content },
+  properties_json: { _mission_store: kind, _legacy_collection: kind },
+});
+
+test('a goal stands on its target date, can be moved there, and is offered no date that it does not have', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440 });
+
+  for (const one of [
+    kept('goals', 'beds', { target_date: '2027-01-05' }),
+    kept('now', 'seed', { due: '2026-12-31' }),
+    kept('schedule', 'dig', { start_date: '2027-01-03', target_date: '2027-01-08' }),
+    kept('issues', 'slugs', {}),
+  ])
+    fx.repo.createNode(one, ME);
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  const PLAN = '*screen:plan';
+  const day = (text) => Date.parse(text) / 86_400_000;
+  const open = async (tab) => {
+    ctx.openNote(PLAN);
+    await untilQuiet();
+    await fx.press(`view-${tab}`);
+    await untilQuiet();
+  };
+  const node = (id) => ctx.local.nodes.find((one) => one.id === id);
+  const stored = (id) => JSON.parse(fx.repo.getNode(id).content_json);
+  await open(viewsOf(ctx, PLAN)[0].id);
+  const dates = ctx.local.datesIn.get(PLAN);
+  assert.equal(dates.start.id, '*fact:start_date');
+  assert.deepEqual(Object.fromEntries(datedItems(ctx, PLAN).items.map((one) => [one.node.id, [one.start, one.days]])), {
+    beds: [day('2027-01-05'), 1],
+    dig: [day('2027-01-03'), 6],
+  });
+  const move = dropOnDay(ctx, { from: PLAN, nodes: [node('beds')] }, { by: 2 });
+  assert.match(move.say, /Target Date/);
+  await move.run();
+  await untilQuiet();
+  assert.equal(stored('beds').target_date, '2027-01-07');
+  assert.equal(stored('beds').start_date, undefined);
+
+  await open(`${PLAN}|calendar`);
+  assert.deepEqual(
+    datedItems(ctx, PLAN)
+      .items.map((one) => one.node.id)
+      .sort(),
+    ['beds', 'seed'],
+  );
+  await dropOnDay(ctx, { from: PLAN, nodes: [node('seed')] }, { day: day('2027-01-09') }).run();
+  await untilQuiet();
+  assert.equal(stored('seed').due, '2027-01-09');
+
+  await open(`${PLAN}|tasks`);
+  assert.match(fx.words(fx.byKey('cell-beds|*fact:when')), /7/);
+  let heard = '';
+  ctx.setStatus = (words) => (heard = words);
+  const cell = fx.byKey('cell-slugs|*fact:when');
+  cell.onkeydown({ key: 'Enter', target: cell, preventDefault() {}, stopPropagation() {} });
+  assert.equal(fx.byKey('cell-slugs|*fact:when').querySelector('.tk-t-box') ?? null, null);
+  assert.match(heard, /has no Due or Target Date/);
+});
+
+test('Due next has the earliest day on top, of work and goals alike', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440 });
+
+  fx.repo.createNode(kept('goals', 'late', { target_date: '2027-01-05' }), ME);
+  fx.repo.createNode(kept('now', 'later', { due: '2027-01-31' }), ME);
+  fx.repo.createNode(kept('now', 'soon', { due: '2026-12-31' }), ME);
+  fx.repo.createNode(kept('now', 'over', { due: '2026-12-01', status: 'shipped' }), ME);
+  await fx.ws.load();
+  fx.ws.inner().openNote('*screen:dashboard');
+  await untilQuiet();
+  await fx.press('view-*screen:dashboard|dueNext');
+  await untilQuiet();
+  const rows = fx
+    .all()
+    .map((el) => /^cell-(.+)\|name$/.exec(el.dataset?.k ?? '')?.[1])
+    .filter(Boolean);
+  assert.deepEqual([...new Set(rows)], ['soon', 'late', 'later']);
+});
+
+test('an outcome stands above its goal, whichever way they were linked', () => {
+  const nodes = [kept('outcomes', 'full', {}), kept('goals', 'dig', {}), kept('goals', 'sow', {})];
+  const edge = (from_id, to_id, kind) => ({ from_id, to_id, kind });
+  const on = (...edges) => linksOn({ local: { nodes, edges } }, new Set(['full', 'dig', 'sow']));
+  assert.deepEqual(on(edge('dig', 'full', 'relates_to'), edge('full', 'sow', 'relates_to')), [['full', 'dig'], ['full', 'sow']]); // prettier-ignore
+  assert.deepEqual(on(edge('dig', 'sow', 'relates_to')), [['dig', 'sow']], 'two of one kind go by the link');
+});
+
+test('a second press makes no second copy or what-if, and who has gone on stays there', async (t) => {
+  const fx = await start(t);
+  const { ctx } = fx;
+  const named = (title) => fx.db.db.prepare('SELECT count(*) AS n FROM nodes WHERE title = ?').get(title).n;
+  ctx.openNote(STRATEGY);
+  await untilQuiet();
+  await Promise.all([copyScreen(ctx, STRATEGY), copyScreen(ctx, STRATEGY)]);
+  await untilQuiet();
+  assert.equal(named('My Strategy'), 1);
+  ctx.openNote(STRATEGY);
+  await untilQuiet();
+  const making = Promise.all([addWhatIf(ctx), addWhatIf(ctx), copyScreen(ctx, STRATEGY)]);
+  ctx.openNote('*screen:plan');
+  await making;
+  await untilQuiet();
+  assert.equal(named('What if'), 1);
+  assert.equal(ctx.local.activeContainerId, '*screen:plan');
 });

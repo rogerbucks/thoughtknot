@@ -209,9 +209,22 @@
   /* The line is above the tabs, so that they stay where the thumb is. */
   .tk-view-said {
     order: -1;
+    /* One row that can be pushed along, also with large text, so that the screen itself keeps its room. */
+    flex-wrap: nowrap;
+    overflow-x: auto;
     padding: 4px 12px;
     border-top: 0;
     border-bottom: 1px solid var(--tk-border);
+  }
+
+  .tk-view-said > * {
+    flex: none;
+  }
+
+  /* What can be done comes first there, and the words after it. */
+  .tk-view-told {
+    order: 1;
+    margin-inline-end: 0;
   }
 
   .tk-note-screen .tk-view-said .tk-nb {

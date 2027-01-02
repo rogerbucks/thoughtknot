@@ -8,7 +8,8 @@ import { itemsIn, optionsOf, saveOptions, setOptions, sortOf } from './note-opti
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { recordLinks } from './record-facts.js';
+import { kindWithFacts, recordLinks } from './record-facts.js';
+import { RANK, TIES } from './record-scores.js';
 import { liveHere, placesShown, showsOthers } from './note-views.js';
 import { wordsFor } from './words.js';
 
@@ -60,13 +61,23 @@ function idsIn(ctx, id) {
   return [...new Set([...placesIn(ctx, id).map((p) => p.child_id), ...all])];
 }
 
+/** Which of two records is the higher kind, such as an outcome and a goal for it. Then the way the link was made says nothing. */
+function byKind(byId, { from_id: from, to_id: to, kind }) {
+  if (!TIES.includes(kind)) return null;
+  const [a, b] = [from, to].map((id) => RANK[kindWithFacts(byId.get(id))]);
+  if (a === undefined || b === undefined || a === b) return null;
+  return a < b ? [from, to] : [to, from];
+}
+
 /** The links between these items, as `[above, under]`. */
 export function linksOn({ local }, ids) {
+  const byId = new Map(local.nodes.filter((node) => ids.has(node.id)).map((node) => [node.id, node]));
   return [...local.edges, ...recordLinks(local)]
     .filter((e) => live(e) && e.from_id !== e.to_id && ids.has(e.from_id) && ids.has(e.to_id) && e.kind !== 'annotates')
-    .map((e) =>
-      UPWARD.has(String(e.kind).toLowerCase().replace(/\s+/g, '_')) ? [e.to_id, e.from_id] : [e.from_id, e.to_id],
-    );
+    .map((e) => {
+      const isUp = UPWARD.has(String(e.kind).toLowerCase().replace(/\s+/g, '_'));
+      return byKind(byId, e) ?? (isUp ? [e.to_id, e.from_id] : [e.from_id, e.to_id]);
+    });
 }
 
 /** Whether an item is this one, or somewhere under it. */

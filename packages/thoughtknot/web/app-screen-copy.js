@@ -8,6 +8,7 @@ import { keepBeside, keepLast, make } from './note-views-save.js';
 import { isAllAreas } from './research-scope.js';
 import { goTo } from './side-bar-way.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { onceAtATime, stillAt } from './what-if.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('appScreenCopy', {
@@ -27,7 +28,10 @@ export function putScreenBack(ctx, id) {
  * Makes a note with the tabs of the screen, as they look now, after the one that every note has for what is in itself. It goes in
  * the topic that is open, and is one step of Undo.
  */
-export async function copyScreen(ctx, id) {
+export const copyScreen = (ctx, id) => onceAtATime(ctx, 'copy', () => makeCopy(ctx, id));
+
+async function makeCopy(ctx, id) {
+  const isHere = stillAt(ctx);
   const { doc, hostEl, local } = ctx;
   const open = openView(ctx, id).id;
   const views = viewsOf(ctx, id);
@@ -60,8 +64,10 @@ export async function copyScreen(ctx, id) {
       }
       await ctx.loadStage();
     });
-    await goTo(ctx, made);
-    keepLast(ctx, made);
+    if (isHere()) {
+      await goTo(ctx, made);
+      keepLast(ctx, made);
+    }
     showUndoToast({ doc, hostEl, message: say('made', { name: title }), onUndo: undoThis(ctx), durationMs: SHOWN_MS });
   } catch (err) {
     await ctx.loadStage();

@@ -3,6 +3,7 @@
 // one. What the user tries in it stays while the app is open. "Make my own copy" makes a note of it, with the same tabs.
 
 import { liveOf } from './live-search.js';
+import { WB_MET } from './workback-graph.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('appScreens', {
@@ -61,9 +62,8 @@ const table = (kinds, facts, sort = []) => ({
 
 /** What can need the user today. */
 const DAY = ['now', 'recurring_items', 'goals', 'risks', 'issues', 'situations', 'decisions', 'questions'];
-const OVER = ['done', 'closed', 'resolved', 'accepted', 'superseded', 'rejected', 'answered', 'archived'];
 /** What is not finished. One without a status counts as open. */
-const OPEN = { any: false, rules: OVER.map((value) => ({ ...by('status'), op: 'isnot', value })) };
+const OPEN = { any: false, rules: [...WB_MET].map((value) => ({ ...by('status'), op: 'isnot', value })) };
 
 /** Each with its tabs, by the key of the name. The first tab is the one that opens. */
 const SCREENS = {
@@ -112,19 +112,12 @@ const SCREENS = {
         layout: 'board',
         from: liveOf(DAY),
         group: by('kind'),
-        sort: [{ ...by('due'), down: false }],
+        sort: [{ ...by('when'), down: false }],
         filter: OPEN,
       },
       dueNext: {
         // A goal has a target date, and the work for it a due date.
-        ...table(
-          DAY,
-          ['due', 'target_date', 'kind', 'status', 'owner', 'priority', 'severity'],
-          [
-            { ...by('due'), down: false },
-            { ...by('target_date'), down: false },
-          ],
-        ),
+        ...table(DAY, ['when', 'kind', 'status', 'owner', 'priority', 'severity'], [{ ...by('when'), down: false }]),
         filter: OPEN,
       },
       inNumbers: {
@@ -145,8 +138,8 @@ const SCREENS = {
       },
       board: { layout: 'board', from: liveOf(WORK), group: by('status') },
       calendar: {
-        ...{ layout: 'calendar', from: liveOf(['now', 'recurring_items']) },
-        dates: { start: '*fact:due', end: null },
+        ...{ layout: 'calendar', from: liveOf(['now', 'recurring_items', 'goals', 'plans']) },
+        dates: { start: '*fact:when', end: null },
       },
       priorities: {
         ...{ layout: 'matrix', from: liveOf(['now', 'goals']) },
@@ -161,7 +154,7 @@ const SCREENS = {
         measures: { style: 'line', size: 'items', by: '*fact:target_date', how: 'sofar' },
       },
       links: { layout: 'network', from: liveOf(['outcomes', 'schedule', ...WORK]) },
-      tasks: table(WORK, ['status', 'owner', 'due', 'priority', 'kind'], [{ ...by('due'), down: false }]),
+      tasks: table(WORK, ['status', 'owner', 'when', 'priority', 'kind'], [{ ...by('when'), down: false }]),
     },
   },
   [`${SCREEN}governance`]: {

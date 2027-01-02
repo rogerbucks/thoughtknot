@@ -15,6 +15,7 @@ import { countedIn, itemsIn, optionsOf, saveOptions, setOptions } from './note-o
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { isFromRight } from './note-way.js';
 import { totalOf } from './note-totals.js';
+import { canKeep } from './record-facts.js';
 import { region } from './region.js';
 import { placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
@@ -43,6 +44,7 @@ const say = wordsFor('note-measures', {
   didClear: 'Cleared {name} on {items}.',
   formula: '{name} is worked out by a formula',
   noField: 'This has no fields',
+  noFact: 'This kind of record has no {name}',
   heading: 'How far along the hill',
   none: 'Not started',
   items: 'Items',
@@ -326,6 +328,7 @@ export function hillUnder(what, under, x) {
 
 function whyNot(field, nodes) {
   if (nodes.some((node) => !canHaveFields(node))) return say('noField');
+  if (field && nodes.some((node) => !canKeep(node, field))) return say('noFact', { name: field.name });
   const isWorked = field && (formulaOf(field) || nodes.some((node) => hasFormula(node, field)));
   return isWorked ? say('formula', { name: field.name }) : null;
 }

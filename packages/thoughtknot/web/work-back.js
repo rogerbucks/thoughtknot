@@ -56,8 +56,12 @@ export function openGoals(local) {
 
 /** The plan back from these goals. `dates` tries another date for some of them, and saves nothing. */
 export function workBack(local, goalIds, { dates = {}, today }) {
+  // A step that was added from here says what it came from. Its goals say what it is for, and the two would go round.
+  const isStep = new Set(
+    local.nodes.filter((node) => objectOf(node.content_json).source === 'workback_proposal').map(({ id }) => id),
+  );
   const relations = allLinks(local)
-    .filter((link) => !link._virtual)
+    .filter((link) => !link._virtual && !(link.kind === 'derived_from' && isStep.has(link.from_id)))
     .map((link) => ({ from: link.from_id, to: link.to_id, type: link.kind }));
   const plan = computeWorkbackPlan({ goalIds, stores: storesOf(local.nodes), relations, targetDates: dates, today });
   return { ...plan, first: firstOf(plan) };

@@ -7,6 +7,7 @@ import { hasFormula } from './note-fields-data.js';
 import { counted, saveMany, setAllOnMany } from './note-many.js';
 import { optionsOf, saveOptions } from './note-options.js';
 import { dropInOverlap } from './note-overlap.js';
+import { canKeep } from './record-facts.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('note-boxes', {
@@ -23,6 +24,7 @@ const say = wordsFor('note-boxes', {
   taken: '"{name}" is used for something else here. Rename that field first.',
   formula: '{name} is worked out by a formula',
   noFields: 'This has no fields',
+  noFact: 'This kind of record has no {name}',
 });
 
 /** Puts these items in a box of the set that shows, or in none. */
@@ -45,6 +47,8 @@ export function whyNotSides(nodes, sides) {
   const taken = sides.find((side) => side.taken);
   if (taken) return say('taken', { name: taken.taken.name });
   if (nodes.some((node) => !canHaveFields(node))) return say('noFields');
+  const gone = sides.find(({ field }) => field && nodes.some((node) => !canKeep(node, field)));
+  if (gone) return say('noFact', { name: gone.field.name });
   const worked = sides.find(
     ({ field }) => field && (formulaOf(field) || nodes.some((node) => hasFormula(node, field))),
   );

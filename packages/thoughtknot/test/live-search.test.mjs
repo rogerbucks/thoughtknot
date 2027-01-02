@@ -7,7 +7,7 @@ import { BUILTIN_TYPES } from '../src/type-registry-defs.mjs';
 import { SCREEN_IDS, screenViews } from '../web/app-screens.js';
 import { isGivenTitle, newTitle } from '../web/common-words.js';
 import { LIVE_KINDS, isLive, liveNodes, liveOf, readLive } from '../web/live-search.js';
-import { FACTS_OF, factFields, factsIn, recordLinks } from '../web/record-facts.js';
+import { FACTS_OF, WHEN, canKeep, factFields, factToKeep, factsIn, recordLinks } from '../web/record-facts.js';
 import { openView, placesShown } from '../web/note-views.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
@@ -460,4 +460,31 @@ test('records that are linked in themselves are not linked twice, and the menu s
   const el = { closest: (what) => (what === '.tk-linked' ? {} : null) };
   linkRows(fx.ctx, body, { el, node: node('dig'), from: 'plan', run: (go) => go() });
   assert.match(fx.words(body), /The link with Full is in the record/);
+});
+
+test('a list of work and goals has one day for both, kept as the date that each has', () => {
+  const of = (kind, content) => ({
+    ...{ id: kind, role: 'element', kind, content_json: JSON.stringify(content) },
+    properties_json: JSON.stringify({ _legacy_collection: kind }),
+  });
+  const [goal, work, issue] = [
+    of('goals', { target_date: '2027-01-05' }),
+    of('now', { due: '2026-12-31' }),
+    of('issues', {}),
+  ];
+  assert.equal(factsIn(goal)[WHEN], '2027-01-05');
+  assert.equal(factsIn(work)[WHEN], '2026-12-31');
+  assert.deepEqual(
+    [goal, work, issue].map((one) => canKeep(one, WHEN)),
+    [true, true, false],
+  );
+  assert.deepEqual(
+    [goal, work].map((one) => canKeep(one, '*fact:due')),
+    [false, true],
+  );
+  assert.equal(factToKeep(goal, WHEN, '2027-02-01').key, 'target_date');
+  assert.equal(factToKeep(work, WHEN, '2027-02-01').key, 'due');
+  assert.equal(factToKeep(issue, WHEN, '2027-02-01'), null);
+  const has = (...kinds) => factFields(kinds).some((one) => one.id === WHEN);
+  assert.deepEqual([has('goals', 'now'), has('goals'), has('now', 'issues')], [true, false, false]);
 });

@@ -204,7 +204,7 @@ export function renderElsewhere(doc, body, { text, url, key }) {
 
 const FOCUSABLE = 'button:not([disabled]):not([hidden]), input, select, [tabindex="0"]';
 
-function findKey(root, key) {
+export function findKey(root, key) {
   // A key can have quotes of its own, such as that of a number in a pivot.
   return key ? root.querySelector?.(`[data-k="${key.replace(/["\\]/g, '\\$&')}"]`) || null : null;
 }
