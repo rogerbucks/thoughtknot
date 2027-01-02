@@ -42,23 +42,30 @@ function buildArtefactMarkdown({ watcher, assessed, quarantined, capturedCount, 
   }
   if (applicable.length > 0) {
     lines.push('## Applicable Findings (Prioritised)', '');
-    lines.push('| Priority | Title | Matched Assets / Stack | Source |');
+    lines.push('| Priority | Title | Matched Areas / Assets / Stack | Source |');
     lines.push('| --- | --- | --- | --- |');
     for (const row of applicable) {
-      const matched = [...row.matched_assets, ...row.matched_keywords].join(', ') || 'General scope';
-      const safeTitle = String(row.item.title || '').replace(/\|/g, '/');
+      const areaLinks = (row.matched_interests || []).map((a) => (a.id ? `[${a.label}](tk:note/${a.id})` : a.label));
+      const rawMatched = [...areaLinks, ...row.matched_assets, ...row.matched_keywords].join(', ') || 'General scope';
+      const matched = rawMatched.replace(/\|/g, '/').replace(/\s+/g, ' ');
+      const safeTitle = String(row.item.title || '')
+        .replace(/\|/g, '/')
+        .replace(/\s+/g, ' ');
       lines.push(
         `| **${PRIORITY_BADGE[row.priority] || row.priority}** | ${safeTitle} | ${matched} | \`sources/${row.reference_id}\` |`,
       );
     }
     lines.push('');
     for (const row of applicable) {
+      const areaLinks = (row.matched_interests || []).map((a) => (a.id ? `[${a.label}](tk:note/${a.id})` : a.label));
       lines.push(`### [${PRIORITY_BADGE[row.priority] || row.priority}] ${row.item.title}`);
       lines.push(
         `- **Source:** \`sources/${row.reference_id}\` (${row.item.issuer || 'Feed'} · ${row.item.published_date || ''})`,
       );
       if (row.item.cve_ids?.length) lines.push(`- **CVEs:** ${row.item.cve_ids.join(', ')}`);
+      if (areaLinks.length) lines.push(`- **Matched areas:** ${areaLinks.join(', ')}`);
       lines.push(`- **Why it applies:** ${row.rationale}`);
+      if (row.implications) lines.push(`- **Likely implications:** ${row.implications}`);
       if (row.recommended_action) lines.push(`- **Suggested action:** ${row.recommended_action}`);
       if (row.item.summary) lines.push(`- **Excerpt:** ${row.item.summary}`);
       lines.push('');
@@ -69,7 +76,11 @@ function buildArtefactMarkdown({ watcher, assessed, quarantined, capturedCount, 
   if (quarantined.length > 0) {
     lines.push('## Quarantined Items (Blocked Before Analysis)', '');
     for (const q of quarantined) {
-      lines.push(`- **${q.code}:** ${q.reason} (${q.title || q.external_id || 'untrusted item'})`);
+      const safeId =
+        String(q.external_id || '')
+          .replace(/[^A-Za-z0-9._:-]+/g, '-')
+          .slice(0, 80) || 'untrusted-item';
+      lines.push(`- **${q.code}:** ${q.reason} (${safeId})`);
     }
     lines.push('');
   }
@@ -181,13 +192,19 @@ function raiseRiskAndSignal(store, { zone, topic, watcher, row }) {
         status: existingRisk?.status || 'open',
         trust_status: 'not checked',
         watcher_id: watcher.id,
-        note: `${row.rationale}\n${row.recommended_action || ''}`.trim(),
+        note: [row.rationale, row.implications || '', row.recommended_action || ''].filter(Boolean).join('\n').trim(),
         properties: {
           ...(existingRisk?.properties || {}),
           watcher_id: watcher.id,
           source_ref_id: row.reference_id,
           cve_ids: row.item.cve_ids || [],
           matched_assets: row.matched_assets,
+          matched_interests: (row.matched_interests || []).map((a) => ({
+            id: a.id,
+            label: a.label,
+            action_tier: a.action_tier,
+          })),
+          ...(row.implications ? { implications: row.implications } : {}),
         },
       },
       source: 'watcher_artefact',

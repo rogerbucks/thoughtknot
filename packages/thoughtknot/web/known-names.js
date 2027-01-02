@@ -250,6 +250,9 @@ const choices = wordsFor('kindChoices', {
 
 /** The ready-made watchers. A watcher keeps the English name that it was made with, as any name that is stored. */
 const watchers = wordsFor('watcherTemplates', {
+  immediateCveKevStream: 'Immediate CVE & KEV Stream',
+  '15MinuteCveDeltaAndCisaKevStreamMatchedAgainstYourAreasOfInterestAndAssets':
+    '15-minute CVE delta and CISA KEV stream matched against your Areas of Interest and Assets.',
   cisaKnownExploitedKev: 'CISA Known Exploited (KEV)',
   acscAdvisoriesAustralia: 'ACSC Advisories (Australia)',
   ukNcscAdvisories: 'UK NCSC Advisories',

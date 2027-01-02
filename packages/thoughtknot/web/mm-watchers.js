@@ -3,12 +3,15 @@
 (function () {
   const say = window.__TK_WORDS__.wordsFor('mmWatchers', {
     cisaKev: 'CISA KEV (JSON)',
+    cveKevDelta: 'CVE + KEV Immediate Stream',
     eGCyber: 'e.g. Cyber Alerts (CISA KEV)',
     rssFeedHttps: 'RSS Feed (HTTPS)',
     atomFeedHttps: 'Atom Feed (HTTPS)',
     jsonFeedHttps: 'JSON Feed (HTTPS)',
     fastmailMailboxJmap: 'Fastmail Mailbox (JMAP)',
     securityFastmailOnly: 'Security (Fastmail only)',
+    every15Minutes: 'Every 15 minutes',
+    customCadence: 'Custom interval',
     hourly: 'Hourly',
     everyHours: 'Every 6 hours',
     daily: 'Daily',
@@ -18,6 +21,9 @@
     criticalOnly: 'Critical only',
     macosNodeTailscale: 'macos, node, tailscale, chrome, openssl',
     matchAgainstThoughtknot: 'Match against ThoughtKnot Assets',
+    matchAreasOfInterest: 'Match logged Areas of Interest notes',
+    areasOfInterestHint: 'Uses notes tagged area-of-interest (Keywords: / Stack: lines or bullets, or the note title).',
+    areasOfInterest: 'Areas of interest',
     enableScheduledRuns: 'Enable scheduled runs',
     notCheckedReview: 'Not Checked (Review Inbox)',
     workingTrustedAuto: 'Working · Trusted (Auto-Fade)',
@@ -133,6 +139,7 @@
       source: { adapter: 'rss', url: '', allowed_hosts: [], mailbox: '', max_items: 20 },
       applicability: {
         use_assets: true,
+        use_interests: false,
         keywords: [],
         min_severity: 'medium',
         only_exploited: false,
@@ -151,6 +158,38 @@
         email_to: '',
       },
     };
+  }
+
+  function makeInput(value, placeholder, opts) {
+    const inp = mk('input');
+    inp.value = value;
+    if (placeholder) inp.placeholder = placeholder;
+    return opts ? Object.assign(inp, opts) : inp;
+  }
+
+  function makeSelect(options, selected) {
+    const sel = mk('select');
+    for (const [val, lbl] of options) {
+      const o = mk('option', '', lbl);
+      o.value = val;
+      o.selected = selected === val;
+      sel.appendChild(o);
+    }
+    return sel;
+  }
+
+  function makeCheck(checked, label, hint) {
+    const chk = mk('input');
+    chk.type = 'checkbox';
+    chk.checked = checked;
+    const lbl = mk('label');
+    lbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:calc(12px * var(--tk-text-scale, 1));';
+    lbl.append(chk, mk('span', '', label));
+    if (!hint) return { chk, el: lbl };
+    const wrap = mk('div');
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:2px;';
+    wrap.append(lbl, mk('span', 'mm-micro', hint));
+    return { chk, el: wrap };
   }
 
   function buildLabeledField(labelText, control) {
@@ -179,6 +218,7 @@
     trust: w.trust_level || 'not checked',
     ttl: String(w.working_ttl_days ?? 30),
     assets: w.applicability?.use_assets !== false,
+    interests: Boolean(w.applicability?.use_interests),
     macos: Boolean(w.notifications?.macos_notify),
     enabled: Boolean(w.enabled),
   });
@@ -190,146 +230,97 @@
     form.style.cssText =
       'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--tk-well);margin-bottom:12px;';
 
-    const idInp = mk('input');
-    idInp.value = now.id;
-    idInp.required = true;
-    if (uiState.editingId) idInp.readOnly = true;
+    const idInp = makeInput(now.id, '', { required: true, readOnly: Boolean(uiState.editingId) });
+    const nameInp = makeInput(now.name, say('eGCyber'), { required: true });
 
-    const nameInp = mk('input');
-    nameInp.value = now.name;
-    nameInp.placeholder = say('eGCyber');
-    nameInp.required = true;
+    const adapterSel = makeSelect(
+      [
+        ['cve_delta', say('cveKevDelta')],
+        ['cisa_kev', say('cisaKev')],
+        ['rss', say('rssFeedHttps')],
+        ['atom', say('atomFeedHttps')],
+        ['json_feed', say('jsonFeedHttps')],
+        ['fastmail', say('fastmailMailboxJmap')],
+      ],
+      now.adapter,
+    );
 
-    const adapterSel = mk('select');
-    for (const [val, lbl] of [
-      ['cisa_kev', say('cisaKev')],
-      ['rss', say('rssFeedHttps')],
-      ['atom', say('atomFeedHttps')],
-      ['json_feed', say('jsonFeedHttps')],
-      ['fastmail', say('fastmailMailboxJmap')],
-    ]) {
-      const o = mk('option', '', lbl);
-      o.value = val;
-      o.selected = now.adapter === val;
-      adapterSel.appendChild(o);
-    }
+    const urlInp = makeInput(now.url, 'https://www.cyber.gov.au/rss.xml');
+    const hostsInp = makeInput(now.hosts, 'www.cyber.gov.au');
+    const mailboxInp = makeInput(now.mailbox, say('securityFastmailOnly'));
 
-    const urlInp = mk('input');
-    urlInp.value = now.url;
-    urlInp.placeholder = 'https://www.cyber.gov.au/rss.xml';
+    const cadenceSel = makeSelect(
+      [
+        ['15m', say('every15Minutes')],
+        ['hourly', say('hourly')],
+        ['6h', say('everyHours')],
+        ['daily', say('daily')],
+        ['weekly', say('weekly')],
+        ...(now.cadence === 'custom' ? [['custom', say('customCadence')]] : []),
+      ],
+      now.cadence,
+    );
 
-    const hostsInp = mk('input');
-    hostsInp.value = now.hosts;
-    hostsInp.placeholder = 'www.cyber.gov.au';
+    const applyCveDeltaDefaults = () => {
+      if (adapterSel.value !== 'cve_delta') return;
+      if (!d.source) d.source = {};
+      if (!d.source.max_items || Number(d.source.max_items) <= 20) d.source.max_items = 100;
+      if (!cadenceSel.value || cadenceSel.value === 'daily') {
+        cadenceSel.value = '15m';
+        d.schedule = { ...(d.schedule || {}), cadence: '15m', interval_minutes: 15 };
+      }
+    };
+    if (!uiState.editingId) applyCveDeltaDefaults();
+    adapterSel.onchange = applyCveDeltaDefaults;
 
-    const mailboxInp = mk('input');
-    mailboxInp.value = now.mailbox;
-    mailboxInp.placeholder = say('securityFastmailOnly');
+    const modeSel = makeSelect(
+      [
+        ['deterministic', say('deterministicScriptOnly')],
+        ['omlx', say('scriptLocalOmlx')],
+      ],
+      now.mode,
+    );
 
-    const cadenceSel = mk('select');
-    for (const [val, lbl] of [
-      ['hourly', say('hourly')],
-      ['6h', say('everyHours')],
-      ['daily', say('daily')],
-      ['weekly', say('weekly')],
-    ]) {
-      const o = mk('option', '', lbl);
-      o.value = val;
-      o.selected = now.cadence === val;
-      cadenceSel.appendChild(o);
-    }
-
-    const modeSel = mk('select');
-    for (const [val, lbl] of [
-      ['deterministic', say('deterministicScriptOnly')],
-      ['omlx', say('scriptLocalOmlx')],
-    ]) {
-      const o = mk('option', '', lbl);
-      o.value = val;
-      o.selected = now.mode === val;
-      modeSel.appendChild(o);
-    }
-
-    const minSevSel = mk('select');
-    for (const [val, lbl] of [
+    const sevOptions = [
       ['low', 'Low+'],
       ['medium', 'Medium+'],
       ['high', 'High+'],
       ['critical', say('criticalOnly')],
-    ]) {
-      const o = mk('option', '', lbl);
-      o.value = val;
-      o.selected = now.min_severity === val;
-      minSevSel.appendChild(o);
-    }
+    ];
+    const minSevSel = makeSelect(sevOptions, now.min_severity);
 
-    const keywordsInp = mk('input');
-    keywordsInp.value = now.keywords;
-    keywordsInp.placeholder = say('macosNodeTailscale');
+    const keywordsInp = makeInput(now.keywords, say('macosNodeTailscale'));
 
-    const assetsChk = mk('input');
-    assetsChk.type = 'checkbox';
-    assetsChk.checked = now.assets;
-    const assetsLbl = mk('label');
-    assetsLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
-    assetsLbl.append(assetsChk, mk('span', '', say('matchAgainstThoughtknot')));
+    const { chk: assetsChk, el: assetsLbl } = makeCheck(now.assets, say('matchAgainstThoughtknot'));
+    const { chk: interestsChk, el: interestsWrap } = makeCheck(
+      now.interests,
+      say('matchAreasOfInterest'),
+      say('areasOfInterestHint'),
+    );
+    const { chk: enabledChk, el: enabledLbl } = makeCheck(now.enabled, say('enableScheduledRuns'));
 
-    const enabledChk = mk('input');
-    enabledChk.type = 'checkbox';
-    enabledChk.checked = now.enabled;
-    const enabledLbl = mk('label');
-    enabledLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
-    enabledLbl.append(enabledChk, mk('span', '', say('enableScheduledRuns')));
-
-    const trustLevelSel = mk('select');
     const initialTrust = now.trust;
-    for (const [val, lbl] of [
-      ['not checked', say('notCheckedReview')],
-      ['working', say('workingTrustedAuto')],
-    ]) {
-      const o = mk('option', '', lbl);
-      o.value = val;
-      o.selected = initialTrust === val;
-      trustLevelSel.appendChild(o);
-    }
+    const trustLevelSel = makeSelect(
+      [
+        ['not checked', say('notCheckedReview')],
+        ['working', say('workingTrustedAuto')],
+      ],
+      initialTrust,
+    );
     trustLevelSel.value = initialTrust;
 
-    const ttlInp = mk('input');
-    ttlInp.type = 'number';
-    ttlInp.min = '1';
-    ttlInp.max = '365';
-    ttlInp.step = '1';
-    ttlInp.value = now.ttl;
+    const ttlInp = makeInput(now.ttl, '', { type: 'number', min: '1', max: '365', step: '1' });
     const syncTtlDisabled = () => {
       ttlInp.disabled = trustLevelSel.value !== 'working';
     };
     syncTtlDisabled();
     trustLevelSel.onchange = syncTtlDisabled;
 
-    const alertMinSel = mk('select');
-    for (const [val, lbl] of [
-      ['low', 'Low+'],
-      ['medium', 'Medium+'],
-      ['high', 'High+'],
-      ['critical', say('criticalOnly')],
-    ]) {
-      const o = mk('option', '', lbl);
-      o.value = val;
-      o.selected = now.alert_min === val;
-      alertMinSel.appendChild(o);
-    }
+    const alertMinSel = makeSelect(sevOptions, now.alert_min);
 
-    const alertEmailInp = mk('input');
-    alertEmailInp.type = 'email';
-    alertEmailInp.value = now.email;
-    alertEmailInp.placeholder = say('alertsExampleCom');
+    const alertEmailInp = makeInput(now.email, say('alertsExampleCom'), { type: 'email' });
 
-    const macosChk = mk('input');
-    macosChk.type = 'checkbox';
-    macosChk.checked = now.macos;
-    const macosLbl = mk('label');
-    macosLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
-    macosLbl.append(macosChk, mk('span', '', say('macosNotification')));
+    const { chk: macosChk, el: macosLbl } = makeCheck(now.macos, say('macosNotification'));
 
     const actions = mk('div', 'mm-icon-group');
     actions.style.gridColumn = '1 / -1';
@@ -347,24 +338,31 @@
     };
     actions.append(saveBtn, cancelBtn);
 
+    const labeled = [
+      ['id', say('watcherId'), idInp],
+      ['name', say('name'), nameInp],
+      ['adapter', say('sourceAdapter'), adapterSel],
+      ['url', say('httpsFeedUrl'), urlInp],
+      ['hosts', say('allowedHostsSsrf'), hostsInp, say('allowedHosts')],
+      ['mailbox', say('fastmailMailbox'), mailboxInp],
+      ['cadence', say('scheduleCadence'), cadenceSel],
+      ['mode', say('analysisMode'), modeSel],
+      ['min_severity', say('minPriorityReport'), minSevSel],
+      ['keywords', say('stackKeywordsComma'), keywordsInp, say('stackKeywords')],
+      ['alert_min', say('alertThreshold'), alertMinSel],
+      ['email', say('fastmailAlertEmail'), alertEmailInp],
+      ['trust', say('captureTrustLevel'), trustLevelSel],
+      ['ttl', say('workingAutoFade'), ttlInp],
+    ];
+    const checks = [
+      ['interests', say('areasOfInterest'), interestsChk, interestsWrap],
+      ['assets', say('stackAssets'), assetsChk, assetsLbl],
+      ['macos', say('macosNotification'), macosChk, macosLbl],
+      ['enabled', say('enabled'), enabledChk, enabledLbl],
+    ];
     form.append(
-      buildLabeledField(say('watcherId'), idInp),
-      buildLabeledField(say('name'), nameInp),
-      buildLabeledField(say('sourceAdapter'), adapterSel),
-      buildLabeledField(say('httpsFeedUrl'), urlInp),
-      buildLabeledField(say('allowedHostsSsrf'), hostsInp),
-      buildLabeledField(say('fastmailMailbox'), mailboxInp),
-      buildLabeledField(say('scheduleCadence'), cadenceSel),
-      buildLabeledField(say('analysisMode'), modeSel),
-      buildLabeledField(say('minPriorityReport'), minSevSel),
-      buildLabeledField(say('stackKeywordsComma'), keywordsInp),
-      buildLabeledField(say('alertThreshold'), alertMinSel),
-      buildLabeledField(say('fastmailAlertEmail'), alertEmailInp),
-      buildLabeledField(say('captureTrustLevel'), trustLevelSel),
-      buildLabeledField(say('workingAutoFade'), ttlInp),
-      assetsLbl,
-      macosLbl,
-      enabledLbl,
+      ...labeled.map(([, label, ctrl]) => buildLabeledField(label, ctrl)),
+      ...checks.map(([, , , el]) => el),
       actions,
     );
 
@@ -385,16 +383,20 @@
         enabled: enabledChk.checked,
         trust_level: trustLevelSel.value,
         ...(trustLevelSel.value === 'working' ? { working_ttl_days: parseWorkingTtlDays(ttlInp.value) } : {}),
-        schedule: { cadence: cadenceSel.value },
+        schedule:
+          cadenceSel.value === 'custom' && d.schedule?.interval_minutes
+            ? { cadence: 'custom', interval_minutes: d.schedule.interval_minutes }
+            : { cadence: cadenceSel.value },
         source: {
           adapter: adapterSel.value,
           url: urlInp.value.trim(),
           allowed_hosts: hosts,
           mailbox: mailboxInp.value.trim(),
-          max_items: d.source?.max_items || 25,
+          max_items: d.source?.max_items || (adapterSel.value === 'cve_delta' ? 100 : 25),
         },
         applicability: {
           use_assets: assetsChk.checked,
+          use_interests: interestsChk.checked,
           keywords,
           min_severity: minSevSel.value,
           only_exploited: Boolean(d.applicability?.only_exploited),
@@ -424,23 +426,8 @@
       setStatus(say('savedWatcher', { name: watcher.name }));
     };
     const controls = [
-      ['id', say('watcherId'), idInp],
-      ['name', say('name'), nameInp],
-      ['adapter', say('sourceAdapter'), adapterSel],
-      ['url', say('httpsFeedUrl'), urlInp],
-      ['hosts', say('allowedHosts'), hostsInp],
-      ['mailbox', say('fastmailMailbox'), mailboxInp],
-      ['cadence', say('scheduleCadence'), cadenceSel],
-      ['mode', say('analysisMode'), modeSel],
-      ['min_severity', say('minPriorityReport'), minSevSel],
-      ['keywords', say('stackKeywords'), keywordsInp],
-      ['alert_min', say('alertThreshold'), alertMinSel],
-      ['email', say('fastmailAlertEmail'), alertEmailInp],
-      ['trust', say('captureTrustLevel'), trustLevelSel],
-      ['ttl', say('workingAutoFade'), ttlInp],
-      ['assets', say('stackAssets'), assetsChk],
-      ['macos', say('macosNotification'), macosChk],
-      ['enabled', say('enabled'), enabledChk],
+      ...labeled.map(([key, label, ctrl, shortLabel]) => [key, shortLabel || label, ctrl]),
+      ...checks.map(([key, label, chk]) => [key, label, chk]),
     ];
     const kept = window.__TK_FORMS__?.open({
       name: `watcher/${uiState.editingId || 'new'}`,
