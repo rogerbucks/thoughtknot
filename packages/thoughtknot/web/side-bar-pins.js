@@ -10,7 +10,6 @@ import { asNew, change, make, remove } from './note-views-save.js';
 import { sideJob } from './side-bar-jobs.js';
 import { titleIn, treeOf } from './side-bar-tree.js';
 import { goTo } from './side-bar-way.js';
-import { isStart } from './start-page.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('sidePins', {
@@ -39,6 +38,18 @@ export function pinsOf(ctx) {
 }
 
 export const pinFor = (ctx, id, of = null) => pinsOf(ctx).find((pin) => pin.id === id && pin.of === of) ?? null;
+
+/** The mark of the start page (start-page.js). The newest mark counts, so that Undo of a choice brings back the one before it. */
+export const markOf = (pin) => Number(parse(pin.row.deltas_json).start) || 0;
+export const marked = (ctx) =>
+  pinsOf(ctx)
+    .filter((pin) => markOf(pin) > 0)
+    .sort((a, b) => markOf(b) - markOf(a));
+export const startPin = (ctx) => marked(ctx)[0] ?? null;
+export const isStart = (ctx, id, of = null) => {
+  const pin = startPin(ctx);
+  return Boolean(pin) && pin.id === id && pin.of === of;
+};
 
 /** Pins a note, or one view of it, or takes that pin away. */
 export const togglePin = (ctx, id, of = null) =>

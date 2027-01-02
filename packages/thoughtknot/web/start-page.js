@@ -7,7 +7,7 @@ import { liveNodes } from './live-search.js';
 import { asNew, change, make } from './note-views-save.js';
 import { openViewId, parse, setOpenView, viewsOf } from './note-views.js';
 import { sideJob } from './side-bar-jobs.js';
-import { pinFor, pinsOf } from './side-bar-pins.js';
+import { isStart, markOf, marked, pinFor, pinsOf, startPin } from './side-bar-pins.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('startPage', {
@@ -16,18 +16,6 @@ const say = wordsFor('startPage', {
   on: 'ThoughtKnot opens here from now on.',
   off: 'ThoughtKnot opens on Strategy from now on.',
 });
-
-/** The newest mark counts, so that Undo of a choice brings back the one before it. */
-const markOf = (pin) => Number(parse(pin.row.deltas_json).start) || 0;
-const marked = (ctx) =>
-  pinsOf(ctx)
-    .filter((pin) => markOf(pin) > 0)
-    .sort((a, b) => markOf(b) - markOf(a));
-export const startPin = (ctx) => marked(ctx)[0] ?? null;
-export const isStart = (ctx, id, of = null) => {
-  const pin = startPin(ctx);
-  return Boolean(pin) && pin.id === id && pin.of === of;
-};
 
 /** Makes a note, a topic or one view of it the start page, or goes back to Strategy when it is already. */
 export const toggleStart = (ctx, id, of = null) =>
