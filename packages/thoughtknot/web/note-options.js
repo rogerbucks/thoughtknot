@@ -12,6 +12,9 @@ import { ownGroups, readOwnBoxes } from './note-box-sets.js';
 import { asStored, doneLast, readKnown } from './note-done.js';
 import { readGround, readRoles, readTheme, readTones } from './note-theme-values.js';
 import { CHECKED, NAME, partsOf, testOf } from './note-rules.js';
+import { factFields, ownFields } from './record-facts.js';
+import { liveNodes, livePlaces, readLive } from './live-search.js';
+import { isScreen } from './app-screens.js';
 import { holdLeftOut } from './item-place.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
 import {
@@ -24,9 +27,12 @@ import {
   parse,
   optionsHome,
   shownNote,
+  itemsHome,
+  liveHere,
   showsRows,
   sourceOf,
   splitChange,
+  trySo,
 } from './note-views.js';
 import { takeAll } from './note-views-held.js';
 import { keepBeside, keepLook, readOwnRow } from './note-views-save.js';
@@ -146,9 +152,22 @@ const madeIn = (ctx, id) =>
  * Changes the settings of a note. How it looks is a draft of the open view, and the rest is kept at once. An assistant's
  * window can only try them, because the note is the user's. `isFound` is for what a layout chose by itself (keepLook).
  */
+/** A screen of the app's own is not changed. What is tried in it stays with its tab while the app is open. */
+function tryOnScreen(ctx, id, at, change) {
+  const view = viewAt(ctx, id, at);
+  const patch = view && change(tidy(deltasOf(ctx, id, view)));
+  if (!patch) return;
+  const { look } = splitChange(patch, tidy(deltasOf(ctx, id, view)), view.look.layout);
+  const next = { ...view.draft, ...look };
+  for (const key of Object.keys(next)) if (isSame(key, next, view.look)) delete next[key];
+  trySo(ctx, id, at, next);
+  ctx.renderStage();
+}
+
 export async function saveOptions(ctx, id, change, { isFound = false, at = madeIn(ctx, id) } = {}) {
   const { local } = ctx;
   const user = ctx.userApi();
+  if (isScreen(id)) return at && tryOnScreen(ctx, id, at, change);
   if (user) await readOwnRow(ctx, id);
   const view = user && at ? viewAt(ctx, id, at) : null;
   // It was removed meanwhile, and the change with it.
@@ -163,8 +182,7 @@ export async function saveOptions(ctx, id, change, { isFound = false, at = madeI
   }
   if (view) {
     const { look, own, ofItems } = splitChange(patch, now, deltasOf(ctx, id, view).layout);
-    const source = sourceOf(ctx, id, view);
-    const holder = source?.isHere ? source.id : id;
+    const holder = itemsHome(sourceOf(ctx, id, view), id);
     if (holder !== id) await readOwnRow(ctx, holder);
     await keepBeside(ctx, id, holder === id ? { ...own, ...ofItems } : own);
     if (holder !== id) await keepBeside(ctx, holder, ofItems);
@@ -353,8 +371,14 @@ function withSource(ctx, placementsByParent) {
   const { local } = ctx;
   const id = local.activeContainerId;
   local.dataFrom = local.views && canHaveViews(ctx, id) ? sourceOf(ctx, id) : null;
+  // What records say of themselves are fields only where a live search shows them.
+  const live = liveHere(local, id);
+  const own = ownFields(local.fields);
+  if (live) local.fields = [...own, ...factFields(readLive(live).kinds, liveNodes(local, live))];
+  else if (own.length !== local.fields?.length) local.fields = own;
   if (!local.dataFrom?.isHere) return placementsByParent;
   const { id: from } = local.dataFrom;
+  if (live) return new Map(placementsByParent).set(id, livePlaces(local, live, id));
   if (showsRows(ctx, { id })) {
     // A data table is there as a whole, in the one place that the note has then. Its rows are no items.
     const whole = {

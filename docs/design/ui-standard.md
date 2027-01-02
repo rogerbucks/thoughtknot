@@ -278,6 +278,9 @@ Use these before you make a new one. Older screens move over when they are next 
 | A choice that is on or off | `web/settings-switch.js`    | A card in Settings and its action in the palette, for one display choice (#3851)                                                                                  |
 | A saved view in a note     | `web/note-embed-view.js`    | A place in the words shows a saved view of another note (#3851). Which one is kept beside the note, never in its words                                            |
 | Data from                  | `web/data-from.js`          | A view shows the items of another note, or the rows of a data table (#3841). Only the view keeps which one, and the first tab always shows the note itself        |
+| Live search | `web/live-search.js` | A view lists the records of some kinds by itself, of one topic or of all (#3930). Chosen under Data from. No money until Finance moves |
+| Facts of a record | `web/record-facts.js` | The status, owner and more of a goal or a risk show as fields, and a change is made in the record (#3930) |
+| Screen of the app | `web/app-screens.js` | A screen made of views of a note, such as Strategy (#3930). Written in code, stored nowhere. The user's copy is in `web/app-screen-copy.js` |
 | Save this                  | `web/save-this.js`          | A name, and the level to keep it at, in any menu (#3851). What is saved at a level is read in `web/saved-here.js`, and a dated copy opens with `web/kept-copy.js` |
 | Zoom between levels        | `web/note-overview-zoom.js` | Zooming out of Overview opens the level above, and zooming in goes back. That level shows so only for now                                                         |
 | Bar on a phone             | `web/note-phone.js`         | Navigate, Tools and Search, always these three. What is around a note is in `web/note-navigate.js`                                                                |

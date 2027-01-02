@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { agreeWithRow } from './checked-records.mjs';
+import { agreeWithRow, named } from './checked-records.mjs';
 import { CoreRepository } from './core-repo.mjs';
 import { EnvKeyProvider, createResearchKeyProvider } from './key-ring.mjs';
 import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
@@ -36,7 +36,7 @@ function nodeToMissionItem(node, storeName) {
     store: storeName,
     etag: `rev:${node.rev}`,
     rev: node.rev,
-    payload: { ...agreeWithRow(payload, node), id: node.id },
+    payload: { ...agreeWithRow(named(payload, node), node), id: node.id },
   };
 }
 
@@ -122,7 +122,7 @@ export class SqliteMissionAdapter {
     if (exProps._mission_store !== store && exProps._legacy_collection !== store) {
       throw new Refusal('not_found', `Mission record not found: ${store}/${id}`);
     }
-    const prevContent = JSON.parse(existing.content_json || '{}');
+    const prevContent = named(JSON.parse(existing.content_json || '{}'), existing);
     const merged = { ...prevContent, ...(isPlainObject(patch) ? patch : {}), id };
     const updated = this.repo.updateNode(
       id,

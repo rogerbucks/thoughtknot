@@ -6,8 +6,9 @@ import { noteOf, whenReleased } from './note-fields-data.js';
 import { NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { keyOf, saveNew, takesLetters } from './note-table-edit.js';
+import { isLive } from './live-search.js';
 import { isOffline } from './save-state.js';
-import { whereToAdd } from './stage2-slash-actions.js';
+import { liveToAdd, whereToAdd } from './stage2-slash-actions.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteNewRow', {
@@ -165,7 +166,7 @@ async function tryAgain(ctx, row) {
 async function store(ctx, row, line) {
   const col = colOf(ctx, line.col);
   const make = async () => {
-    if (!noteOf(ctx, line.into ?? row.noteId)) throw new Error(say('gone'));
+    if (!isLive(line.into) && !noteOf(ctx, line.into ?? row.noteId)) throw new Error(say('gone'));
     const title = col === NAME ? line.text.trim() : undefined;
     const to = { into: line.into ?? row.noteId, isSet: Boolean(line.into) };
     const action = { kind: 'note', ...to, id: line.id, title, isQuiet: true };
@@ -342,7 +343,7 @@ export function newRowButton(table, note) {
   const { doc, local } = ctx;
   const isOpen = note.id === local.activeContainerId;
   const at = { base: ctx.coreBase(), noteId: note.id };
-  const into = whereToAdd(local, note.id)?.id ?? null;
+  const into = liveToAdd(local, { into: note.id }) ?? whereToAdd(local, note.id)?.id ?? null;
   table.newRowKey = isOpen ? 'new-row' : `new-row-${note.id}|${firstCopy}`;
   const holder = mk(doc, 'span', 'tk-t-new');
   const waiting = mk(doc, 'span', 'tk-t-typed');

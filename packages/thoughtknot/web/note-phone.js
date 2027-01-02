@@ -12,7 +12,7 @@ import { canHoldItems } from './note-page.js';
 import { barButton, menuHeading, menuRow, panelButton } from './note-screen-menus.js';
 import { both, say } from './note-screen-words.js';
 import { bindSwipes } from './note-swipes.js';
-import { canHaveViews, showsRows } from './note-views.js';
+import { canChangeViews, showsRows } from './note-views.js';
 
 export function bindPhone(ctx, screen) {
   bindNavigate(ctx, screen);
@@ -91,7 +91,7 @@ export function drawTools(ctx, screen, view) {
           row('p-add', say('addOther'), opens('add'), say('addHas')),
         ]
       : []),
-    ...(ctx.userApi() && canHaveViews(ctx, id) ? [row('p-view', say('newView'), opens('add-view'))] : []),
+    ...(canChangeViews(ctx, id) ? [row('p-view', say('newView'), opens('add-view'))] : []),
     menuHeading(doc, say('thisNote')),
   );
 }

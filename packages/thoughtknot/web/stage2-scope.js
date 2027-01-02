@@ -1,6 +1,7 @@
 // Works out what an open container shows for the chosen research area and filter (#3336).
 
 import { evaluateFocusFilter, normalizeFocusFilter } from './focus-filter.js';
+import { addScreens } from './app-screens.js';
 import { areaOfOthers, othersOf } from './other-records.js';
 import { ALL_AREAS, areaLabel, isAllAreas, pruneToFilter } from './research-scope.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
@@ -62,6 +63,7 @@ export function scopeActiveContainer(ctx) {
   const { local } = ctx;
   const { nodesById: storedNodes, placementsByParent: stored } = buildMaps(local);
   const maps = buildScopedMaps(local, storedNodes, stored);
+  addScreens(maps.nodesById);
   leaveGone(local, maps.nodesById);
   const activeId = maps.nodesById.has(local.activeContainerId) ? local.activeContainerId : local.rootNodeId;
   const evaluation = evaluateFocusFilter({

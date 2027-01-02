@@ -2,6 +2,7 @@
 // groups and notes, as a tree. It never holds a filter or a link, because those are in the tabs and beside the note.
 
 import { allResearch } from './common-words.js';
+import { SCREEN_IDS, screenTitle } from './app-screens.js';
 import { openPalette } from './app-palette.js';
 import { nameBox, watchPress } from './name-box.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
@@ -69,6 +70,7 @@ export function bindSideBar(ctx, parts) {
     head: add('div', 'tk-side-head'),
     way: add('div', 'tk-side-way'),
     pins: add('div', 'tk-side-pins'),
+    screens: add('div', 'tk-side-screens'),
   };
   ctx.side.list = add('nav', 'tk-side-tree');
   ctx.side.list.addEventListener('keydown', (ev) => onKey(ctx, ev));
@@ -224,6 +226,21 @@ function openWay(ctx, tree, openId) {
   keepSide(ctx);
 }
 
+/** The screens that the app itself keeps, such as Strategy (#3930). */
+function drawScreens(ctx) {
+  const { doc, side, local } = ctx;
+  side.screens.textContent = '';
+  if (local.nodes.length === 0) return;
+  for (const id of SCREEN_IDS) {
+    const text = screenTitle(id);
+    const run = () => goTo(ctx, id);
+    const more = { iconName: 'hierarchy', cls: 'tk-side-top' };
+    const row = barButton(doc, { key: `side-${id}`, label: text, text, run, ...more });
+    if (id === local.activeContainerId) row.setAttribute('aria-current', 'page');
+    side.screens.append(row);
+  }
+}
+
 function drawTree(ctx) {
   const { doc, side, local } = ctx;
   const { list } = side;
@@ -307,6 +324,7 @@ export function drawSideBar(ctx) {
     drawPins(ctx, (pin) =>
       ctx.userApi() ? [dotsFor(ctx, { pin }, { key: `side-more-pin-${pin.row.id}`, name: pin.title })] : [],
     );
+    drawScreens(ctx);
     drawTree(ctx);
   });
   back?.();

@@ -10,6 +10,7 @@ import {
 } from '../web/field-values.js';
 import { cellOf, withCell } from '../web/field-cells.js';
 import { isFormula } from '../web/formula-parse.js';
+import { factToKeep, isFact } from '../web/record-facts.js';
 import { answersOn, fieldsOfFormula, readFormula, withAnswers } from './core-repo-formulas.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { fieldCtx, listFields, rowFor } from './core-repo-fields.mjs';
@@ -18,7 +19,7 @@ import { Refusal, isPlainObject } from './schema.mjs';
 const MAX_NOTES = 1000;
 
 const parse = (raw) => {
-  const value = JSON.parse(raw || '{}');
+  const value = typeof raw === 'string' || !raw ? JSON.parse(raw || '{}') : raw;
   return isPlainObject(value) ? value : {};
 };
 
@@ -85,6 +86,36 @@ function withCopy(raw, change) {
   return { content_json: { ...content, ...rev, properties: change(content.properties) } };
 }
 
+/** What was set of the facts of a record (#3930), and the rest. A fact is kept in the record, under its own name there. */
+function partFacts(node, set) {
+  if (!isPlainObject(set)) return { rest: set, facts: [] };
+  const [facts, rest] = [[], []];
+  for (const one of Object.entries(set)) (isFact(one[0]) ? facts : rest).push(one);
+  const content = parse(node.content_json);
+  const kept = facts.map(([id, raw]) => {
+    const fact = raw === null || ['string', 'number'].includes(typeof raw) ? factToKeep(node, id, raw) : null;
+    if (!fact) throw new Refusal('schema', `"${node.title || node.id}" has nothing like that to fill in.`);
+    if (fact.isWrong) throw new Refusal('schema', `"${fact.value}" ${NOT_A[fact.field.kind] ?? NOT_A.text}.`);
+    return [fact.key, fact.value];
+  });
+  const isNew = ([key, value]) => (content[key] ?? null) !== value;
+  return {
+    rest: Object.fromEntries(rest),
+    isOnlyFacts: rest.length === 0 && kept.length > 0,
+    facts: kept.filter(isNew),
+  };
+}
+
+/** A record with these facts. One that was cleared is no longer in it. */
+function withFacts(raw, facts) {
+  const content = { ...parse(raw) };
+  for (const [key, value] of facts) {
+    if (value === null) delete content[key];
+    else content[key] = value;
+  }
+  return content;
+}
+
 /** Sets values on up to 1,000 notes. All of it is saved, or none, as one step of Undo. */
 export function setFieldValues(repo, { changes }, rawCtx) {
   if (!Array.isArray(changes) || changes.length === 0 || changes.length > MAX_NOTES) {
@@ -107,7 +138,8 @@ export function setFieldValues(repo, { changes }, rawCtx) {
       if (!node) throw new Refusal('not_found', `Node not found: ${id}`);
       if (!canHaveFields(node))
         throw new Refusal('schema', `"${node.title || id}" is not a note that can have fields.`);
-      const values = readSet(set, byId);
+      const { rest, facts, isOnlyFacts } = partFacts(node, set);
+      const values = isOnlyFacts ? new Map() : readSet(rest, byId);
       const props = parse(node.properties_json);
       try {
         moveLinked(props, values, byId);
@@ -127,16 +159,23 @@ export function setFieldValues(repo, { changes }, rawCtx) {
         if (isSame) values.delete(fieldId);
         else written.add(fieldId);
       }
-      return { node, rev, values, props: put(props, values, byId) };
+      return { node, rev, values, facts, props: put(props, values, byId) };
     });
     const changed = new Map(planned.filter((one) => one.values.size > 0).map((one) => [one.node.id, one]));
     const isNew = (id, field) => changed.get(id).values.has(field.id);
     const answers = answersOn(db, fields, changed, isNew);
-    const nodes = planned.map(({ node, rev, values, props }) => {
-      if (values.size === 0) return node;
+    const nodes = planned.map(({ node, rev, values, facts, props }) => {
+      const record = facts.length > 0 ? { content_json: withFacts(node.content_json, facts) } : null;
+      if (values.size === 0) {
+        return record ? joined.updateNode(node.id, rev, record, { ...ctx, isRevStated: true }) : node;
+      }
       const worked = answers.get(node.id);
       const change = (own) => withAnswers(put(own, values, byId), worked);
-      const patch = { properties_json: withAnswers(props, worked), ...withCopy(node.content_json, change) };
+      const patch = {
+        properties_json: withAnswers(props, worked),
+        ...record,
+        ...withCopy(record?.content_json ?? node.content_json, change),
+      };
       for (const [field, { formula }] of worked) {
         if (values.has(field.id)) for (const id of fieldsOfFormula(formula)) written.add(id);
       }

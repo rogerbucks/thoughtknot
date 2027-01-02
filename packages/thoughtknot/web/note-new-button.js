@@ -8,7 +8,9 @@ import { canTakeItems } from './note-screen-used.js';
 import { showsOthers } from './note-views.js';
 import { quoted } from './common-words.js';
 import { findBy } from './list-index.js';
-import { whereToAdd } from './stage2-slash-actions.js';
+import { readLive } from './live-search.js';
+import { titleOfKind } from './record-kinds.js';
+import { liveToAdd, whereToAdd } from './stage2-slash-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
 
@@ -16,6 +18,8 @@ const say = wordsFor('noteNewButton', {
   newIn: 'New note in {note}',
   newInLane: 'New note in {note}, in the lane "{lane}"',
   newNote: 'New note',
+  newRecord: 'Add to {kind}',
+  newRecordInLane: 'Add to {kind}, in the lane "{lane}"',
   addedInLane: 'Added in the lane "{lane}".',
 });
 
@@ -62,6 +66,11 @@ const labelOf = (ctx) => {
   const place = newNotePlace(ctx);
   if (!place) return say('newNote');
   const lane = laneIn(ctx, shownIn(ctx, place));
+  const live = liveToAdd(ctx.local, { into: place.id });
+  if (live) {
+    const kind = titleOfKind(readLive(live).kinds[0]);
+    return lane ? say('newRecordInLane', { kind, lane: lane.name }) : say('newRecord', { kind });
+  }
   return lane ? say('newInLane', { note: quoted(place), lane: lane.name }) : say('newIn', { note: quoted(place) });
 };
 

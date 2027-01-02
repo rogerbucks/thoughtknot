@@ -20,6 +20,7 @@ import { keepFocus, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { tellApart } from './note-screen-used.js';
 import { readCells } from './note-table-edit.js';
+import { ownFields } from './record-facts.js';
 import { whereToAdd } from './stage2-slash-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
@@ -76,7 +77,7 @@ export function readCopied(text) {
 /** The columns and rows to make from copied cells, and how the first unclear one was read. A field that is there already is used when every cell fits it. */
 export function planCopied(ctx, { heads, rows }) {
   const how = { currency: usualCurrency(ctx.local.fields) };
-  const named = (name) => ctx.local.fields.find((f) => f.name.toLowerCase() === name.toLowerCase());
+  const named = (name) => ownFields(ctx.local.fields).find((f) => f.name.toLowerCase() === name.toLowerCase());
   const taken = new Set();
   const columns = [];
   const cells = [];
@@ -114,7 +115,7 @@ function firstColumns({ local }) {
     { name: say('date'), kind: 'date' },
   ];
   // A field by that name is used as it is.
-  const has = ({ name }) => local.fields.some((f) => f.name.toLowerCase() === name.toLowerCase());
+  const has = ({ name }) => ownFields(local.fields).some((f) => f.name.toLowerCase() === name.toLowerCase());
   return start.map((one) => (has(one) ? { name: one.name } : one));
 }
 

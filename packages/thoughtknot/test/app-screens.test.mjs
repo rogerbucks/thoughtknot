@@ -1,0 +1,126 @@
+// The app's own screens in the notes (#3930), such as Strategy. Pressed in the real screen with the real routes behind it.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { SCREEN_IDS, STRATEGY, screenViews } from '../web/app-screens.js';
+import { readLive } from '../web/live-search.js';
+import { factFields } from '../web/record-facts.js';
+import { placesShown } from '../web/note-views.js';
+import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
+
+const ME = { actorKind: 'human', actorId: 'human' };
+const rows = (fx) => fx.db.db.prepare('SELECT * FROM view_overrides WHERE deleted_at IS NULL ORDER BY rowid').all();
+
+async function start(t, more = {}) {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440, ...more });
+  const record = (kind, id, content, topic = 'garden') =>
+    fx.repo.createNode(
+      {
+        ...{ id, role: 'element', kind, title: content.title, topic, content_json: { ...content, id } },
+        properties_json: { _mission_store: kind, _legacy_collection: kind },
+      },
+      ME,
+    );
+  record('strategic_goals', 'eat', { title: 'Eat from the garden' });
+  record('outcomes', 'full', { title: 'A full cellar', strategic_goal_id: 'eat' });
+  record('goals', 'harvest', { title: 'Harvest', outcome_id: 'full', hill_pos: 40, status: 'active' }, 'shed');
+  record('risks', 'frost', { title: 'Frost', severity: 'high', status: 'open' });
+  await fx.ws.load();
+  const press = async (key) => {
+    assert.ok(fx.byKey(key), `there is a button ${key}`);
+    await fx.press(key);
+    await untilQuiet();
+  };
+  const shown = () =>
+    placesShown(fx.ws.inner().local, fx.ws.inner().local.activeContainerId)
+      .map((p) => p.child_id)
+      .sort();
+  return Object.assign(fx, { pressKeyed: press, shown, ctx: fx.ws.inner() });
+}
+
+test('each tab of a screen shows kinds and facts that there are', () => {
+  for (const id of SCREEN_IDS)
+    for (const { look, name } of screenViews(id, 'first')) {
+      const live = readLive(look.from);
+      assert.ok(live, `${id} ${name}`);
+      const facts = new Set(factFields(live.kinds).map((field) => field.id));
+      const named = [...(look.columns ?? []), ...(look.sort ?? []).map((one) => one.field)];
+      named.push(...[look.group?.field, look.measures?.hill].filter(Boolean));
+      for (const one of named) assert.ok(facts.has(one), `${id} ${name} has ${one}`);
+    }
+});
+
+test('Strategy opens from the side bar with the records of all topics, and nothing is stored for it', async (t) => {
+  const fx = await start(t);
+  const before = rows(fx).length;
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  assert.equal(fx.ctx.local.activeContainerId, STRATEGY);
+  assert.deepEqual(fx.shown(), ['eat', 'full', 'harvest']);
+  const { treeOf } = await import('../web/note-tree.js');
+  const { up } = treeOf(fx.ctx, STRATEGY);
+  assert.deepEqual([...up].sort(), [
+    ['full', 'eat'],
+    ['harvest', 'full'],
+  ]);
+  await fx.pressKeyed(`view-${STRATEGY}|hill`);
+  assert.deepEqual(fx.shown(), ['harvest']);
+  await fx.pressKeyed(`view-${STRATEGY}|situations`);
+  assert.deepEqual(fx.shown(), ['frost']);
+  await fx.pressKeyed(`view-${STRATEGY}|records`);
+  assert.equal(fx.shown().length, 4);
+  assert.equal(rows(fx).length, before);
+});
+
+test('what is tried in it is not stored, and can be put back', async (t) => {
+  const fx = await start(t);
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  await fx.pressKeyed(`view-${STRATEGY}|records`);
+  const { setOptions, optionsOf } = await import('../web/note-options.js');
+  await setOptions(fx.ctx, STRATEGY, () => ({ columns: ['*fact:status'] }));
+  assert.deepEqual(optionsOf(fx.ctx, STRATEGY).columns, ['*fact:status']);
+  await fx.ctx.changeLook({ layout: 'flow' });
+  await untilQuiet();
+  assert.equal(rows(fx).length, 0);
+  assert.equal(fx.byKey('view-add'), undefined, 'a built-in screen gets no views');
+  await fx.pressKeyed('screen-putBack');
+  assert.equal(optionsOf(fx.ctx, STRATEGY).columns.length, 6);
+  assert.equal(fx.byKey('screen-putBack'), undefined);
+});
+
+test('a copy of it is a note of the user with the same tabs, and one Undo takes it away', async (t) => {
+  const fx = await start(t);
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  await fx.pressKeyed(`view-${STRATEGY}|hill`);
+  await fx.pressKeyed('screen-copy');
+  const { activeContainerId: id } = fx.ctx.local;
+  const note = fx.repo.getNode(id);
+  assert.deepEqual([note.title, note.role, note.topic], ['My Strategy', 'container', 'garden']);
+  const views = rows(fx).filter((row) => row.target_container_id === id && row.owner_id === 'app:view');
+  assert.deepEqual(
+    views.map((row) => row.name),
+    ['Map', 'Hill', 'Situations', 'Records'],
+  );
+  assert.deepEqual(fx.shown(), ['harvest'], 'the tab that was open is open in the copy');
+  const { undoThis } = await import('../web/note-screen-undo.js');
+  await undoThis(fx.ctx)();
+  await untilQuiet();
+  assert.equal(fx.repo.getNode(id), null);
+});
+
+test('a new item in it is a record, in the topic that is open', async (t) => {
+  const fx = await start(t);
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  await fx.pressKeyed(`view-${STRATEGY}|hill`);
+  await fx.pressKeyed('new-note');
+  const made = fx.db.db.prepare("SELECT * FROM nodes WHERE kind = 'goals' AND id <> 'harvest'").all();
+  assert.deepEqual(
+    made.map((one) => one.topic),
+    ['garden'],
+  );
+});
+
+test('an assistant window can open it and change nothing of it', async (t) => {
+  const fx = await start(t, { assistant: true });
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  assert.equal(fx.shown().length, 3);
+  assert.equal(fx.byKey('screen-copy'), undefined);
+});

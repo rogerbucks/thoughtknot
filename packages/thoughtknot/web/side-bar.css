@@ -255,6 +255,20 @@
   color: var(--tk-muted);
 }
 
+/* The app's own screens, such as Strategy, above the topics. */
+.tk-side-screens {
+  flex: none;
+  padding: 8px 8px 0;
+}
+
+.tk-side-screens > .tk-side-top {
+  width: 100%;
+}
+
+.tk-side-screens:empty {
+  display: none;
+}
+
 /* What the user pinned, above the tree. */
 .tk-side-pins {
   flex: none;

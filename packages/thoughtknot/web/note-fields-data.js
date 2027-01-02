@@ -17,6 +17,7 @@ import { notFit } from './field-words.js';
 import { checkTotal, fieldsIn, isFormula, parseFormula } from './formula-parse.js';
 import { formulaShown, formulaTyped, numberShown, readLocal, signsOf } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
+import { factsIn } from './record-facts.js';
 import { placesShown } from './note-views.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { region } from './region.js';
@@ -42,7 +43,12 @@ const say = wordsFor('noteFieldsData', {
   no: 'No',
 });
 
+/** What a note holds for its fields. A record has what it says of itself among them, such as how bad a risk is (#3930). */
 export const propsOf = (node) => {
+  const facts = factsIn(node);
+  return facts ? { ...storedProps(node), ...facts } : storedProps(node);
+};
+const storedProps = (node) => {
   try {
     const props = typeof node?.properties_json === 'string' ? JSON.parse(node.properties_json) : node?.properties_json;
     return props && typeof props === 'object' ? props : {};

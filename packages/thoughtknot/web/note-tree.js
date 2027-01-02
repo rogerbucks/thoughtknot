@@ -7,7 +7,8 @@ import { itemsIn, optionsOf, saveOptions, setOptions, sortOf } from './note-opti
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { placesShown, showsOthers } from './note-views.js';
+import { recordLinks } from './record-facts.js';
+import { liveHere, placesShown, showsOthers } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('note-tree', {
@@ -59,7 +60,7 @@ function idsIn(ctx, id) {
 
 /** The links between these items, as `[above, under]`. */
 export function linksOn({ local }, ids) {
-  return local.edges
+  return [...local.edges, ...recordLinks(local)]
     .filter((e) => live(e) && e.from_id !== e.to_id && ids.has(e.from_id) && ids.has(e.to_id) && e.kind !== 'annotates')
     .map((e) =>
       UPWARD.has(String(e.kind).toLowerCase().replace(/\s+/g, '_')) ? [e.to_id, e.from_id] : [e.from_id, e.to_id],
@@ -169,7 +170,8 @@ async function putUnder(ctx, from, nodes, { above, after, before }, what) {
   const ids = all.filter((id) => !all.some((other) => other !== id && isIn(up, id, other)));
   const change = withUnder(ctx, from, ids, above);
   const by = after ?? before;
-  if (by) {
+  // Records that a live search shows are in no note, so there is no order to change.
+  if (by && !liveHere(local, from)) {
     const kept = new Map(placesIn(ctx, from).map((p) => [p.child_id, p]));
     const to = (id) => (kept.has(id) ? { id: kept.get(id).id } : { item: id });
     const shown = idsIn(ctx, from);

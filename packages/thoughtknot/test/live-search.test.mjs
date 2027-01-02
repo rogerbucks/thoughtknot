@@ -1,0 +1,231 @@
+// A live search (#3930): a view that shows every record of a kind and fills itself. Pressed in the real screen with the real
+// routes behind it, so each test also reads what was kept.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { BUILTIN_TYPES } from '../src/type-registry-defs.mjs';
+import { isLive, liveNodes, liveOf, readLive } from '../web/live-search.js';
+import { FACTS_OF, factFields, factsIn } from '../web/record-facts.js';
+import { placesShown } from '../web/note-views.js';
+import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
+
+const ME = { actorKind: 'human', actorId: 'human' };
+const rows = (fx, owner) =>
+  fx.db.db
+    .prepare('SELECT * FROM view_overrides WHERE owner_id = ? AND deleted_at IS NULL ORDER BY rowid')
+    .all(owner)
+    .map((row) => ({ ...row, deltas: JSON.parse(row.deltas_json) }));
+const text = (fx) =>
+  fx
+    .all()
+    .map((el) => el.textContent ?? '')
+    .join('|');
+
+async function start(t, more = {}) {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440, ...more });
+  const record = (kind, id, content, topic = 'garden') =>
+    fx.repo.createNode(
+      {
+        ...{ id, role: 'element', kind, title: content.title, topic, content_json: { ...content, id } },
+        properties_json: { _mission_store: kind, _legacy_collection: kind },
+      },
+      ME,
+    );
+  record('risks', 'frost', { title: 'Frost', severity: 'high', likelihood: 'low', status: 'open', owner: 'Ann' });
+  record('risks', 'slugs', { title: 'Slugs', severity: 'low', status: 'watching' }, 'shed');
+  record('goals', 'harvest', { title: 'Harvest', status: 'active', progress: 40, impact: 'high' });
+  record('spend_ongoing', 'water', { title: 'Water', monthly: 20 });
+  fx.repo.createNode({ id: 'plan', role: 'container', kind: 'note', title: 'plan', topic: 'garden' }, ME);
+  fx.repo.createPlacement({ parent_id: 'plan', child_id: 'diary', order_idx: 0 }, ME);
+  await fx.ws.load();
+  const press = async (key) => {
+    assert.ok(fx.byKey(key), `there is a button ${key}`);
+    await fx.press(key);
+    await untilQuiet();
+  };
+  fx.ws.inner().openNote('plan');
+  await untilQuiet();
+  const choose = async (kind) => {
+    await press('view-add');
+    await press('view-data-from');
+    await press(`from-kind-${kind}`);
+  };
+  const shown = () =>
+    placesShown(fx.ws.inner().local, 'plan')
+      .map((p) => p.child_id)
+      .sort();
+  const content = (id) => JSON.parse(fx.repo.getNode(id).content_json);
+  return Object.assign(fx, { pressKeyed: press, choose, shown, content, ctx: fx.ws.inner() });
+}
+
+test('the facts of a record are those of the record types, with the same choices, and none is money', () => {
+  const KINDS = { text: ['text', 'textarea'], date: ['date'], percent: ['number'] };
+  for (const [kind, facts] of Object.entries(FACTS_OF)) {
+    const type = BUILTIN_TYPES.find((one) => one.id === kind);
+    for (const [key, how] of Object.entries(facts)) {
+      const field = type.fields.find((one) => one.key === key);
+      assert.ok(field, `${kind} has ${key}`);
+      if (Array.isArray(how)) assert.deepEqual(how, field.enum, `${kind}.${key}`);
+      else assert.ok(KINDS[how].includes(field.type), `${kind}.${key}`);
+      if (how === 'percent') assert.equal(field.unit, '%');
+    }
+  }
+  for (const kind of ['spend_ongoing', 'spend_one_off', 'assets', 'contracts']) assert.ok(!(kind in FACTS_OF), kind);
+});
+
+test('a live search is read strictly, and the same search is the same words', () => {
+  assert.equal(liveOf(['risks', 'goals']), '*live:goals,risks');
+  assert.deepEqual(readLive('*live:risks@garden'), { kinds: ['risks'], topic: 'garden' });
+  for (const bad of ['*live:', '*live:assets', '*live:risks,risks', '*live:risks@', '*live:risks@a b', 'risks', null])
+    assert.equal(readLive(bad), null, String(bad));
+  assert.equal(isLive('jobs'), false);
+});
+
+test('a topic that can not be read shows nothing, and never all topics', () => {
+  const node = (id, topic) => ({
+    ...{ id, topic, role: 'element', kind: 'risks' },
+    properties_json: { _legacy_collection: 'risks' },
+  });
+  const local = { nodes: [node('a', 'x'), node('b', 'y')] };
+  assert.deepEqual(liveNodes(local, '*live:risks@gone'), []);
+  assert.equal(liveNodes(local, '*live:risks').length, 2);
+});
+
+test('a word that is no usual choice is one too, so it can be filtered by and is not lost', () => {
+  const node = {
+    ...{ id: 'a', role: 'element', kind: 'risks', content_json: '{"status":"Parked","impact":"Much"}' },
+    properties_json: '{"_legacy_collection":"risks"}',
+  };
+  const fields = factFields(['risks', 'goals'], [node]);
+  const status = fields.find((one) => one.id === '*fact:status');
+  assert.ok(status.choices.some((one) => one.id === 'Parked'));
+  assert.deepEqual(factsIn(node), {
+    '*fact:kind': 'risks',
+    '*fact:status': 'Parked',
+    '*fact:impact.text': 'Much',
+  });
+  assert.equal(new Set(fields.map((one) => one.id)).size, fields.length);
+});
+
+test('choosing a kind of records makes a view with all of them, and money is not offered', async (t) => {
+  const fx = await start(t);
+  await fx.pressKeyed('view-add');
+  await fx.pressKeyed('view-data-from');
+  assert.equal(fx.byKey('from-kind-spend_ongoing'), undefined);
+  await fx.pressKeyed('from-kind-risks');
+  const [view] = rows(fx, 'app:view');
+  assert.deepEqual([view.target_container_id, view.deltas.from, view.name], ['plan', '*live:risks', 'Risks']);
+  assert.deepEqual(fx.shown(), ['frost', 'slugs']);
+  assert.match(text(fx), /Data from: Risks/);
+  assert.match(text(fx), /Severity/);
+  assert.equal(fx.db.db.prepare("SELECT COUNT(*) FROM placements WHERE parent_id = 'plan'").pluck().get(), 1);
+  await fx.pressKeyed('view-first');
+  assert.ok(!fx.ctx.local.fields.some((one) => one.id.startsWith('*fact:')), 'facts are only there in such a view');
+});
+
+test('it can look in one topic only', async (t) => {
+  const fx = await start(t);
+  await fx.choose('risks');
+  await fx.pressKeyed('data-from');
+  await fx.pressKeyed('data-from-topic');
+  assert.deepEqual(fx.shown(), ['frost']);
+  assert.equal(rows(fx, 'app:draft')[0].deltas.from, '*live:risks@garden');
+});
+
+test('a change in such a view is made in the record itself, and one Undo takes it back', async (t) => {
+  const fx = await start(t);
+  await fx.choose('risks');
+  const { noteOf, saveField } = await import('../web/note-fields-data.js');
+  const field = (id) => fx.ctx.local.fields.find((one) => one.id === id);
+  await saveField(fx.ctx, 'frost', field('*fact:severity'), 'critical');
+  await untilQuiet();
+  assert.equal(fx.content('frost').severity, 'critical');
+  assert.equal(fx.content('frost').likelihood, 'low', 'the rest of it stays');
+  assert.equal(JSON.parse(fx.repo.getNode('frost').properties_json)['*fact:severity'], undefined);
+  const { undoThis } = await import('../web/note-screen-undo.js');
+  await undoThis(fx.ctx)();
+  await untilQuiet();
+  assert.equal(fx.content('frost').severity, 'high');
+  assert.ok(noteOf(fx.ctx, 'frost'));
+  await saveField(fx.ctx, 'frost', field('*fact:owner'), '');
+  assert.equal('owner' in fx.content('frost'), false);
+});
+
+test('the filter, the order and the groups go by what records say', async (t) => {
+  const fx = await start(t);
+  await fx.choose('risks');
+  const { setOptions, groupsIn } = await import('../web/note-options.js');
+  await setOptions(fx.ctx, 'plan', () => ({ group: { field: '*fact:severity', part: null } }));
+  await untilQuiet();
+  assert.deepEqual(
+    groupsIn(fx.ctx, 'plan').map((one) => [one.key, one.nodes.map((n) => n.id)]),
+    [
+      ['low', ['slugs']],
+      ['high', ['frost']],
+    ],
+  );
+  const rules = [{ id: 'r', field: '*fact:status', op: 'is', value: ['open'] }];
+  await setOptions(fx.ctx, 'plan', () => ({ filter: { any: false, rules } }));
+  await untilQuiet();
+  assert.equal(rows(fx, 'app:draft')[0].deltas.filter.rules[0].field, '*fact:status');
+});
+
+test('a new row in such a view is a record of that kind, and it has no place in the note', async (t) => {
+  const fx = await start(t);
+  await fx.choose('risks');
+  await fx.pressKeyed('new-row');
+  const box = fx.byKey('box-new-row');
+  box.value = 'Hail';
+  box.oninput();
+  box.onkeydown({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
+  await untilQuiet();
+  await new Promise((go) => setTimeout(go, 100));
+  await untilQuiet();
+  assert.deepEqual(
+    [...fx.ctx.local.unsaved.values()].map((one) => one.why),
+    [],
+  );
+  const made = fx.db.db.prepare("SELECT * FROM nodes WHERE title = 'Hail'").get();
+  assert.deepEqual([made.kind, made.topic, JSON.parse(made.content_json).title], ['risks', 'garden', 'Hail']);
+  assert.equal(JSON.parse(made.properties_json)._mission_store, 'risks');
+  assert.ok(fx.shown().includes(made.id));
+  assert.equal(fx.db.db.prepare('SELECT COUNT(*) FROM placements WHERE child_id = ?').pluck().get(made.id), 0);
+});
+
+test('the server takes no search that it does not know, and no fact that a record does not have', async (t) => {
+  const fx = await start(t);
+  const view = (from) =>
+    fx.api('/api/core/research/view-overrides', {
+      method: 'POST',
+      body: {
+        ...{ target_container_id: 'plan', owner_id: 'app:view', name: 'x', persistence: 'saved' },
+        deltas_json: { v: 1, layout: 'table', from },
+      },
+    });
+  for (const from of ['*live:assets', '*live:risks@gone', '*live:risks@plan', '*live:'])
+    await assert.rejects(view(from), /not there any more/, from);
+  await view('*live:risks@garden');
+  const set = (id, values) =>
+    fx.api('/api/core/research/fields/values', {
+      method: 'POST',
+      body: { changes: [{ node_id: id, expected_rev: fx.repo.getNode(id).rev, set: values }] },
+    });
+  await assert.rejects(set('water', { '*fact:monthly': 5 }), /nothing like that/);
+  await assert.rejects(set('frost', { '*fact:id': 'x' }), /nothing like that/);
+  await assert.rejects(set('gate', { '*fact:status': 'open' }), /nothing like that/);
+  await assert.rejects(set('frost', { '*fact:severity': 'dreadful' }), /not one of the choices/);
+  await set('harvest', { '*fact:progress': '55%' });
+  assert.equal(fx.content('harvest').progress, 55);
+});
+
+test('a view that looked in a topic goes for good when the topic does', async (t) => {
+  const fx = await start(t);
+  const { dropSourced } = await import('../src/core-view-source.mjs');
+  await fx.choose('risks');
+  await fx.pressKeyed('data-from');
+  await fx.pressKeyed('data-from-topic');
+  const { saveView } = await import('../web/note-view-jobs.js');
+  await saveView(fx.ctx);
+  assert.equal(rows(fx, 'app:view')[0].deltas.from, '*live:risks@garden');
+  dropSourced(fx.db.db, ['garden']);
+  assert.equal(rows(fx, 'app:view').length, 0);
+});
