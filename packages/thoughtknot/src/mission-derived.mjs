@@ -2,6 +2,7 @@
 // Computes strategy, finance, governance lenses, schedule, situations, people, proof_registry, and 5-lens atlas.
 
 import { deriveCollectionLists } from './type-registry.mjs';
+import { computeObjectivesRollup } from './objectives-derived.mjs';
 import {
   computeAssetsRollup,
   computeContractsRollup,
@@ -317,6 +318,13 @@ export function computeMissionDerived(
   const spend12m = computeSpend12m({ spendPlan, currency: resolvedCurrency, today, now });
   const contracts = computeContractsRollup(safeStores.contracts || [], resolvedCurrency, now, today);
   const schedule = computeScheduleRollup(listRecords(safeStores, 'schedule'), now, today);
+  const objectivesRollup = computeObjectivesRollup({
+    objectives: listRecords(safeStores, 'objectives'),
+    outcomes: strategicOutcomes,
+    strategicGoals,
+    goals: workstreams,
+    schedule: schedule.milestones,
+  });
   const situations = computeSituationsRollup(listRecords(safeStores, 'situations'));
   const lenses = computeLenses({
     goals: workstreams,
@@ -342,6 +350,8 @@ export function computeMissionDerived(
 
   return {
     strategic_outcomes: strategicOutcomes,
+    objectives: objectivesRollup.items,
+    objectives_rollup: objectivesRollup,
     strategic_goals: strategicGoals,
     outcome_specs: outcomeSpecs,
     outcome_specs_summary: outcomeSpecsSummary,

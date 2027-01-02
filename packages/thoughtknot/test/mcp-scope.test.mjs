@@ -247,9 +247,9 @@ test('CLI flag parser fails closed on invalid profiles, missing topics, conflict
     /--client-id/,
   );
 
-  // Every single one of the 16 LIVE_MISSION_STORES + 7 extra blocked stores is rejected even in --collections.
+  // Every single one of the 17 LIVE_MISSION_STORES + 7 extra blocked stores is rejected even in --collections.
   const missionStores = deriveCollectionLists().LIVE_MISSION_STORES;
-  assert.equal(missionStores.length, 16);
+  assert.equal(missionStores.length, 17);
   for (const col of [...new Set([...missionStores, ...EXTERNAL_HARD_BLOCKED_COLLECTIONS])]) {
     assert.throws(
       () => parseMcpCliArgs(['--profile', 'external-research', '--topics', 'topic-a', '--collections', col]),

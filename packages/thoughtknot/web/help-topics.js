@@ -704,6 +704,17 @@ export const HELP_TOPICS = Object.freeze([
       'Without the passphrase and the recovery key, nobody can open them.',
     ],
   },
+  {
+    id: 'objectives',
+    title: 'Park an objective behind prior missions',
+    also: 'objective objectives horizon waiting prerequisite depends on unlock promote mission future next',
+    steps: [
+      'Open Strategy, and press + Add Objective under Horizon Objectives.',
+      'Choose the missions or goals it waits on under Choose prerequisites, or type their names or codes in Depends On.',
+      'Once every prerequisite is marked done, press Promote to Mission to turn it into an active mission.',
+    ],
+    at: ['lensMission'],
+  },
 ]);
 
 const words = Object.fromEntries(

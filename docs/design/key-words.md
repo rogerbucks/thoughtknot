@@ -79,6 +79,7 @@ follow the names in Ship 4.
 | Assistant | Assistent | مساعد | アシスタント | 助手 |
 | Trusted | Vertrauenswürdig | موثوق | 信頼済み | 受信任 |
 | Mission | Vorhaben | مهمة | ミッション | 任务 |
+| Objective | Vorziel | غاية | 目的 | 远期目标 |
 | Goal | Ziel | هدف | 目標 | 目标 |
 | Outcome | Ergebnis | نتيجة | 成果 | 成果 |
 | Milestone | Meilenstein | مرحلة رئيسية | マイルストーン | 里程碑 |
