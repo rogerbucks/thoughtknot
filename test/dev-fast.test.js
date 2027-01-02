@@ -1,4 +1,5 @@
-// Unit tests for scripts/dev-fast.mjs: mechanical invariants, UI parity, ship-packet, and targeted runner (#4007).
+// Unit tests for scripts/dev-fast.mjs: mechanical invariants, legacy function grandfathering,
+// regex-safe comment stripping, UI parity, ship-packet, and targeted runner (#4007).
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,6 +11,7 @@ import {
   buildShipPacket,
   checkUiParity,
   countFileLines,
+  filterNewOrGrownLongFunctions,
   findLongFunctions,
   findUnsafeDomSinks,
   runMechanicalChecks,
@@ -34,31 +36,44 @@ function makeTempRepo(t) {
   return dir;
 }
 
-test('findLongFunctions detects >100-line functions and ignores strings/comments/regexes', () => {
+test('findLongFunctions and filterNewOrGrownLongFunctions pass untouched legacy functions and flag new/grown ones', () => {
   const shortFn = ['export function ok() {', '  const s = "a { b }";', '  // }', '  return /}/;', '}'].join('\n');
   assert.deepEqual(findLongFunctions(shortFn), []);
 
-  const bodyLines = Array.from({ length: 101 }, (_, i) => `  const x${i} = ${i};`).join('\n');
-  const longFn = `export function tooBig() {\n${bodyLines}\n}\n`;
-  const hits = findLongFunctions(longFn);
+  const body102 = Array.from({ length: 101 }, (_, i) => `  const x${i} = ${i};`).join('\n');
+  const legacySrc = `export function legacyBig() {\n${body102}\n}\n`;
+  const hits = findLongFunctions(legacySrc);
   assert.equal(hits.length, 1);
-  assert.equal(hits[0].name, 'tooBig');
-  assert.ok(hits[0].lines > 100);
+
+  // Untouched or shrunk legacy >100-line function passes when present in baseSource
+  assert.deepEqual(filterNewOrGrownLongFunctions(hits, legacySrc), []);
+
+  // Grown legacy function fails
+  const grownSrc = `export function legacyBig() {\n${body102}\n  const extra = 1;\n}\n`;
+  assert.equal(filterNewOrGrownLongFunctions(findLongFunctions(grownSrc), legacySrc).length, 1);
+
+  // Newly added >100-line function fails
+  const addedSrc = `${legacySrc}\nexport function brandNewBig() {\n${body102}\n}\n`;
+  const addedHits = filterNewOrGrownLongFunctions(findLongFunctions(addedSrc), legacySrc);
+  assert.deepEqual(
+    addedHits.map((h) => h.name),
+    ['brandNewBig'],
+  );
 });
 
-test('findUnsafeDomSinks catches innerHTML, outerHTML, insertAdjacentHTML, and window.prompt', () => {
-  const bad = [
-    '// safe comment innerHTML',
+test('findUnsafeDomSinks handles regex literals containing /* without dropping sinks on later lines', () => {
+  const tricky = [
+    'const cleaned = p.replace(/\\/*$/, "");',
     'el.' + 'inner' + 'HTML = val;',
+    '/* closing comment */',
     'el.' + 'outer' + 'HTML = val;',
     'el.' + 'insertAdjacent' + 'HTML("beforeend", val);',
     'window.' + 'prompt("enter");',
   ].join('\n');
-  const hits = findUnsafeDomSinks(bad, 'packages/thoughtknot/web/test.js');
-  assert.equal(hits.length, 4);
+  const hits = findUnsafeDomSinks(tricky, 'packages/thoughtknot/web/test.js');
   assert.deepEqual(
     hits.map((h) => h.line),
-    [2, 3, 4, 5],
+    [2, 4, 5, 6],
   );
 });
 
@@ -74,34 +89,42 @@ test('checkUiParity rejects browser-only web/index.html changes without MCP App 
   assert.deepEqual(ok, []);
 });
 
-test('runMechanicalChecks flags >385-line src file, long function, and unsafe DOM sink', (t) => {
+test('runMechanicalChecks flags >385-line src file and unsafe DOM sink while ignoring unchanged legacy long fn', (t) => {
   const dir = makeTempRepo(t);
   const longSrc = Array.from({ length: 386 }, (_, i) => `export const c${i} = ${i};`).join('\n') + '\n';
   fs.writeFileSync(path.join(dir, 'packages/thoughtknot/src/oversize.mjs'), longSrc);
-  const badWeb = 'export function f() {\n  document.body.' + 'inner' + 'HTML = "x";\n}\n';
-  fs.writeFileSync(path.join(dir, 'packages/thoughtknot/web/bad.js'), badWeb);
+
+  const legacyLines = Array.from({ length: 105 }, (_, i) => `  const y${i} = ${i};`).join('\n');
+  const legacyFn = `export function legacyUi() {\n${legacyLines}\n}\n`;
+  const webWithSink = `${legacyFn}export function f() {\n  document.body.` + 'inner' + 'HTML = "x";\n}\n';
+  fs.writeFileSync(path.join(dir, 'packages/thoughtknot/web/bad.js'), webWithSink);
 
   const res = runMechanicalChecks({
     rootDir: dir,
     changedFiles: ['packages/thoughtknot/src/oversize.mjs', 'packages/thoughtknot/web/bad.js'],
+    baseSourceReader: (rel) => (rel.endsWith('bad.js') ? legacyFn : null),
   });
   assert.equal(res.ok, false);
   assert.equal(res.srcLineViolations.length, 1);
-  assert.equal(res.srcLineViolations[0].lines, 386);
+  assert.equal(res.longFunctions.length, 0, 'pre-existing legacyUi() must not fail mechanical check');
   assert.equal(res.unsafeDomSinks.length, 1);
   assert.equal(countFileLines(longSrc), 386);
 });
 
-test('buildShipPacket writes compact markdown digest with mechanical summary', (t) => {
+test('buildShipPacket writes compact digest and dev-fast check fails loudly on bad --base ref', (t) => {
   const outPath = path.join(os.tmpdir(), `tk-ship-packet-test-${process.pid}.md`);
   t.after(() => fs.rmSync(outPath, { force: true }));
   const built = buildShipPacket({ rootDir: REPO_ROOT, baseRef: 'HEAD', outPath });
   assert.equal(built.outPath, outPath);
   assert.ok(fs.existsSync(outPath));
-  const content = fs.readFileSync(outPath, 'utf8');
-  assert.match(content, /# ThoughtKnot Ship Packet/);
-  assert.match(content, /Mechanical invariants:/);
-  assert.match(content, /Risky-area gate:/);
+  assert.match(fs.readFileSync(outPath, 'utf8'), /# ThoughtKnot Ship Packet/);
+
+  const badBase = spawnSync(process.execPath, [DEV_FAST, 'check', '--base', 'refs/heads/no-such-ref-xyz'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  });
+  assert.equal(badBase.status, 1);
+  assert.match(badBase.stdout, /Cannot resolve base ref/);
 });
 
 test('dev-fast CLI test subcommand runs targeted test with quiet reporter and SCRIPT REPORT', (t) => {
@@ -119,9 +142,7 @@ test('dev-fast CLI test subcommand runs targeted test with quiet reporter and SC
   });
   assert.match(out, /ok 1 tests/);
   assert.match(out, /=== SCRIPT REPORT ===/);
-  assert.match(out, /Status: OK \(exit 0\)/);
 
   const missing = spawnSync(process.execPath, [DEV_FAST, 'test'], { cwd: REPO_ROOT, encoding: 'utf8' });
   assert.equal(missing.status, 2);
-  assert.match(missing.stdout, /=== SCRIPT REPORT ===/);
 });

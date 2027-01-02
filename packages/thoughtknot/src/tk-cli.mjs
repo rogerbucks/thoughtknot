@@ -4,13 +4,18 @@
 // SQLite, never Tier 1 private.sqlite), enforces workspace permissions & Finance exclusions, keeps writes
 // trust_status="not checked", and enforces OmlxClient local/Tailscale egress guard.
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveMcpScope } from './mcp-scope.mjs';
-import { OmlxClient } from './omlx-client.mjs';
+import { OmlxClient, assertEgressAllowed } from './omlx-client.mjs';
 import { Refusal } from './schema.mjs';
-import { appPlaces } from './space-keys.mjs';
+import { findConnection, spacesFor } from './space-access.mjs';
+import { realPlace } from './space-files.mjs';
+import { appPlaces, readPluginSecret } from './space-keys.mjs';
+import { requireSpaceList, rootOf } from './space-list.mjs';
 import { createPluginHandler } from './space-plugin.mjs';
+import { hasListOrTraces } from './space-traces.mjs';
 import { parseTkCliArgs, pickProjectedFields, projectReadResult } from './tk-cli-args.mjs';
 
 export { parseTkCliArgs, pickProjectedFields, projectReadResult };
@@ -37,18 +42,21 @@ export async function runLocalOmlxAssist({ omlxClient, prompt, system, model }) 
 }
 
 function readGitDiff(baseRef) {
-  for (const args of [
-    ['diff', `${execFileSync('git', ['merge-base', baseRef, 'HEAD'], { encoding: 'utf8' }).trim()}..HEAD`],
-    ['diff', 'HEAD'],
-  ]) {
-    try {
-      const diff = execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 24 });
-      if (diff) return diff;
-    } catch {
-      /* fallback to HEAD */
-    }
+  try {
+    const base = execFileSync('git', ['merge-base', baseRef, 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+    const diff = execFileSync('git', ['diff', `${base}..HEAD`], { encoding: 'utf8', maxBuffer: 1 << 24 });
+    if (diff) return diff;
+  } catch {
+    /* fallback to HEAD */
   }
-  return '';
+  try {
+    return execFileSync('git', ['diff', 'HEAD'], { encoding: 'utf8', maxBuffer: 1 << 24 });
+  } catch {
+    return '';
+  }
 }
 
 function unwrapMcpResponse(resp) {
@@ -59,7 +67,25 @@ function unwrapMcpResponse(resp) {
   return resp?.result ?? {};
 }
 
-async function invokeDoorTool(handler, opts, baseToolName, toolArgs) {
+function assertSingleSpaceMatch(app, opts) {
+  if (!opts.spaceCode) return;
+  if (opts.devMode || !hasListOrTraces(app)) {
+    throw new Refusal('not_found', 'There is no such workspace.');
+  }
+  const list = requireSpaceList(app);
+  const secret = opts.isPlugin ? (readPluginSecret(app.configDir) ?? '') : null;
+  const conn = findConnection(list, secret);
+  let allowed = conn ? spacesFor(list, conn) : [];
+  if (opts.vaultRoot) {
+    const named = realPlace(opts.vaultRoot);
+    allowed = allowed.filter((e) => realPlace(rootOf(e, app.spacesRoot)) === named);
+  }
+  if (allowed.length !== 1 || allowed[0].code !== opts.spaceCode) {
+    throw new Refusal('not_found', 'There is no such workspace.');
+  }
+}
+
+async function invokeDoorTool(handler, app, opts, baseToolName, toolArgs) {
   await handler.handleRequest({
     jsonrpc: '2.0',
     id: 1,
@@ -95,6 +121,7 @@ async function invokeDoorTool(handler, opts, baseToolName, toolArgs) {
   if (isMulti && !opts.spaceCode) {
     throw new Refusal('schema', 'Say which workspace with --in <code>. Run "tk-cli spaces" to list workspaces.');
   }
+  if (!isMulti && opts.spaceCode) assertSingleSpaceMatch(app, opts);
   const invokedTool = isMulti ? `${baseToolName}_in` : baseToolName;
   const callArgs = isMulti ? { in: opts.spaceCode, ...toolArgs } : toolArgs;
   const res = unwrapMcpResponse(
@@ -120,13 +147,25 @@ export async function executeTkCli(argv, deps = {}) {
       ...(opts.omlxModel ? { defaultModel: opts.omlxModel } : {}),
       ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
     });
+  // Pre-flight local/Tailscale egress check before executing any write tool so bad URLs never half-apply.
+  if (opts.summarize || opts.reviewDiff) assertEgressAllowed(omlxClient.baseUrl, 'tier2_research');
+
   let doorOut = { invokedTool: null, isMulti: false, result: null, textOutput: '' };
   if (toolName) {
-    const configDir = opts.configDir || (opts.configPath ? path.dirname(opts.configPath) : undefined);
+    const configDir = opts.configDir
+      ? path.resolve(opts.configDir)
+      : opts.configPath
+        ? path.dirname(path.resolve(opts.configPath))
+        : undefined;
     const app = deps.app ?? appPlaces({ ...(configDir ? { configDir } : {}) });
+    const hasList = !opts.devMode && hasListOrTraces(app);
+    const effectiveConfigPath = opts.configPath || (configDir ? path.join(configDir, 'thoughtknot.json') : '');
+    const effectiveVaultRoot =
+      opts.vaultRoot ||
+      (!hasList && configDir && !fs.existsSync(effectiveConfigPath) ? path.join(configDir, 'vault') : '');
     const scope = resolveMcpScope({
-      isPlugin: true,
-      ...(opts.vaultRoot ? { vaultRoot: opts.vaultRoot } : {}),
+      isPlugin: opts.isPlugin,
+      ...(effectiveVaultRoot ? { vaultRoot: effectiveVaultRoot } : {}),
       devMode: opts.devMode,
     });
     const handler =
@@ -134,13 +173,13 @@ export async function executeTkCli(argv, deps = {}) {
       createPluginHandler({
         app,
         scope,
-        ...(opts.vaultRoot ? { vaultRoot: opts.vaultRoot } : {}),
-        ...(opts.configPath ? { configPath: opts.configPath } : {}),
+        ...(effectiveVaultRoot ? { vaultRoot: effectiveVaultRoot } : {}),
+        ...(effectiveConfigPath ? { configPath: effectiveConfigPath } : {}),
         devMode: opts.devMode,
         omlx: omlxClient,
       });
     try {
-      doorOut = await invokeDoorTool(handler, opts, toolName, toolArgs);
+      doorOut = await invokeDoorTool(handler, app, opts, toolName, toolArgs);
     } finally {
       if (!deps.handler) handler.close();
     }
