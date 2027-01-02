@@ -5,6 +5,7 @@
 // as it did before there were any.
 
 import { isScreen, screenViews } from './app-screens.js';
+import { isCalc, readCalc } from './calc-source.js';
 import { TABLE_LAYOUTS } from './layout-list.js';
 import { isLive, livePlaces, readLive } from './live-search.js';
 
@@ -106,6 +107,9 @@ const canShowLive = ({ local }, from) => {
 /** The live search that the open note shows, or null (#3930). */
 export const liveHere = (local, id) => (showsOthers(local, id) && isLive(local.dataFrom.id) ? local.dataFrom.id : null);
 
+/** The live finance calculation view that the open note shows, or null. */
+export const calcHere = (local, id) => (showsOthers(local, id) && isCalc(local.dataFrom.id) ? local.dataFrom.id : null);
+
 /** Whether the open note shows the items of another one. They have no place here, so none can be given one here. */
 export const showsOthers = ({ dataFrom }, id) => Boolean(dataFrom?.isHere) && dataFrom.note === id;
 
@@ -122,6 +126,7 @@ export const optionsHome = ({ local }, id) =>
 /** The live places of the items that a note shows, which are those of another one where its view says so. */
 export const placesShown = (local, id) => {
   const holder = showsOthers(local, id) ? local.dataFrom.id : id;
+  if (isCalc(holder)) return [];
   if (isLive(holder)) return livePlaces(local, holder, id);
   return local.placements.filter((p) => p.parent_id === holder && !p.deleted_at);
 };
@@ -280,11 +285,19 @@ export function sourceOf(ctx, id, view = openView(ctx, id)) {
   const from = { ...view?.look, ...view?.draft }.from ?? null;
   return from === null
     ? null
-    : { note: id, id: from, isHere: isLive(from) ? canShowLive(ctx, from) : canShowFrom(ctx, from, id) };
+    : {
+        note: id,
+        id: from,
+        isHere: isCalc(from)
+          ? Boolean(readCalc(from))
+          : isLive(from)
+            ? canShowLive(ctx, from)
+            : canShowFrom(ctx, from, id),
+      };
 }
 
 /** The note that what is about its items is kept in. What a live search shows is in no note, so that stays in the open one. */
-export const itemsHome = (source, id) => (source?.isHere && !isLive(source.id) ? source.id : id);
+export const itemsHome = (source, id) => (source?.isHere && !isLive(source.id) && !isCalc(source.id) ? source.id : id);
 
 /**
  * What changes when a view goes to another source. Each data table has columns of its own, under the same ids as the next one,

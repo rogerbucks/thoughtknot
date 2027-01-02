@@ -1104,6 +1104,7 @@ test('each route is open or closed to assistants by choice', () => {
     'api',
     'bin',
     'data',
+    'finance',
     'checks',
     'groups',
     'reminders',

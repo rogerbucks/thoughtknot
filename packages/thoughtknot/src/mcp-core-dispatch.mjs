@@ -150,6 +150,7 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
       pathname: url.pathname,
       url,
       coordinator: ctx.coordinator,
+      appSettings: ctx.appSettings,
     });
     if (!handled) return structuredFailure(id, 404, 'not_found', `Unknown Core API route: ${method} ${url.pathname}`);
     let data = null;

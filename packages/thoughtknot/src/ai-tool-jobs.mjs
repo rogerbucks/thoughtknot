@@ -42,6 +42,7 @@ const plain = (sent) => {
   }
 };
 const LIVE_FINANCE = new RegExp(`\\*live:[^"'\\s]*\\b(?:${TYPES_BY_JOB.finance.join('|')})\\b`, 'i');
+const CALC_FINANCE = /\*calc:[^\s"']*/i;
 /** Where a request says a type, and a query that is one text, such as `kind:contracts`. */
 const TYPE_KEY = /(?:^|[._])(?:kinds?|types?|collections?|mission_store)$/i;
 const LIVE_KEY = /(?:^|[._])(?:from|deltas_json|deltas|filter|query)$/i;
@@ -62,12 +63,13 @@ const saysType = (value, isType = false, isLiveCheck = false) => {
       const q = key === 'query' ? plain(each) : null;
       return (
         saysType(each, isType || TYPE_KEY.test(key), isLiveCheck || LIVE_KEY.test(key)) ||
-        (typeof q === 'string' && (IN_QUERY.test(q) || LIVE_FINANCE.test(q)))
+        (typeof q === 'string' && (IN_QUERY.test(q) || LIVE_FINANCE.test(q) || CALC_FINANCE.test(q)))
       );
     });
   }
   return (
-    (isType && FINANCE_NAME.test(String(one))) || (isLiveCheck && typeof one === 'string' && LIVE_FINANCE.test(one))
+    (isType && FINANCE_NAME.test(String(one))) ||
+    (isLiveCheck && typeof one === 'string' && (LIVE_FINANCE.test(one) || CALC_FINANCE.test(one)))
   );
 };
 

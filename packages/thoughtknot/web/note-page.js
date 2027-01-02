@@ -15,6 +15,7 @@ import { undoThis } from './note-screen-undo.js';
 import { offerWriting } from './note-screen-write.js';
 import { canTakeItems, describeNamesake, noteAround } from './note-screen-used.js';
 import { recordStep } from './note-steps.js';
+import { calcHere } from './note-views.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindDropAndPasteCapture, showUndoToast } from './uxin-capture-and-tabs.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
@@ -126,7 +127,7 @@ export function renderNotePage(doc, node, frame, view) {
 export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilter }) {
   const { doc, ui } = ctx;
   // With every group folded nothing is drawn, but the headings say what is there.
-  if (activeNode.kind === 'dataset') return;
+  if (activeNode.kind === 'dataset' || calcHere(ctx.local, activeNode.id)) return;
   if (!isEmpty || groupsIn(ctx, activeNode.id)?.some((group) => group.nodes.length > 0)) return;
   // The row of fields is always there, so by itself it is not something to read.
   const page = ui.treeHost.querySelector?.('.tk-note-page');

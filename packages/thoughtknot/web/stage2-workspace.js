@@ -51,7 +51,8 @@ import { sayNotOpened, showNoNote, vaultChange } from './note-vault-change.js';
 import { setOptions } from './note-options.js';
 import { holdOthers } from './note-views-held.js';
 import { drawLeftOut } from './note-left-out.js';
-import { canHaveViews, shownNote } from './note-views.js';
+import { canHaveViews, calcHere, shownNote } from './note-views.js';
+import { clearCalcState, renderCalcView } from './note-calc.js';
 import { watchTables } from './data-table-model.js';
 import { followLinks } from './note-link.js';
 import { afterDrops } from './note-screen-hold.js';
@@ -69,9 +70,23 @@ function renderEmptyScreen(ctx) {
   drawSideBar(ctx);
 }
 
+function afterStageTreeDone(ctx, { activeNode, shown, placementsByParent, eff, drawn }) {
+  const { hostEl, ui, local } = ctx;
+  local.lookFor.clear();
+  const isEmpty = !(placementsByParent.get(activeNode.id) || []).some((p) => !p.deleted_at);
+  renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilter: () => clearFilter(ctx) });
+  applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll });
+  for (const fn of [drawInNotes, drawLeftOut]) fn(ctx);
+  drawAllPictures(ctx, eff.layout_mode);
+  afterPlaces(ctx);
+  if (calcHere(local, activeNode.id))
+    void renderCalcView(ctx, activeNode, ui.treeHost.querySelector?.('.tk-container-body') || ui.treeHost);
+  endDrawn(ctx, drawn);
+}
+
 /** Draws the open note. `moved` is what moved on it when nothing else changed, and then its items stay (#3942). */
 function renderStage(ctx, moved = null) {
-  const { doc, hostEl, ui, local, getStepInSetting } = ctx;
+  const { doc, ui, local, getStepInSetting } = ctx;
   // What is not drawn now is not drawn by a move either.
   const was = local.drawn;
   local.drawn = null;
@@ -153,22 +168,7 @@ function renderStage(ctx, moved = null) {
     callbacks: {
       ...makeTreeCallbacks(ctx, nodesById, activeNode),
       // Long containers are drawn in several steps, so mark the items once they are all there.
-      onDone: () => {
-        // Only a calendar that is drawn right after it turns to what is looked for.
-        local.lookFor.clear();
-        renderNothingHere(ctx, {
-          activeNode,
-          shown,
-          isEmpty: !(placementsByParent.get(activeNode.id) || []).some((p) => !p.deleted_at),
-          onClearFilter: () => clearFilter(ctx),
-        });
-        applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll });
-        drawInNotes(ctx);
-        drawLeftOut(ctx);
-        drawAllPictures(ctx, eff.layout_mode);
-        afterPlaces(ctx);
-        endDrawn(ctx, drawn);
-      },
+      onDone: () => afterStageTreeDone(ctx, { activeNode, shown, placementsByParent, eff, drawn }),
     },
   });
   local.viewWas = null;
@@ -184,7 +184,10 @@ function areaNameOf(ctx) {
 async function loadStage(ctx, { moved = false } = {}) {
   const { local, setStatus } = ctx;
   // Until all of it is drawn, also by another one that is ready sooner.
-  if (!moved) local.drawn = null;
+  if (!moved) {
+    local.drawn = null;
+    clearCalcState(local);
+  }
   const turn = (ctx.asked = (ctx.asked ?? 0) + 1);
   const base = ctx.coreBase();
   // One that was asked for later has shown newer notes already, or the user has gone to the other vault.
@@ -237,6 +240,7 @@ export function createStage2Workspace({
   host = {},
 }) {
   const local = createStage2LocalState();
+  if (host.isFinanceLeftOut !== undefined) local.isFinanceLeftOut = host.isFinanceLeftOut;
   const ui = {};
   const { main: hostEl, parts } = createSideBar(doc, frameEl);
   const findUser = host.userApi || (() => api);

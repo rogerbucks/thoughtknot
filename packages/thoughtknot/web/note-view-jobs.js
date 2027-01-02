@@ -1,6 +1,7 @@
 // What the user does with the views of a note (#3851): add, save, save as new, put back, rename, move and remove. Each is one
 // step of Undo, and none of them asks first.
 
+import { isCalc } from './calc-source.js';
 import { layoutName } from './layout-picker.js';
 import { isLive } from './live-search.js';
 import { filterOf, groupOf, setOptions } from './note-options.js';
@@ -151,7 +152,11 @@ export function showFrom(ctx, from, { name = '', isNew = false } = {}) {
   return job(ctx, async () => {
     const views = viewsOf(ctx, id);
     // Records have no layout of their own to start with.
-    const look = isLive(from) ? { layout: 'table' } : viewsOf(ctx, from).find((view) => view.isFirst).look;
+    const look = isCalc(from)
+      ? { layout: 'flow' }
+      : isLive(from)
+        ? { layout: 'table' }
+        : viewsOf(ctx, from).find((view) => view.isFirst).look;
     const deltas = { v: 1, ...look, from, at: after(views, views.at(-1)) };
     const row = await make(ctx, id, 'app:view', deltas, { name: freeName(ctx, id, name.slice(0, MOST_NAME)) });
     opensNew(ctx, id, row);

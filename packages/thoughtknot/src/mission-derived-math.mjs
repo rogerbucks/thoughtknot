@@ -15,7 +15,9 @@ export const num = (v, fb = 0) => {
 export function toCents(n) {
   const v = num(n, 0);
   if (v === 0) return 0;
-  return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * (1 + 2 * Number.EPSILON) * 100);
+  const scaled = Math.abs(v) * (1 + 2 * Number.EPSILON) * 100;
+  if (!Number.isFinite(scaled)) return 0;
+  return (v < 0 ? -1 : 1) * Math.round(scaled);
 }
 
 /** Converts integer cents back to a decimal currency amount without negative zero. */
@@ -31,7 +33,12 @@ export const sumMoney = (values) => fromCents(values.reduce((acc, v) => acc + to
 export function unwrapMissionRecord(row) {
   if (!row || typeof row !== 'object') return null;
   const base = row.payload && typeof row.payload === 'object' ? row.payload : row;
-  return { ...base, id: String(row.itemId || row.item_id || row.id || base.id || '') };
+  const trustStatus = base.trust_status ?? row.trust_status;
+  return {
+    ...base,
+    ...(trustStatus !== undefined ? { trust_status: trustStatus } : {}),
+    id: String(row.itemId || row.item_id || row.id || base.id || ''),
+  };
 }
 
 /** Normalizes an ISO-4217 3-letter currency code, falling back cleanly when invalid. */

@@ -160,7 +160,7 @@ function makeLists(db, jobs, from) {
   }
   const refs = readRefs(db, { isByRow: true });
   listKept(db, types, refs);
-  listOptions(db, refs, from);
+  listOptions(db, refs, from, jobs);
   db.exec(
     `INSERT OR IGNORE INTO temp.left_out_copies SELECT id FROM main.snapshots WHERE ${holdsOne('payload_json')} OR ${hasTotal('payload_json')}`,
   );

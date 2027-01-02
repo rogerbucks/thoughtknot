@@ -4,6 +4,7 @@ import { handleCoreDataRoutes } from './server-core-data-routes.mjs';
 import { handleCoreExportRoutes } from './server-core-export-routes.mjs';
 import { handleCoreFieldRoutes } from './server-core-field-routes.mjs';
 import { handleCoreFileRoutes } from './server-core-file-routes.mjs';
+import { handleCoreFinanceRoutes } from './server-core-finance-routes.mjs';
 import { handleCoreGroupRoutes } from './server-core-group-routes.mjs';
 import { handleCoreLatestRoutes } from './server-core-latest-routes.mjs';
 import { handleCoreLoadRoutes } from './server-core-load-routes.mjs';
@@ -33,6 +34,7 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreToDoRoutes,
   handleCoreFieldRoutes,
   handleCoreDataRoutes,
+  handleCoreFinanceRoutes,
   handleCoreFileRoutes,
   handleCoreLatestRoutes,
   handleCoreLoadRoutes,

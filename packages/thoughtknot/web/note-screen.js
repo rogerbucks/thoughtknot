@@ -39,7 +39,7 @@ import { fillOpen } from './note-after-places.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindTabs, renderTabs } from './note-tabs.js';
-import { showsRows } from './note-views.js';
+import { calcHere, showsRows } from './note-views.js';
 import { bindViewPanels } from './note-view-panels.js';
 import { bindUndoKeys } from './note-screen-undo.js';
 import { createPresenting, presentButton } from './note-show.js';
@@ -163,7 +163,12 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   // What is added beside the rows of a table would not show.
   const canHoldHere = () => {
     const note = screen.lastView?.activeNode;
-    return !isScreen(note?.id) && !showsRows(ctx, note) && (canHoldItems(note) || canTakeItems(ctx, note));
+    return (
+      !isScreen(note?.id) &&
+      !showsRows(ctx, note) &&
+      !calcHere(local, note?.id) &&
+      (canHoldItems(note) || canTakeItems(ctx, note))
+    );
   };
   // One of the app's own screens holds nothing, and a new record shows in it by itself.
   const canAddHere = () => canHoldHere() || isScreen(screen.lastView?.activeNode?.id);
@@ -263,7 +268,7 @@ function renderTopBar(ctx, screen, view) {
   const waiting = reviewButton(ctx);
   if (waiting) where.append(waiting);
   const right = mk(doc, 'div', 'tk-note-tools');
-  const holds = canHoldItems(view.activeNode);
+  const holds = canHoldItems(view.activeNode) && !calcHere(ctx.local, view.activeNode.id);
   const forItems = [
     panelButton(screen, doc, 'layout', 'layout', {
       label: say('layoutNow', { layout: layoutName(eff.layout_mode) }),

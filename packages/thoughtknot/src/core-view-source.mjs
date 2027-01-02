@@ -2,6 +2,7 @@
 // user reads. The note itself always shows what is in it, so nothing of this is in its options, which assistants read.
 import { Refusal, isPlainObject } from './schema.mjs';
 import { DRAFT_OWNER, VIEW_OWNER } from './user-views.mjs';
+import { isCalc, readCalc } from '../web/calc-source.js';
 import { isLive, readLive } from '../web/live-search.js';
 
 const readAs = (raw) => {
@@ -14,7 +15,7 @@ const readAs = (raw) => {
 };
 const sourceIn = (raw) => readAs(raw)?.from ?? null;
 /** What a source is about: the note or the table itself, or the topic that a live search looks in (#3930). */
-const aboutOf = (from) => (isLive(from) ? (readLive(from)?.topic ?? null) : from);
+export const aboutOf = (from) => (isCalc(from) ? null : isLive(from) ? (readLive(from)?.topic ?? null) : from);
 
 /** It holds items, and they are its own, or it is a data table with its rows. A topic only lists. */
 const canBeSource = (db, id) =>
@@ -55,9 +56,11 @@ export function assertSource(db, { noteId, ownerId, deltas, was = null }) {
   }
   const from = sourceIn(deltas);
   if (from === null || from === sourceIn(was)) return;
-  const isGood = isLive(from)
-    ? canBeLive(db, from)
-    : typeof from === 'string' && from !== noteId && canBeSource(db, from);
+  const isGood = isCalc(from)
+    ? Boolean(readCalc(from))
+    : isLive(from)
+      ? canBeLive(db, from)
+      : typeof from === 'string' && from !== noteId && canBeSource(db, from);
   if (isGood) return;
   throw new Refusal('not_found', 'What the view should show is not there any more.');
 }
@@ -65,7 +68,10 @@ export function assertSource(db, { noteId, ownerId, deltas, was = null }) {
 /** Whether what was kept of a row, such as an entry in its history, says that it showed one of these. */
 function showedOne(value, ids) {
   const text = typeof value === 'string' && value.startsWith('{') ? readAs(value) : null;
-  if (text) return ids.has(aboutOf(text.from));
+  if (text) {
+    const about = aboutOf(text.from);
+    return about !== null && ids.has(about);
+  }
   return Boolean(value) && typeof value === 'object' && Object.values(value).some((one) => showedOne(one, ids));
 }
 
@@ -133,9 +139,10 @@ export function dropSourced(db, ids) {
   const waits = (row) => row.deleted_at && row.note_gone;
   // A draft that was saved or put back says nothing of the source, and its view can have another one since.
   const didShow = (row) => showed.has(row.id) || showed.has(readAs(row.deltas_json)?.of);
-  const goes = rows.filter(
-    (row) => gone.has(aboutOf(sourceIn(row.deltas_json))) || (row.deleted_at && !waits(row) && didShow(row)),
-  );
+  const goes = rows.filter((row) => {
+    const about = aboutOf(sourceIn(row.deltas_json));
+    return (about !== null && gone.has(about)) || (row.deleted_at && !waits(row) && didShow(row));
+  });
   // A draft, a pin and a pointer are of the view.
   const withThem = db.prepare(
     `SELECT id FROM view_overrides WHERE owner_id LIKE 'app:%' AND json_extract(deltas_json, '$.of') = ?`,
