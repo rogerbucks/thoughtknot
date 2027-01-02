@@ -15,7 +15,7 @@ date or a ship elsewhere differs, this page wins.
 - **Ships 1 to 5 are in 🟢 PROD,** Ship 5 since Sat 2 Jan. What has merged when a ship is cut is in it. The
   rest goes into the next ship.
 - **From Ship 3, only three kinds of fault hold PROD.** See [what holds PROD](../agents/SHIPPING.md#what-holds-prod).
-- **Claude built Ships 4 and 5. Sara builds from Ship 6,** and starts with Finance. See #3827 and [ROLES.md](../agents/ROLES.md).
+- **Claude built Ships 4 and 5. From Ship 6, Claude and Sara share the work,** and Sara starts with Finance. See #3827 and [ROLES.md](../agents/ROLES.md).
 - **Coding does not wait for Roger to approve a mock-up.** Roger reviews each ship in TEST, and what needs to change goes into
   the next one. A mock-up is an optional preview. Roger's OK is still needed before PROD, and before anything that can't be undone.
 
