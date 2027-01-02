@@ -3,7 +3,8 @@
 
 import { mk } from './note-screen-menus.js';
 import { isItem, safeObj } from './note-screen-used.js';
-import { choiceName, fieldName, kindName } from './known-names.js';
+import { choiceName, fieldName } from './known-names.js';
+import { KINDS_IN_ORDER as ORDER, titleOfKind } from './record-kinds.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -23,36 +24,6 @@ export const isOthers = (id) => String(id ?? '').startsWith(ROW);
 export const othersOf = (areaId) => `${ROW}${areaId}`;
 const placeOf = (id) => `virtual-root-${id}`;
 
-/* eslint-disable thoughtknot/words-in-a-list -- kindName() changes them when they are drawn */
-/** The names of the kinds as the record types have them. A kind that is not here is listed under its own name. */
-const KINDS = new Map([
-  ['goals', 'Goals'],
-  ['strategic_goals', 'Strategy'],
-  ['outcomes', 'Outcomes'],
-  ['objectives', 'Objectives'],
-  ['outcome_specs', 'Outcome Specs'],
-  ['now', 'Now'],
-  ['plans', 'Plans'],
-  ['schedule', 'Schedule'],
-  ['recurring_items', 'Recurring'],
-  ['decisions', 'Decisions'],
-  ['questions', 'Questions'],
-  ['risks', 'Risks'],
-  ['issues', 'Issues'],
-  ['situations', 'Situations'],
-  ['spend_ongoing', 'Spend'],
-  ['spend_one_off', 'One-Off Spend'],
-  ['contracts', 'Contracts'],
-  ['assets', 'Assets'],
-  ['people', 'People'],
-  ['glossary', 'Glossary'],
-  ['sources', 'References'],
-  ['feeds', 'Signals'],
-  ['reviews', 'Reviews'],
-  ['files', 'Files'],
-  ['entities', 'Entities'],
-]);
-/* eslint-enable thoughtknot/words-in-a-list */
 /**
  * Lists that are no records of their own: notes and topics, which are listed already, what belongs to another record, and
  * what the app keeps for itself.
@@ -98,8 +69,6 @@ export function recordKind(node) {
   return kind && !NOT_LISTED.has(kind) ? kind : null;
 }
 
-const ORDER = [...KINDS.keys()];
-const titleOfKind = (kind) => (KINDS.has(kind) ? kindName(KINDS.get(kind)) : kind.replaceAll('_', ' '));
 const rank = (kind) => (ORDER.indexOf(kind) + 1 || ORDER.length + 1) - 1;
 
 /** Adds the rows for `records` of a topic to the maps, and returns the one that holds them all, or null. */

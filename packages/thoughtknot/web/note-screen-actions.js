@@ -102,7 +102,7 @@ export const NOTE_ACTIONS = Object.freeze([
   ['full-screen', 'Full screen', 'big maximise', 'more-fullscreen'],
   ['edit', 'Edit the words of this note', 'write change text', 'note-edit'],
   ['used', 'Where this note is used', 'links places', 'note-used'],
-  ['link', 'Copy link to this note', 'share address url', 'note-link'],
+  ['link', 'Copy link to this note', 'share address url', 'note-link', { keys: ['alt+shift+c'] }],
   ['freeze', 'Freeze a copy', 'snapshot keep', 'more-freeze', { isUserOnly: true }],
   ['copy', 'Print or save a copy', 'pdf markdown image png export download paper', 'more-copy', { isUserOnly: true }],
   ['export', 'Save the table as a file', 'csv export download', 'more-export', { isUserOnly: true }],

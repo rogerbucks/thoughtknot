@@ -5,14 +5,14 @@ import { helpItem } from './app-help.js';
 import { openPalette } from './app-palette.js';
 import { layoutName } from './layout-picker.js';
 import { everythingButton } from './less-on-screen.js';
-import { makeNewNote } from './note-new-button.js';
+import { makeNewNote, newLabel } from './note-new-button.js';
 import { bindKept } from './kept-copy.js';
 import { bindNavigate } from './note-navigate.js';
 import { canHoldItems } from './note-page.js';
 import { barButton, menuHeading, menuRow, panelButton } from './note-screen-menus.js';
 import { both, say } from './note-screen-words.js';
 import { bindSwipes } from './note-swipes.js';
-import { canHaveViews, showsRows } from './note-views.js';
+import { canChangeViews, showsRows } from './note-views.js';
 
 export function bindPhone(ctx, screen) {
   bindNavigate(ctx, screen);
@@ -75,7 +75,7 @@ export function drawTools(ctx, screen, view) {
     );
   else if (isOfRows) body.append(row('p-layout', say('layout'), opens('layout'), layoutName(view.eff.layout_mode)));
   const isDrawing = Boolean(ctx.inkController?.getState().drawMode);
-  const canHold = screen.canHoldHere();
+  const canHold = screen.canAddHere();
   const { activeContainerId: id } = ctx.local;
   const draw = closing(() => ctx.toggleDraw(undefined, { picks: true }));
   body.append(
@@ -85,13 +85,13 @@ export function drawTools(ctx, screen, view) {
       ? [
           row(
             'p-note',
-            say('newNote'),
+            newLabel(ctx),
             closing(() => makeNewNote(ctx, screen)),
           ),
           row('p-add', say('addOther'), opens('add'), say('addHas')),
         ]
       : []),
-    ...(ctx.userApi() && canHaveViews(ctx, id) ? [row('p-view', say('newView'), opens('add-view'))] : []),
+    ...(canChangeViews(ctx, id) ? [row('p-view', say('newView'), opens('add-view'))] : []),
     menuHeading(doc, say('thisNote')),
   );
 }

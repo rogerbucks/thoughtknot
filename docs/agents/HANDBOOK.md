@@ -8,13 +8,28 @@ ThoughtKnot now lives in `packages/thoughtknot/` (Node 24+ PWA and Tier 2 MCP Ap
 
 ## Run the tests cheaply
 
+- `npm run test:one -- <file...>` — targeted inner-loop run via `scripts/dev-fast.mjs test` (`run-ceiling.mjs` +
+  `quiet-reporter.mjs`, `<2s` feedback on single test files).
+- `npm run check:fast` — single-command preflight via `scripts/dev-fast.mjs check`: runs fast mechanical changed-file
+  checks (`<= 385` lines under `packages/thoughtknot/src/`, `<= 100` lines/function, zero `innerHTML`/`outerHTML`/
+  `insertAdjacentHTML`/`window.prompt(`, `web/index.html` vs `web/mcp-shell.html` parity) followed by `lint`,
+  `format:check`, `check-classification.mjs --all`, `check-data-guard.mjs --all`, `db:rehearsal`, and `test:ai`.
+- `node scripts/dev-fast.mjs ship-packet [base-ref]` — writes a compact changed-file & mechanical-check digest for tiered
+  ship reviewers.
+- `node packages/thoughtknot/src/tk-cli.mjs <cmd>` — forward-compatible Tier 2 CLI (`spaces`, `search`, `list`,
+  `get`, `propose-note`, `propose-record`, `intake-run`, `link`, `review-diff`) routed through `src/space-plugin.mjs` /
+  `src/space-router.mjs` + `src/mcp-handlers.mjs` (never raw SQLite; `private.sqlite` unreachable; Finance views and AI
+  trust levels enforced; writes stamped `not checked`). Uses the connection for assistants without a secret;
+  supports `--in <workspace-code>`, `--fields <comma-list>`, single-encoded `--json`, `--limit`/`--offset`, and optional
+  `--summarize` / `--review-diff` via loopback/Tailscale `OmlxClient` that degrades cleanly offline.
 - `npm run test:ai` — the whole suite, quietly. One line when all pass (`ok N tests`). For each failure: `file:line name`,
   a short expected and actual (cut at 200 characters), and the first stack frame in our code. Tests' own logging is
   dropped.
 - `npm test` — the same suite, verbosely.
 - `npm run db:rehearsal --workspace packages/thoughtknot` — database rehearsal check (also run by `pre-push`).
-- Never run bare `node --test`: only `npm test`, `npm run test:ai`, and `npm test --workspace packages/thoughtknot` are
-  capped by `scripts/run-ceiling.mjs`. Its line `run-ceiling: stopped the run …` means a test runs away: fix the test.
+- Never run bare `node --test`: only `npm test`, `npm run test:ai`, `npm run test:one -- <file...>`, and
+  `npm test --workspace packages/thoughtknot` are capped by `scripts/run-ceiling.mjs`. Its line
+  `run-ceiling: stopped the run …` means a test runs away: fix the test.
 
 ## Which model, and when to use a helper
 
@@ -28,8 +43,17 @@ Roger approved this plan on 22 Dec 2026: great quality at lower cost.
 | Fixed, scripted checks, and the review of each pull request | Hydrogen / flash      | Sonnet (default) |
 | Read-only checks that are easy to verify, and wide searches | flash or flash_lite   | Haiku (default)  |
 
-- **Work alone by default.** A helper (subagent) pays off when the work is too big for one conversation, or when a wide
-  search would fill it. Otherwise it costs more and loses detail.
+- **Keep the main session thin (~25K-35K tokens).** Any task reading `>3` files or writing `>150` lines delegates
+  discovery to a read-only `scout`/`research` helper (`flash` / Haiku, returning `<600` tokens) and delegates
+  multi-file worktree edits plus `npm run test:one` / `npm run check:fast` loops to an execution helper (`flash` /
+  Sonnet for routine work, `pro` / Opus for deep architecture or security, returning `<400` tokens). Prefer targeted
+  file edits over full-file rewrites so tool transcripts stay small.
+- **Reuse one ship-review digest:** Run `node scripts/dev-fast.mjs ship-packet` once and feed that digest to the tiered
+  ship reviewers (`2` data/security gates on `pro` / Opus, `8` quality/UX gates on `flash` / Sonnet) rather than
+  re-reading the repository ten times.
+- **Protect the prompt cache:** Never switch models mid-session once context exceeds `50K` tokens (switching models
+  invalidates ~90% of the prompt KV cache; delegate or start a fresh session on the target model instead). Compact or
+  hand off before parking an `>80K`-token session idle for more than `10` minutes.
 - **Name the model for every helper.** Without one it runs on the session's own model. Antigravity uses
   `.agents/agents/`: `scout` searches on `flash`, and `reviewer` looks at a risky change on `pro`. Claude Code uses
   `.claude/agents/`: `scout` searches on Haiku, and `reviewer` looks at a risky change on Opus.

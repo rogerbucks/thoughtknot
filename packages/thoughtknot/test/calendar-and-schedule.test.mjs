@@ -139,6 +139,7 @@ test('another date can be chosen for a note, and it is kept', async (t) => {
   fx.fields.Paid = field;
   await fx.set('seeds', { Paid: on(20), Start: on(11) });
   await fx.draw();
+  await fx.press('options');
   await fx.press('chip-group');
   await fx.press(`dates-start-${field.id}`);
   await rest();

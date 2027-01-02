@@ -8,6 +8,7 @@ import { createKeptTyping } from './kept-typing.js';
 import { carryOn, renameAfter } from './note-screen-edit.js';
 import { restoreRows } from './note-new-row.js';
 import { noteOf, saveField, typedWords } from './note-fields-data.js';
+import { fieldWith } from './record-facts.js';
 import { mk } from './note-screen-menus.js';
 import { restoreTyped } from './note-timeline-typed.js';
 import { createOwnTyping } from './own-typing.js';
@@ -169,7 +170,7 @@ async function saveWords(ctx, key, one) {
 function showLost(ctx, key, id, draft) {
   const { local, saving } = ctx;
   const name = `field/${key}`;
-  const fieldNow = () => local.fields.find((f) => f.id === key.split('/').at(-1));
+  const fieldNow = () => fieldWith(local, key.split('/').at(-1), { node: noteOf(ctx, id) });
   const why = () => say(noteOf(ctx, id) ? 'fieldGone' : 'gone');
   const field = fieldNow();
   const drop = () => {
@@ -212,7 +213,7 @@ async function saveWaiting(ctx, base) {
     if (!key.startsWith(`${base}/`) || !draft.why || isAway()) continue;
     const at = key.lastIndexOf('/');
     const id = key.slice(base.length + 1, at);
-    const field = local.fields.find((f) => f.id === key.slice(at + 1));
+    const field = fieldWith(local, key.slice(at + 1), { node: noteOf(ctx, id) });
     if (!field || !noteOf(ctx, id)) {
       showLost(ctx, key, id, draft);
       tried += 1;

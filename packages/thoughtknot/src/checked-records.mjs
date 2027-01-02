@@ -221,3 +221,13 @@ export function repeatsCheckedContainer(existing, { prevContent, prevProps, cont
     sameWords(before, content, ['source']) && textWithout(prevProps, ['source']) === textWithout(props, ['source'])
   );
 }
+
+/**
+ * The name of a record can be changed in Notes too (#3930), which changes its row. The record says the same. Only for what a
+ * row is named after: the word of a glossary entry is not, so its row can have an older one or only the id.
+ */
+export function named(content, { title }) {
+  const [key, other] = ['title', 'name'].filter((one) => typeof content[one] === 'string' && content[one]);
+  // With two of them, which one the row was named after is not known.
+  return key && !other && title && title !== content[key] ? { ...content, [key]: title } : content;
+}

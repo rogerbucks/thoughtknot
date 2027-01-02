@@ -13,6 +13,7 @@
   overflow: hidden;
   background: var(--tk-base);
   color: var(--tk-ink);
+  font-weight: var(--tk-words-bold, 400);
 }
 
 .tk-note-bar {
@@ -68,7 +69,7 @@
   padding: 6px 8px;
   border-radius: 8px;
   font-size: 18px;
-  font-weight: 650;
+  font-weight: var(--tk-heads-bold, 650);
   line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
@@ -161,6 +162,10 @@
 :is(.tk-note-screen, .tk-side-frame) .tk-nb[aria-expanded='true'],
 :is(.tk-note-screen, .tk-side-frame) .tk-nb[aria-pressed='true'] {
   background: var(--tk-well);
+}
+
+.tk-note-screen .tk-nb[data-k='note-link'][aria-disabled='true'] {
+  opacity: 0.45;
 }
 
 .tk-note-screen .tk-nb[aria-expanded='true'],
@@ -313,6 +318,30 @@
   display: none;
 }
 
+/* The open note is a sheet of paper, so it is clear where it starts and ends. The sheet is drawn around the note and takes no
+   room, because a drawing keeps its place by where the words are. A note with a theme has an edge only. */
+.tk-note-scroll .is-sheet {
+  --sheet: 12px;
+  --sheet-ground: var(--tk-card);
+  min-height: 200px;
+  border-radius: 2px;
+  background: var(--sheet-ground);
+  box-shadow:
+    0 0 0 var(--sheet) var(--sheet-ground),
+    0 0 0 calc(var(--sheet) + 1px) var(--tk-border),
+    0 4px 16px var(--sheet) rgba(15, 23, 42, 0.1);
+}
+
+.tk-note-scroll .has-theme .is-sheet {
+  --sheet-ground: transparent;
+}
+
+.is-show .tk-note-scroll .is-sheet {
+  min-height: 0;
+  background: none;
+  box-shadow: none;
+}
+
 /* A titled group: a heading with its items under it */
 .tk-container.is-group:not(.is-root) > .tk-container-head {
   margin: 12px 0 8px;
@@ -330,7 +359,7 @@
   border-radius: 8px;
   color: var(--tk-ink);
   font-size: 18px;
-  font-weight: 650;
+  font-weight: var(--tk-heads-bold, 650);
   line-height: 28px;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -1074,6 +1103,32 @@
   gap: 10px;
 }
 
+/* How many things are on, on the corner of a button. It takes no room, so the button keeps its size. */
+.tk-note-screen :is(.tk-nb, .tk-nm-row):has(> .tk-nb-count) {
+  position: relative;
+}
+
+.tk-nb-count {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-end: 1px;
+  min-width: 1.5em;
+  padding: 0 0.3em;
+  box-sizing: border-box;
+  border-radius: 0.75em;
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* These have a count at times, and always have room for it, so that it covers no letter. */
+.tk-note-screen .tk-nb:is([data-k='options'], [data-k^='data-order-']) {
+  padding-inline-end: 24px;
+}
+
 .tk-note-screen .tk-nb-round {
   width: 46px;
   height: 46px;
@@ -1385,7 +1440,7 @@
 
 /* Where there is little room, the name of the note comes first. The way up is the Back button, a box with a tick says it
    without words, and the words of the buttons are in their tooltips. */
-@container note-screen (max-width: 1000px) {
+@container note-screen (max-width: 1100px) {
   .tk-note-path,
   .tk-note-bar .tk-nc:not(.has-new) .tk-nb-text,
   .tk-note-tools .tk-nb:not(.is-main, .tk-less-only) .tk-nb-text {
@@ -1419,6 +1474,7 @@
 @container note-screen (max-width: 700px) {
   .tk-note-bar {
     min-height: 54px;
+    gap: 0;
     padding: 4px 6px;
   }
 
@@ -1474,6 +1530,10 @@
     padding: 10px 10px 20px;
   }
 
+  .tk-note-scroll .is-sheet {
+    --sheet: 6px;
+  }
+
   .tk-note-phone {
     flex: none;
     order: 9;
@@ -1492,20 +1552,6 @@
     min-height: 50px;
     padding: 2px 6px;
     font-size: 13px;
-  }
-
-  .tk-note-screen .tk-undo-toast {
-    inset-inline-end: 10px;
-    inset-inline-start: 10px;
-    transform: none;
-    justify-content: space-between;
-  }
-
-  /* While a new group is being named, or a highlight is picked, the message would cover it. */
-  .tk-note-screen.has-mark .tk-undo-toast,
-  .tk-note-screen:has(.tk-container-title:focus) .tk-undo-toast {
-    top: auto;
-    bottom: calc(var(--note-mark-bar, 74px) + 10px);
   }
 
   /* The pen and the + stand right above whatever is at the foot, and take no room themselves. */
@@ -1613,49 +1659,30 @@
   font-size: 16px;
 }
 
-/* Under the bar of the note, which is higher with bigger words. note-screen-item.js says how high it is now. */
+/* In the middle of the foot. toast-place.js lifts it above whatever has buttons there. */
 .tk-note-screen .tk-undo-toast {
   position: absolute;
-  top: calc(var(--note-bar, 60px) + 12px);
-  bottom: auto;
-  z-index: 28;
+  inset-block: auto 16px;
+  /* Over a panel that fills the foot and leaves no room above it. */
+  z-index: 51;
+  width: max-content;
+  max-width: min(560px, calc(100% - 20px));
+  padding-block: 2px;
+  padding-inline: 14px 6px;
   border-color: var(--tk-border);
   background: var(--tk-ink);
   color: var(--tk-base);
+  font-size: 14px;
 }
 
 .tk-note-screen .tk-undo-toast button {
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 10px;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   text-decoration: underline;
-}
-
-/* The bar of an item is beside that item, often near the top. The message goes to the foot, so neither covers the other. */
-@media (min-width: 701px) {
-  .tk-note-screen.has-item:not(:has(.tk-note-item:is(.is-row, .is-foot))) .tk-undo-toast {
-    top: auto;
-    bottom: 16px;
-  }
-}
-
-/* A panel opens at the right, so a message moves to the left of it. */
-@media (min-width: 1001px) {
-  .tk-note-screen:has(.tk-nm:not([hidden])) .tk-undo-toast {
-    inset-inline-start: 16px;
-    max-width: calc(100% - 510px);
-    transform: none;
-  }
-}
-
-/* The panel of a row of a data table is at the row, so there the message keeps to the other side. */
-@media (min-width: 1001px) {
-  .tk-note-screen:has(.tk-nm-data-row:not([hidden])) .tk-undo-toast {
-    inset-inline: auto 16px;
-  }
 }
 
 /* The words that a comment is on, its pin, and the panel (#3453) */

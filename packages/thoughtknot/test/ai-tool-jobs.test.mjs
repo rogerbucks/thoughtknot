@@ -123,6 +123,14 @@ test('the kind comes from the tool and from what it names', () => {
     ['thoughtknot_link', { note: 'n1', words: 'the roses' }, 'change write'],
     ['thoughtknot_core_request', { method: 'post', path: '/nodes', body: { kind: 'assets' } }, 'change write+finance'],
     ['thoughtknot_core_request', { method: 'DELETE', path: '/fields/f1' }, 'change tables'],
+    ...[{ changes: [{ set: { '*fact:status': 'open' } }] }, '{"changes":[{"set":{"\\u002afact:status":"open"}}]}'].map(
+      (body) => ['thoughtknot_core_request', { method: 'POST', path: '/fields/values', body }, 'change tables+write'],
+    ),
+    [
+      'thoughtknot_core_request',
+      { method: 'POST', path: '/fields/values', body: { changes: [{ set: { f1: 'open' } }] } },
+      'change tables',
+    ],
     ['thoughtknot_core_request', { method: 'DELETE', path: '/nodes/query' }, 'change write'],
   ]) {
     assert.equal(short(tool, args), wanted, `${tool} ${JSON.stringify(args)}`);

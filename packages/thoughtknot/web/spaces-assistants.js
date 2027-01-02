@@ -492,7 +492,7 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
     const trust = trustPick('untrusted');
     const isStranger = () => !now.accepts[code]?.includes(trust.value());
     const stranger = mk(doc, 'p', '', say('strangerHint', { space: nameOf(findSpace(code)) }));
-    trust.box.onchange = () => (stranger.hidden = !isStranger());
+    trust.box.onchange = () => void (stranger.hidden = !isStranger());
     stranger.setAttribute('role', 'status');
     trust.box.onchange();
     const box = mk(doc, 'fieldset', 'tk-space-pick');

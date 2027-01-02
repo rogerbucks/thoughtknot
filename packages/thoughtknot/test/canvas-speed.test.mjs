@@ -181,6 +181,17 @@ test('an item shows where it was let go before it is saved, and has no second sh
   assert.equal(spotOf(now).t, top + 300);
 });
 
+test('an item on its way stays where it was let go when the note is drawn again meanwhile', async (t) => {
+  const { ctx, top, choice } = await letGo(t);
+  choice.show();
+  ctx.renderStage();
+  const now = () => [...mapFor(ctx, 'garden').children].find((one) => placeFor(one)?.child_id === 'jobs');
+  assert.equal(now().style.translate, '0px 300px');
+  await ctx.screen.run(choice.run);
+  assert.equal(now().style.translate || '', '');
+  assert.equal(spotOf(now()).t, top + 300);
+});
+
 test('an item that could not be saved goes back to where it was', async (t) => {
   const { ctx, slot, top, choice } = await letGo(t);
   choice.show();

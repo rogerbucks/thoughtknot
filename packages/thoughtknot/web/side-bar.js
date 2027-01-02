@@ -127,6 +127,8 @@ function arrowOf(ctx, { id, path, title, isOpen }) {
     run: () => setOpen(ctx, id, !isOpen),
   });
   arrow.setAttribute('aria-expanded', String(isOpen));
+  // With words beside every picture there is no room for the names of the notes.
+  arrow.dataset.tkNoWords = '';
   return arrow;
 }
 

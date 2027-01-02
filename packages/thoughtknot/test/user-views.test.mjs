@@ -22,6 +22,7 @@ import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { collect } from '../src/space-copy-read.mjs';
 import { listViewOverrides } from '../src/user-views.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
+import { openRealScreen } from './note-screen-fixture.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 const ME = { actorKind: 'human', actorId: 'human' };
@@ -522,4 +523,18 @@ test('the number of a place is a small whole number, of a saved view', (t) => {
   for (const more of [{ n: -1 }, { n: 1.5 }, { n: '1' }, { n: 1000 }])
     assert.throws(() => fx.make('app:pointer', { v: 1, to: 'jobs', of: 'first', ...more }, at), { code: 'schema' });
   assert.throws(() => fx.make('app:pointer', { v: 1, to: 'jobs', of: null, n: 1 }, at), { code: 'schema' });
+});
+
+test('a view that changed since it was seen is not removed', async (t) => {
+  const fx = await openRealScreen(t);
+  const row = { target_container_id: 'jobs', owner_id: 'app:view', persistence: 'saved', deltas_json: { v: 1 } };
+  const view = fx.repo.createViewOverride({ ...row, name: 'Mine' }, ME);
+  const { rev } = updateViewOverride(fx.db, view.id, view.rev, { name: 'Mine again' }, ME);
+  const remove = (expected_rev) =>
+    fx.api(`/api/core/research/view-overrides/${view.id}`, { method: 'DELETE', body: { expected_rev } });
+  const live = () => fx.db.db.prepare('SELECT COUNT(*) AS n FROM view_overrides WHERE id = ? AND deleted_at IS NULL');
+  await assert.rejects(async () => remove(view.rev), /Revision mismatch|changed/);
+  assert.equal(live().get(view.id).n, 1);
+  await remove(rev);
+  assert.equal(live().get(view.id).n, 0);
 });

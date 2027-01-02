@@ -162,7 +162,8 @@ export class Mistake {
 }
 
 /** The fields that a formula can fill in on one note. Text that starts with `=` is only text. */
-export const takesFormula = ({ kind }) => isNumberKind(kind) || kind === 'date' || kind === 'yesno';
+export const takesFormula = ({ kind, isFact }) =>
+  !isFact && (isNumberKind(kind) || kind === 'date' || kind === 'yesno');
 
 /** The formula of a field that is worked out on every note, or null. Nothing is stored on the notes for such a field. */
 export const formulaOf = ({ settings }) => settings?.formula ?? null;

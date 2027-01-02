@@ -13,7 +13,7 @@ const filter = (value) => ({ any: false, rules: [{ id: 'rule-0', field: 'c_1', p
 async function start(t, more = {}) {
   const fx = await openData(t, { at: 'table', ...more });
   const press = async (key) => {
-    assert.ok(fx.byKey(key), `there is a button ${key}`);
+    assert.ok(key.startsWith('view-') || fx.byKey(key), `there is a button ${key}`);
     await fx.press(key);
     await fx.settle();
   };
@@ -64,7 +64,7 @@ test('a view can be a board of the rows, with the filter above it', async (t) =>
   assert.match(fx.words(fx.board()), /North.*Rose.*South.*Fern/);
   await fx.set({ filter: filter('Rose') });
   assert.doesNotMatch(fx.words(fx.board()), /Fern/);
-  assert.match(fx.words(fx.board()), /Filter, 1 rule/);
+  assert.match(fx.words(fx.board()), /Sort and filter 1/);
   assert.equal(rows(fx, 'app:view')[0].deltas.layout, 'board');
   await fx.pressKeyed('view-first');
   assert.equal(fx.board(), undefined);

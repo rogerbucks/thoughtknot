@@ -114,3 +114,18 @@ test('words for a table that is gone meanwhile get a line of their own', async (
   assert.match(lines()[0].why, /"Plants" is no longer here/);
   assert.equal(lines()[0].title, 'Tulip');
 });
+
+test('half a date stays in its box when the table is drawn again', async (t) => {
+  const fx = await openData(t);
+  await fx.tap(fx.cell(0, 'Planted'));
+  await fx.key(fx.cell(0, 'Planted'), 'F2');
+  const box = fx.box(0, 'Planted');
+  assert.equal(box.type, 'date');
+  // What the browser says while only the day and the month are there.
+  Object.assign(box, { value: '', validity: { badInput: true } });
+  box.oninput();
+  fx.ws.inner().renderStage();
+  await fx.settle();
+  assert.equal(fx.box(0, 'Planted'), box, 'the same box, because its words cannot be read');
+  assert.equal((await fx.read())[0].c_3, '2026-03-01');
+});

@@ -301,11 +301,15 @@ export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}
   }).result;
 }
 
+/** With `expectedRev` in `how`, it is refused when somebody changed the row since. */
 export function softDeleteViewOverride(studioDb, id, rawCtx = {}, how = {}) {
   const ctx = normCtx(rawCtx);
   const existing = liveView(studioDb, id);
   assertMayWriteView(ctx.actorKind, existing.owner_id, { ...how, isSaved: existing.persistence === 'saved' });
   return studioDb.writeImmediate((db) => {
+    const rev = how.expectedRev ?? existing.rev;
+    const now = db.prepare('SELECT rev FROM view_overrides WHERE id = ? AND deleted_at IS NULL').get(id);
+    if (now?.rev !== rev) throw new Refusal('conflict', `Revision mismatch on view_overrides/${id}.`);
     const hide = db.prepare('UPDATE view_overrides SET deleted_at = ?, updated_at = ?, rev = rev + 1 WHERE id = ?');
     // What was tried on a view goes with it, and so does its pin. Undo brings back all of it.
     for (const row of [existing, ...goesWithView(db, existing)]) {

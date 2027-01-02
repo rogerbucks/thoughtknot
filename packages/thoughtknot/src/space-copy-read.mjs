@@ -106,7 +106,8 @@ const ROWS = Object.freeze({
     WHERE t.container_id ${LIST} AND t.deleted_at IS NULL AND c.target_node_id ${LIST} ORDER BY c.id`,
   view_overrides: `SELECT * FROM view_overrides WHERE target_container_id ${LIST} AND deleted_at IS NULL
     AND persistence = 'saved' AND owner_id NOT IN (${NO_CHANGE_SQL})
-    AND (owner_id <> '${VIEW_OWNER}' OR json_extract(deltas_json, '$.from') IS NULL OR json_extract(deltas_json, '$.from') ${LIST})
+    AND (owner_id <> '${VIEW_OWNER}' OR json_extract(deltas_json, '$.from') IS NULL OR json_extract(deltas_json, '$.from') ${LIST}
+      OR json_extract(deltas_json, '$.from') GLOB '[*]live:*' AND instr(json_extract(deltas_json, '$.from'), '@') = 0)
     ORDER BY id`,
 });
 

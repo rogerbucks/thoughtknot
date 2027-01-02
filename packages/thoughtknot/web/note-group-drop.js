@@ -14,12 +14,14 @@ import { groupOf, groupedBy, groupsIn, optionsOf, saveOptions } from './note-opt
 import { CHECKED, NAME } from './note-rules.js';
 import { dropInBox } from './note-boxes.js';
 import { dropInTree, treeUnder } from './note-tree.js';
+import { isFact } from './record-facts.js';
 import { extractNodeTags } from './tags-ui.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteGroupDrop', {
   changeName: 'Change its name to move it',
   useTick: 'Use the tick box to move it',
+  fixed: '{name} can’t be changed',
   workedOut: '{name} is worked out by a formula',
   noFields: 'This has no fields',
   workedOutHere: '{name} is worked out by a formula here',
@@ -91,6 +93,7 @@ function whyNot({ field, part }, group, nodes) {
   if (field === NAME) return say('changeName');
   if (field === CHECKED) return say('useTick');
   if (field === TAGS) return null;
+  if (isFact(field) && field.isFixed) return say('fixed', { name: field.name });
   if (formulaOf(field)) return say('workedOut', { name: field.name });
   if (nodes.some((node) => !canHaveFields(node))) return say('noFields');
   if (nodes.some((node) => hasFormula(node, field))) return say('workedOutHere', { name: field.name });

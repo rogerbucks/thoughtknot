@@ -52,6 +52,11 @@
     wcagYContrast: 'wcag a11y contrast focus target icon labels vision motor keyboard',
     lessScreen: 'Less on screen',
     oneNextStep: 'One next step and one part of a screen at a time',
+    boldness: 'How bold words and headings are',
+    boldnessHint: 'Lighter, firmer or bold',
+    noteFields: 'Fields of a note',
+    noteFieldsHint: 'Show or hide the fields above the words, in all notes',
+    noteFieldsWords: 'field fields property properties show hide cost date status',
     swipes: 'Swipes',
     swipesTouch: 'Shortcuts with a finger, each with a button that does the same',
     swipeGesture: 'swipe gesture touch finger flick slide',
@@ -88,22 +93,9 @@
     deepForest: 'Deep Forest',
     blueWhiteSoft: 'Blue & White, Soft Paper, Warm Linen, Midnight Slate, Near Black, Deep Forest',
     themeSlotLight: 'theme slot light dark palette soft paper warm linen midnight slate near black deep forest',
-    typographyLight: 'Typography (LIGHT side)',
-    typographyDark: 'Typography (DARK side)',
-    bodySize: 'Body Size',
-    bodyWeight: 'Body Weight',
-    headingWeight: 'Heading Weight',
-    smallSize: 'Small Size',
-    smallWeight: 'Small Weight',
     resetDisplayDefaults: '↺ Reset Display Defaults',
     typography: 'Typography',
-    'crisp-day': 'crisp day',
-    'anti-glare': 'anti glare',
-    compact: 'compact',
-    'large-read': 'large read',
-    typographyPresetsWeights: 'Typography Presets & Weights',
-    bodySizeBody: 'Body size, body weight, heading weight, small size, small weight per side',
-    fontTypographySize: 'font typography size weight arbux crisp reading compact heading body text',
+    fontTypographySize: 'font typography weight bold thin light heading body text reading',
     uiZoom: 'UI Zoom',
     decreaseUiZoom: 'Decrease UI zoom',
     uiZoomPercentage: 'UI zoom percentage',
@@ -357,27 +349,17 @@
     themeMode: 'auto',
     lightTheme: 'blue-white',
     darkTheme: 'midnight-slate',
-    lightFontSize: 13,
-    darkFontSize: 13,
-    lightFontWeight: 400,
-    darkFontWeight: 400,
-    lightHeadWeight: 700,
-    darkHeadWeight: 700,
-    lightSmallSize: 12,
-    darkSmallSize: 12,
-    lightSmallWeight: 600,
-    darkSmallWeight: 600,
     uiZoom: 1,
   });
 
   // Not picked, so web/ui-access.js uses the base look.
-  const BASE_LOOK = Object.freeze({ textSize: undefined, corners: undefined, letters: undefined, signs: undefined });
-
-  const TYPO_PRESETS = Object.freeze({
-    'crisp-day': { fontSize: 13, fontWeight: 400, headWeight: 700, smallSize: 12, smallWeight: 600 },
-    'anti-glare': { fontSize: 13, fontWeight: 450, headWeight: 700, smallSize: 12, smallWeight: 600 },
-    compact: { fontSize: 12, fontWeight: 400, headWeight: 700, smallSize: 11, smallWeight: 600 },
-    'large-read': { fontSize: 15, fontWeight: 400, headWeight: 700, smallSize: 13, smallWeight: 600 },
+  const BASE_LOOK = Object.freeze({
+    textSize: undefined,
+    corners: undefined,
+    letters: undefined,
+    signs: undefined,
+    words: undefined,
+    heads: undefined,
   });
 
   const SECRET_META = Object.freeze([
@@ -468,16 +450,6 @@
       else docEl.setAttribute('data-theme', prefs.themeMode);
 
       const s = docEl.style;
-      s.setProperty('--mm-font-size-light', prefs.lightFontSize + 'px');
-      s.setProperty('--mm-font-size-dark', prefs.darkFontSize + 'px');
-      s.setProperty('--mm-font-weight-light', String(prefs.lightFontWeight));
-      s.setProperty('--mm-font-weight-dark', String(prefs.darkFontWeight));
-      s.setProperty('--mm-head-weight-light', String(prefs.lightHeadWeight));
-      s.setProperty('--mm-head-weight-dark', String(prefs.darkHeadWeight));
-      s.setProperty('--mm-small-size-light', prefs.lightSmallSize + 'px');
-      s.setProperty('--mm-small-size-dark', prefs.darkSmallSize + 'px');
-      s.setProperty('--mm-small-weight-light', String(prefs.lightSmallWeight));
-      s.setProperty('--mm-small-weight-dark', String(prefs.darkSmallWeight));
 
       const z = Math.max(0.5, Math.min(1.5, Math.round(Number(prefs.uiZoom || 1) * 10) / 10));
       prefs.uiZoom = z;
@@ -500,17 +472,6 @@
       },
       setZoom: (z) => {
         prefs.uiZoom = Math.max(0.5, Math.min(1.5, Math.round(Number(z || 1) * 10) / 10));
-        applyPrefs();
-      },
-      applyPreset: (presetId, side) => {
-        const cfg = TYPO_PRESETS[presetId];
-        if (!cfg) return;
-        const cap = (side || activeSide()) === 'dark' ? 'dark' : 'light';
-        prefs[cap + 'FontSize'] = cfg.fontSize;
-        prefs[cap + 'FontWeight'] = cfg.fontWeight;
-        prefs[cap + 'HeadWeight'] = cfg.headWeight;
-        prefs[cap + 'SmallSize'] = cfg.smallSize;
-        prefs[cap + 'SmallWeight'] = cfg.smallWeight;
         applyPrefs();
       },
       resetDefaults: () => {
@@ -667,8 +628,6 @@
     const uiPrefs = getUiPrefs();
     hostEl.textContent = '';
     const prefs = uiPrefs.getPrefs();
-    const side = uiPrefs.activeSide();
-    const cap = side === 'dark' ? 'dark' : 'light';
 
     const lost = mk(doc, 'p', 'tk-settings-hint tk-look-lost', say('lookNotKept'));
     lost.setAttribute('role', 'status');
@@ -724,6 +683,14 @@
         hint: say('arbuxDevice'),
         keywords: say('fontTypefaceLetters'),
       });
+      for (const card of [access.words, access.heads])
+        tagSearchable(card, {
+          tabId: 'appearance',
+          section: say('typography'),
+          label: say('boldness'),
+          hint: say('boldnessHint'),
+          keywords: say('fontTypographySize'),
+        });
       tagSearchable(access.signs, {
         tabId: 'appearance',
         section: say('themeMode'),
@@ -738,7 +705,10 @@
         hint: say('strongerContrastFocus'),
         keywords: say('wcagYContrast'),
       });
-      hostEl.append(access.text, access.corners, access.letters, access.signs, access.access);
+      hostEl.append(
+        ...[access.text, access.words, access.heads, access.letters],
+        ...[access.corners, access.signs, access.access],
+      );
     }
     const less = window.__TK_LESS__?.settingsCard(() => renderAppearanceSection(doc, hostEl));
     if (less) {
@@ -761,6 +731,17 @@
         keywords: say('swipeGesture'),
       });
       hostEl.append(swipes);
+    }
+    const fields = window.__TK_FIELDS__?.settingsCard(() => renderAppearanceSection(doc, hostEl));
+    if (fields) {
+      tagSearchable(fields, {
+        tabId: 'appearance',
+        section: say('appearanceModeT'),
+        label: say('noteFields'),
+        hint: say('noteFieldsHint'),
+        keywords: say('noteFieldsWords'),
+      });
+      hostEl.append(fields);
     }
     const remind = window.__TK_REMINDERS__?.settingsCard();
     if (remind) {
@@ -883,63 +864,6 @@
     });
     hostEl.appendChild(slotsCard);
 
-    const typoCard = mk(doc, 'div', 'tk-settings-card');
-    typoCard.appendChild(
-      mk(doc, 'h3', 'tk-settings-card-title', side === 'light' ? say('typographyLight') : say('typographyDark')),
-    );
-    const preRow = mk(doc, 'div', 'tk-settings-chips');
-    for (const pid of Object.keys(TYPO_PRESETS)) {
-      const b = mk(doc, 'button', 'tk-settings-chip', say(pid));
-      b.type = 'button';
-      b.onclick = () => {
-        uiPrefs.applyPreset(pid, side);
-        renderAppearanceSection(doc, hostEl);
-      };
-      preRow.appendChild(b);
-    }
-    typoCard.appendChild(preRow);
-
-    const knobs = [
-      [say('bodySize'), cap + 'FontSize', [12, 13, 14, 15], 'px'],
-      [say('bodyWeight'), cap + 'FontWeight', [350, 400, 450, 500], ''],
-      [say('headingWeight'), cap + 'HeadWeight', [500, 600, 700, 800], ''],
-      [say('smallSize'), cap + 'SmallSize', [10, 11, 12, 13], 'px'],
-      [say('smallWeight'), cap + 'SmallWeight', [400, 500, 600, 700], ''],
-    ];
-    for (const [lbl, key, vals, unit] of knobs) {
-      const r = mk(doc, 'div', 'tk-settings-row');
-      r.appendChild(mk(doc, 'span', 'tk-settings-label', lbl));
-      const g = mk(doc, 'div', 'tk-settings-chips');
-      for (const v of vals) {
-        const active = prefs[key] === v;
-        const b = mk(doc, 'button', 'tk-settings-chip' + (active ? ' active' : ''), v + unit);
-        b.type = 'button';
-        b.setAttribute('aria-pressed', active ? 'true' : 'false');
-        b.onclick = () => {
-          uiPrefs.setPref(key, v);
-          renderAppearanceSection(doc, hostEl);
-        };
-        g.appendChild(b);
-      }
-      r.appendChild(g);
-      typoCard.appendChild(r);
-    }
-    const resetBtn = mk(doc, 'button', 'tk-settings-chip', say('resetDisplayDefaults'));
-    resetBtn.type = 'button';
-    resetBtn.onclick = () => {
-      uiPrefs.resetDefaults();
-      renderAppearanceSection(doc, hostEl);
-    };
-    typoCard.appendChild(resetBtn);
-    tagSearchable(typoCard, {
-      tabId: 'appearance',
-      section: say('typography'),
-      label: say('typographyPresetsWeights'),
-      hint: say('bodySizeBody'),
-      keywords: say('fontTypographySize'),
-    });
-    hostEl.appendChild(typoCard);
-
     const zoomCard = mk(doc, 'div', 'tk-settings-card');
     zoomCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('uiZoom')));
     const zoomRow = mk(doc, 'div', 'tk-settings-zoom-row');
@@ -979,7 +903,13 @@
       hint: say('adjustInterfaceScaling'),
       keywords: say('zoomScaleMagnify'),
     });
-    hostEl.appendChild(zoomCard);
+    const resetBtn = mk(doc, 'button', 'tk-settings-chip', say('resetDisplayDefaults'));
+    resetBtn.type = 'button';
+    resetBtn.onclick = () => {
+      uiPrefs.resetDefaults();
+      renderAppearanceSection(doc, hostEl);
+    };
+    hostEl.append(zoomCard, resetBtn);
   }
 
   function buildShortcutsCard(doc) {
@@ -2102,7 +2032,6 @@
   const api = {
     TABS,
     DEFAULT_UI_PREFS,
-    TYPO_PRESETS,
     SECRET_META,
     matchesSearchQuery,
     getUiPrefs,

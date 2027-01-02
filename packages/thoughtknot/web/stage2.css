@@ -125,7 +125,7 @@
       padding-inline-start: 10px;
       border-inline-start: 4px solid var(--tk-brand);
       font-size: calc(1.35em * var(--look-head-size, 1));
-      font-weight: 700;
+      font-weight: var(--tk-heads-bold, 700);
     }
   }
 }
@@ -174,7 +174,7 @@
 }
 
 .tk-container-title {
-  font-weight: 600;
+  font-weight: var(--tk-heads-bold, 600);
 }
 
 .tk-container-title:focus-visible {
@@ -349,7 +349,7 @@
 }
 
 .tk-element-title {
-  font-weight: 600;
+  font-weight: var(--tk-heads-bold, 600);
   overflow-wrap: anywhere;
 }
 
@@ -625,7 +625,7 @@ p.tk-container-lead-text {
   background: transparent;
   color: var(--tk-ink, inherit);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--tk-heads-bold, 600);
   text-align: start;
   cursor: pointer;
 }

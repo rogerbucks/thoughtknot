@@ -50,6 +50,17 @@ offline or locked, uses the saving sign, which has a fixed place.
 - **Don't rename or move many files at once.** `scripts/review-gate.mjs` picks risky files by name, so a renamed one could miss
   its review.
 
+### Efficiency
+
+Roger's rule, 2 January 2027 (#4017). Spend tokens on judgment, never on plumbing.
+
+- **Cheapest tool that does the job.** A deterministic script goes first (`dev-fast.mjs`, `tk-cli.mjs`), then a local model on the user's machine (`OmlxClient`), then a fast cloud helper, and the top model only for architecture, hard bugs, security and data safety.
+- **Ask for the fields you need, never the whole store.** Tools and CLI reads paginate by default, project named fields (`--fields`), scope by workspace (`--in`), and return compact summaries before full records (`detail: 'summary'`).
+- **Keep the main session thin.** A session that reads more than three files or writes more than 150 lines sends a fast read-only helper to search and an execution helper to edit and run targeted tests (`npm run test:one`, `npm run check:fast`), keeping the main thread for decisions. Edit lines in place rather than rewriting whole files. See [HANDBOOK.md](../agents/HANDBOOK.md).
+- **Protect the prompt cache.** Never switch models mid-session once context grows past 50K tokens, because switching busts the cached prefix; open or delegate to a fresh session instead. Compact or hand off before leaving a large session idle past ten minutes.
+- **Share one verified diff packet across reviewers.** Build `node scripts/dev-fast.mjs ship-packet` once per ship or pull request so reviewers read one compact digest instead of re-reading the repository ten times.
+- **Poll in scripts, wake models only on trouble.** Background checks watch pull requests and jobs with zero model tokens, and wake an AI session only when a check fails or a person is needed.
+
 ## 1. What is always on, and what is a setting
 
 Roger's rule: WCAG is an option, not the default, where possible. So what nobody sees is always on. What changes the look
@@ -318,6 +329,8 @@ Use these before you make a new one. Older screens move over when they are next 
 | A choice that is on or off | `web/settings-switch.js`    | A card in Settings and its action in the palette, for one display choice (#3851)                                                                                  |
 | A saved view in a note     | `web/note-embed-view.js`    | A place in the words shows a saved view of another note (#3851). Which one is kept beside the note, never in its words                                            |
 | Data from                  | `web/data-from.js`          | A view shows the items of another note, or the rows of a data table (#3841). Only the view keeps which one, and the first tab always shows the note itself        |
+| Live search                | `web/live-search.js`        | A view lists the records of some kinds by itself, of one topic or of all (#3930). Chosen under Data from. No money until Finance moves                            |
+| Facts of a record          | `web/record-facts.js`       | The status, owner and more of a goal or a risk show as fields, and a change is made in the record (#3930)                                                         |
 | Save this                  | `web/save-this.js`          | A name, and the level to keep it at, in any menu (#3851). What is saved at a level is read in `web/saved-here.js`, and a dated copy opens with `web/kept-copy.js` |
 | Zoom between levels        | `web/note-overview-zoom.js` | Zooming out of Overview opens the level above, and zooming in goes back. That level shows so only for now                                                         |
 | Bar on a phone             | `web/note-phone.js`         | Navigate, Tools and Search, always these three. What is around a note is in `web/note-navigate.js`                                                                |

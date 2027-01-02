@@ -60,7 +60,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'Open a note that holds other notes.',
       'Press Layout, the button that says List, Grid or Canvas. On a phone, press Tools first.',
-      'Choose one. It is kept for you as a change, until you press Save view or Put it back.',
+      'Choose one. It is kept for you as a change. The three dots on the tab have Save view and Put it back.',
     ],
     at: ['notes'],
     run: 'layout',
@@ -104,8 +104,8 @@ export const HELP_TOPICS = Object.freeze([
     also: 'view views tab tabs table rows board calendar chart saved save layout filter sort draft change put back rename icon emoji hidden',
     steps: [
       'Each tab of a note or a data table is a view: the same items, with their own layout, filter and sort. Press + to add one.',
-      'Change what you like. It is kept for you, and the saved view stays as it was.',
-      'Press Save view to keep the change, Save as new view to keep both, or Put it back to drop it.',
+      'Change what you like. It is kept for you, and a dot on the tab says so. The saved view stays as it was.',
+      'Press the three dots on the tab. Save view keeps the change, Save as new view keeps both, and Put it back drops it.',
     ],
     at: ['notes'],
     run: 'layout',
@@ -187,7 +187,7 @@ export const HELP_TOPICS = Object.freeze([
     title: 'Turn numbers into a picture',
     also: 'scatter blocks by size treemap dashboard totals plot graph chart numbers amounts kpi',
     steps: [
-      'Give the items in a note a number field, such as a cost.',
+      'Give the items in a note a number field, such as a cost. Show fields in the three dots at the top brings the fields in sight.',
       'Press Layout and choose Dashboard, Scatter or Blocks by size.',
       'Below the layouts, choose which number it goes by. For a data table, "A bar for" adds up each group.',
     ],
@@ -247,6 +247,17 @@ export const HELP_TOPICS = Object.freeze([
       'Press + beside the tabs, then Data from, and choose the note or the table.',
       'It opens as a new view. Its layout, filter and order are its own.',
       'What is in it stays where it is. An item that you add here goes in that note.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'live-list',
+    title: 'Make a list that fills itself',
+    also: 'live records goals outcomes risks issues situations saved search query automatic smart list report',
+    steps: [
+      'Press + beside the tabs, then Data from. Under Records, choose a kind, such as Goals or Risks.',
+      'Choose one topic or all of them. New records of that kind show in the view by themselves.',
+      'A change that you make here, such as another status, is made in the record itself.',
     ],
     at: ['notes'],
   },
