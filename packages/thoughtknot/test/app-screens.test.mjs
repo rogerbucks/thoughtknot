@@ -113,8 +113,8 @@ test('a new item in it is a record, in the topic that is open', async (t) => {
   await fx.pressKeyed('new-note');
   const made = fx.db.db.prepare("SELECT * FROM nodes WHERE kind = 'goals' AND id <> 'harvest'").all();
   assert.deepEqual(
-    made.map((one) => one.topic),
-    ['garden'],
+    made.map((one) => [one.topic, one.title, JSON.parse(one.content_json).title]),
+    [['garden', 'New goal', 'New goal']],
   );
 });
 
@@ -207,4 +207,56 @@ test('only records can be added to a screen: of each kind in its list, and in th
   const first = risk ?? fx.db.db.prepare("SELECT * FROM nodes WHERE kind IN ('situations', 'issues')").get();
   assert.equal(others.length, 0);
   assert.equal(JSON.parse(first.content_json).severity, 'high');
+});
+
+test('nothing can be drawn on a screen, and it says why', async (t) => {
+  const fx = await start(t);
+  const { bindInk } = await import('../web/note-screen-ink.js');
+  let down;
+  const said = [];
+  const paper = { addEventListener: (type, fn) => type === 'pointerdown' && (down = fn), style: {} };
+  const began = [];
+  const ctx = { ...fx.ctx, ui: { ...fx.ctx.ui, stageBody: paper }, setStatus: (words) => said.push(words) };
+  bindInk(ctx);
+  ctx.inkController.beginStroke = (...all) => began.push(all);
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  ctx.inkController.toggleDrawMode(true);
+  const frame = { dataset: { nodeId: STRATEGY }, closest: () => frame };
+  down({ target: frame, button: 0, pointerId: 1, clientX: 5, clientY: 5, preventDefault: () => {} });
+  assert.match(said[0], /Make your own copy to draw/);
+  assert.deepEqual(began, []);
+});
+
+test('More offers nothing for a screen that only a stored note can do', async (t) => {
+  const fx = await start(t);
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  await fx.pressKeyed('more');
+  for (const key of ['note-archive', 'note-earlier', 'more-freeze', 'note-delete', 'note-remind', 'note-comments'])
+    assert.equal(fx.byKey(key), undefined, key);
+  assert.ok(fx.byKey('more-copy'), 'it can be printed');
+  assert.equal(rows(fx).length, 0);
+});
+
+test('a setting that a note keeps beside it is tried with the look, and goes with the copy', async (t) => {
+  const fx = await start(t);
+  const { setOptions, optionsOf } = await import('../web/note-options.js');
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  await setOptions(fx.ctx, STRATEGY, ({ linked }) => ({ magnets: false, linked: { ...linked, centre: 'eat' } }));
+  assert.equal(optionsOf(fx.ctx, STRATEGY).magnets, false);
+  assert.equal(optionsOf(fx.ctx, STRATEGY).linked.centre, 'eat');
+  assert.equal(rows(fx).length, 0);
+  await fx.pressKeyed('screen-copy');
+  const kept = rows(fx).filter((row) => row.owner_id === 'app:options');
+  assert.deepEqual(
+    kept.map((row) => JSON.parse(row.deltas_json).magnets),
+    [false],
+  );
+  assert.equal(optionsOf(fx.ctx, fx.ctx.local.activeContainerId).linked.centre, 'eat');
+});
+
+test('a list that fills itself is not kept as a dated copy, and it says why', async (t) => {
+  const fx = await start(t);
+  const { copyNow } = await import('../web/kept-copy.js');
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  await assert.rejects(copyNow(fx.ctx, STRATEGY), /fills itself/);
 });

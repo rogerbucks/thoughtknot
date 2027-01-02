@@ -155,10 +155,13 @@ const madeIn = (ctx, id) =>
 /** A screen of the app's own is not changed. What is tried in it stays with its tab while the app is open. */
 function tryOnScreen(ctx, id, at, change) {
   const view = viewAt(ctx, id, at);
-  const patch = view && change(tidy(deltasOf(ctx, id, view)));
+  const now = view && tidy(deltasOf(ctx, id, view));
+  const patch = view && change(now);
   if (!patch) return;
-  const { look } = splitChange(patch, tidy(deltasOf(ctx, id, view)), view.look.layout);
-  const next = { ...view.draft, ...look };
+  // What a note would keep beside it is tried too. What is under what goes by the links here.
+  const { look, own, ofItems } = splitChange(patch, now, { ...view.look, ...view.draft }.layout);
+  const next = { ...view.draft, ...look, ...own, ...ofItems };
+  delete next.tree;
   for (const key of Object.keys(next)) if (isSame(key, next, view.look)) delete next[key];
   trySo(ctx, id, at, next);
   ctx.renderStage();

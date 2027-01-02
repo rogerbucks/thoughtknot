@@ -3,8 +3,8 @@
 
 import { screenTitle } from './app-screens.js';
 import { undoThis } from './note-screen-undo.js';
-import { openView, setOpenView, trySo, viewsOf } from './note-views.js';
-import { keepLast, make } from './note-views-save.js';
+import { lookIn, openView, setOpenView, trySo, viewsOf, withoutLook } from './note-views.js';
+import { keepBeside, keepLast, make } from './note-views-save.js';
 import { isAllAreas } from './research-scope.js';
 import { goTo } from './side-bar-way.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -38,10 +38,12 @@ export async function copyScreen(ctx, id) {
       const { node } = await ctx.api(`${ctx.coreBase()}/nodes`, { method: 'POST', body });
       made = node.id;
       for (const [nth, view] of views.entries()) {
-        const deltas = { v: 1, ...view.look, ...view.draft, at: nth + 1 };
+        const deltas = { v: 1, ...lookIn({ ...view.look, ...view.draft }), at: nth + 1 };
         const row = await make(ctx, made, 'app:view', deltas, { name: view.name });
         if (view.id === open) setOpenView(ctx, made, row.id);
       }
+      // The rest of what was tried is kept beside a note, for all of its tabs.
+      await keepBeside(ctx, made, withoutLook(views.find((view) => view.id === open).draft ?? {}));
       await ctx.loadStage();
     });
     await goTo(ctx, made);

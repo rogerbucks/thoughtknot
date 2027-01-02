@@ -193,3 +193,11 @@ export function dataExportRow(ctx, body, { node, key, button, kept = null }) {
   const run = () => void openDataExport(ctx, node, button(), kept);
   body.append(menuRow(ctx.doc, { key, label: say('saveTable'), hint: 'CSV', run }));
 }
+
+/** Saves the table that the open note is, or shows, as a file. */
+export function tableFileRow(ctx, body, { activeNode, layoutMode }) {
+  dataExportRow(ctx, body, { node: activeNode, key: 'more-export', button: ctx.screen.moreButton });
+  if (!ctx.userApi() || layoutMode !== 'table' || ctx.local.shownTable?.note.id !== activeNode.id) return;
+  const open = () => openExport(ctx, ctx.screen.moreButton());
+  body.appendChild(menuRow(ctx.doc, { key: 'more-export', label: say('saveTable'), hint: 'CSV', run: open }));
+}

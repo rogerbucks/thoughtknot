@@ -67,6 +67,20 @@ const sayNew = wordsFor('newTitles', {
   data: 'New Data',
   map: 'New Map',
   section: 'New group',
+  goals: 'New goal',
+  strategic_goals: 'New strategy',
+  outcomes: 'New outcome',
+  objectives: 'New objective',
+  outcome_specs: 'New outcome spec',
+  now: 'New action',
+  plans: 'New plan',
+  schedule: 'New step',
+  recurring_items: 'New recurring item',
+  decisions: 'New decision',
+  questions: 'New question',
+  risks: 'New risk',
+  issues: 'New issue',
+  situations: 'New situation',
   other: 'New {kind}',
 });
 export const newTitle = (kind) =>
@@ -74,10 +88,13 @@ export const newTitle = (kind) =>
     ? sayNew(kind)
     : sayNew('other', { kind: kind.charAt(0).toUpperCase() + kind.slice(1) });
 
+/** The kinds whose name can give way to the first words. */
+const GIVEN = sayNew.keys.filter((kind) => !['media', 'data', 'map', 'section', 'other'].includes(kind));
+
 /** Whether the app gave this title, in any language, because it is stored in the one it was made in, so that the first words can take its place. */
 export const isGivenTitle = (title) =>
-  ['', untitled(), newTitle('note'), newTitle('text')].includes(title) ||
-  [say.everywhere('untitled'), sayNew.everywhere('note'), sayNew.everywhere('text')].flat().includes(title);
+  ['', untitled(), ...GIVEN.map(newTitle)].includes(title) ||
+  [say.everywhere('untitled'), ...GIVEN.map((kind) => sayNew.everywhere(kind))].flat().includes(title);
 
 // For the plain scripts, which can't import it.
 (globalThis.window ?? globalThis).__TK_WORDS__.newTitle = newTitle;

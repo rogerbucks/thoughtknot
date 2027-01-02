@@ -46,7 +46,7 @@ export const lookIn = (deltas) => {
   return look;
 };
 const withoutKeys = (all, keys) => pick(all, (key) => !keys.includes(key));
-const withoutLook = (deltas) => pick(deltas, (key) => !LOOK.has(key));
+export const withoutLook = (deltas) => pick(deltas, (key) => !LOOK.has(key));
 
 const MOST = 1000;
 async function readRows(read, url) {

@@ -345,7 +345,8 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
   const activeContainer = live ? null : whereToAdd(local, action.into, action.isSet);
   const activeContainerId = activeContainer?.id;
   const kind = String(action.kind || 'note');
-  const nodeTitle = title || newTitle(kind);
+  // A record is called after its own kind, because its name is a part of what it says.
+  const nodeTitle = title || newTitle(live ? readLive(live).kinds[0] : kind);
   const { nodePayload, inheritedTags } = applyFocusFilterToCreate(
     live
       ? recordFor(live, action.topic ?? topicToAdd(local, live), nodeTitle)
