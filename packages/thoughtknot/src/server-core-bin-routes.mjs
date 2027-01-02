@@ -6,6 +6,7 @@ import { copiesOfBin } from './core-data-copies.mjs';
 import { emptyBin, frozenCopiesOfBin, goOnEmptying, removeWaitingFiles } from './core-repo-bin-empty.mjs';
 import { listBin, listNotInAnyNote } from './core-repo-bin-lists.mjs';
 import { listFields } from './core-repo-fields.mjs';
+import { viewsOfBin } from './core-view-source.mjs';
 import { putBackNode } from './core-repo-bin.mjs';
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -21,7 +22,7 @@ function readBin(studioDb, limit) {
   const frozen = frozenCopiesOfBin(studioDb.db) + copiesOfBin(studioDb);
   const list = listBin(studioDb, { limit });
   const copies = { frozen_copies: frozen, lost_copies: copiesLost(studioDb.db), old_copies: copiesUnused(studioDb.db) };
-  return { ...list, fields, backups, ...copies };
+  return { ...list, fields, backups, ...copies, views: viewsOfBin(studioDb.db) };
 }
 
 export async function handleCoreBinRoutes({ req, res, method, rest, url, studioDb, actorCtxFrom }) {

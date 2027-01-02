@@ -69,6 +69,11 @@ const say = wordsFor('noteScreenBin', {
     one: 'A frozen copy of a table that no note shows any more goes too. Undo can’t bring it back after that.',
     other: '{count} frozen copies of tables that no note shows any more go too. Undo can’t bring them back after that.',
   },
+  views: {
+    one: 'A saved view in another note shows what is in one of these. That view goes too, with changes to it that you have not saved.',
+    other:
+      '{count} saved views in other notes show what is in these. Those views go too, with changes to them that you have not saved.',
+  },
   olderOnesNot: { one: '{count} older one not shown.', other: '{count} older ones not shown.' },
 });
 
@@ -195,7 +200,11 @@ export function describeEmptied(out) {
 }
 
 /** The one thing that can’t be undone, so the first press only asks, and the second is on another button. */
-function emptyRow(ctx, screen, { count, as_at, fields = [], parts = [], links = 0, backups = [], ...copies }) {
+function emptyRow(
+  ctx,
+  screen,
+  { count, as_at, fields = [], parts = [], links = 0, views = 0, backups = [], ...copies },
+) {
   const { frozen_copies: frozen = 0, lost_copies: lost = 0, old_copies: old = 0 } = copies;
   const { doc, hostEl } = ctx;
   const all = both(count, fields.length, sizeOfParts(parts));
@@ -224,6 +233,7 @@ function emptyRow(ctx, screen, { count, as_at, fields = [], parts = [], links = 
     const note = [say('backups')];
     if (backups.length > 0) note.push(say('look', { places: region().list(backups) }));
     if (links > 0) note.push(linksLost(links));
+    if (views > 0) note.push(say('views', { count: views }));
     if (frozen > 0) note.push(say('frozen'));
     if (lost > 0) note.push(say('lost', { count: lost }));
     if (old > 0) note.push(say('old', { count: old }));
