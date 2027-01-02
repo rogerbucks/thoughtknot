@@ -91,6 +91,12 @@ test('push-ready handles no-open-pr vs real gh pr view errors', () => {
   assert.equal(noPr.code, 0);
   assert.equal(noPr.report.pr, 'no-open-pr');
 
+  const noOpenPr = runPushReady(opts, {
+    runner: baseRunner(res(1, '', 'no open pull requests found for branch "sara/review-gate"')),
+  });
+  assert.equal(noOpenPr.code, 0);
+  assert.equal(noOpenPr.report.pr, 'no-open-pr');
+
   const authErr = runPushReady(opts, {
     runner: baseRunner(res(1, '', 'gh: To use GitHub CLI, please run gh auth login')),
   });
@@ -104,4 +110,12 @@ test('push-ready handles no-open-pr vs real gh pr view errors', () => {
   assert.equal(enoent.code, 1);
   assert.equal(enoent.report.step, 'ready');
   assert.match(enoent.report.summary, /ENOENT/);
+
+  const badJson = runPushReady(opts, {
+    runner: baseRunner(res(0, 'not-json{')),
+  });
+  assert.equal(badJson.code, 1);
+  assert.equal(badJson.report.status, 'FAIL');
+  assert.equal(badJson.report.step, 'ready');
+  assert.match(badJson.report.summary, /invalid JSON/);
 });

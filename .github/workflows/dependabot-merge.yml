@@ -55,7 +55,7 @@ jobs:
             exit 1
           fi
           gh api -X DELETE "repos/$REPO/issues/$N/labels/claude-quota-fallback" --silent || echo "no claude-quota-fallback label"
-      # main's own copy of the risky list, so no code from the pull request runs with this job's token
+      # main's own copy of the gated list, so no code from the pull request runs with this job's token
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}

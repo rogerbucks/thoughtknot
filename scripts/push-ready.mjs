@@ -277,7 +277,7 @@ export function runPushReady(opts, { root = ROOT, runner = defaultRunner } = {})
     const viewRes = runner('gh', ['pr', 'view', '--json', 'number,isDraft,url'], { cwd: root });
     if (viewRes.status !== 0) {
       const errText = String(viewRes.error?.message || viewRes.stderr || viewRes.stdout || '').trim();
-      if (!viewRes.error && /no pull requests? found/i.test(errText)) {
+      if (!viewRes.error && /no (?:open )?pull requests? found/i.test(errText)) {
         prState = 'no-open-pr';
       } else {
         const reason = errText.split('\n').pop() || 'gh pr view failed';
@@ -293,7 +293,22 @@ export function runPushReady(opts, { root = ROOT, runner = defaultRunner } = {})
         };
       }
     } else {
-      const info = JSON.parse(viewRes.stdout || '{}');
+      let info;
+      try {
+        info = JSON.parse(viewRes.stdout || '{}');
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        return {
+          code: 1,
+          report: {
+            status: 'FAIL',
+            step: 'ready',
+            branch,
+            summary: `Pushed ${branch}, but gh pr view returned invalid JSON (${reason}).`,
+            next: 'Check gh auth status, network access, and gh pr view, then mark the pull request ready.',
+          },
+        };
+      }
       if (info.isDraft) {
         const readyRes = runner('gh', ['pr', 'ready'], { cwd: root });
         if (readyRes.status !== 0) {
