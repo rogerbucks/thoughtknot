@@ -10,6 +10,7 @@ import { fieldWords, readWords } from './note-words.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
 import { itemCount, untitled } from './common-words.js';
+import { region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('containerViews', {
@@ -22,6 +23,8 @@ const say = wordsFor('containerViews', {
   isChecked: 'checked',
   summary: 'Summary',
   notes: 'Notes',
+  justNow: 'Just now',
+  updatedAt: 'Updated {when}',
 });
 /** The columns that every table has, by the names that they are stored under. */
 const sayColumn = wordsFor('containerColumns', {
@@ -60,6 +63,26 @@ function mk(doc, tag, cls, text) {
   if (text !== undefined && text !== null) n.textContent = String(text);
   return n;
 }
+
+/** Shared `<time>` element builder for a note's `updated_at` timestamp, omitted for virtual or undated notes. */
+export function renderUpdatedTime(doc, node, cls, format) {
+  if (!node || node._virtual || !node.updated_at) return null;
+  const when = region().moment(node.updated_at);
+  if (!when) return null;
+  const isRecent = Math.abs(Date.now() - Date.parse(node.updated_at)) < 60_000;
+  const { text, title } = format({ isRecent, when, relative: () => region().relative(node.updated_at) });
+  const el = mk(doc, 'time', cls, text);
+  el.dateTime = node.updated_at;
+  el.setAttribute('datetime', node.updated_at);
+  el.title = title;
+  return el;
+}
+
+const renderCardUpdated = (doc, node) =>
+  renderUpdatedTime(doc, node, 'tk-element-updated', ({ isRecent, when, relative }) => ({
+    text: isRecent ? say('justNow') : relative(),
+    title: say('updatedAt', { when }),
+  }));
 
 /** Puts a Map card in its own box, so a long note can't run over its neighbours. */
 export function placeSpatialSlot(slot, box) {
@@ -232,6 +255,8 @@ export function renderLeafElement(
   titleRow.appendChild(titleEl);
   const altBadge = renderAltitudeBadge(doc, altitude);
   if (altBadge) titleRow.appendChild(altBadge);
+  const updatedEl = renderCardUpdated(doc, node);
+  if (updatedEl) titleRow.appendChild(updatedEl);
   el.appendChild(titleRow);
 
   if (isTitle) {
