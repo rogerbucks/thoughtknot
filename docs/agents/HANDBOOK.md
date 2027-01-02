@@ -8,13 +8,28 @@ ThoughtKnot now lives in `packages/thoughtknot/` (Node 24+ PWA and Tier 2 MCP Ap
 
 ## Run the tests cheaply
 
+- `npm run test:one -- <file...>` — targeted inner-loop run via `scripts/dev-fast.mjs test` (`run-ceiling.mjs` +
+  `quiet-reporter.mjs`, `<2s` feedback on single test files).
+- `npm run check:fast` — single-command preflight via `scripts/dev-fast.mjs check`: runs fast mechanical changed-file
+  checks (`<= 385` lines under `packages/thoughtknot/src/`, `<= 100` lines/function, zero `innerHTML`/`outerHTML`/
+  `insertAdjacentHTML`/`window.prompt(`, `web/index.html` vs `web/mcp-shell.html` parity) followed by `lint`,
+  `format:check`, `check-classification.mjs --all`, `check-data-guard.mjs --all`, `db:rehearsal`, and `test:ai`.
+- `node scripts/dev-fast.mjs ship-packet [base-ref]` — writes a compact changed-file & mechanical-check digest for tiered
+  ship reviewers.
+- `node packages/thoughtknot/src/tk-cli.mjs <cmd>` — forward-compatible Tier 2 CLI (`spaces`, `search`, `list`,
+  `get`, `propose-note`, `propose-record`, `intake-run`, `link`, `review-diff`) routed through `src/space-plugin.mjs` /
+  `src/space-router.mjs` + `src/mcp-handlers.mjs` (never raw SQLite; `private.sqlite` unreachable; Finance views and AI
+  trust levels enforced; writes stamped `not checked`). Supports `--in <workspace-code>`, `--fields <comma-list>`,
+  single-encoded `--json`, `--limit`/`--offset`, and optional `--summarize` / `--review-diff` via loopback/Tailscale
+  `OmlxClient` that degrades cleanly offline.
 - `npm run test:ai` — the whole suite, quietly. One line when all pass (`ok N tests`). For each failure: `file:line name`,
   a short expected and actual (cut at 200 characters), and the first stack frame in our code. Tests' own logging is
   dropped.
 - `npm test` — the same suite, verbosely.
 - `npm run db:rehearsal --workspace packages/thoughtknot` — database rehearsal check (also run by `pre-push`).
-- Never run bare `node --test`: only `npm test`, `npm run test:ai`, and `npm test --workspace packages/thoughtknot` are
-  capped by `scripts/run-ceiling.mjs`. Its line `run-ceiling: stopped the run …` means a test runs away: fix the test.
+- Never run bare `node --test`: only `npm test`, `npm run test:ai`, `npm run test:one -- <file...>`, and
+  `npm test --workspace packages/thoughtknot` are capped by `scripts/run-ceiling.mjs`. Its line
+  `run-ceiling: stopped the run …` means a test runs away: fix the test.
 
 ## Which model, and when to use a helper
 
