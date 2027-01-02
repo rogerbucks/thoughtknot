@@ -104,7 +104,7 @@ agreed place keeps its order against other agreed places in the same run of work
 | 3 | **Merged.** **Finish Ship 3:** the rest of theming (#3380), and the data pieces: drag a row to another lane or day, and a bar for each group (#3542) | Agreed |
 | 4 | Faults and smaller pieces from Ship 3 (#3877), the assistants' tool for data tables after its privacy review, and changing a note table into a data table (#3542) | Proposed |
 | 5 | **Antigravity and `/app` open on Strategy,** and Notes fills the window instead of a pop-up. Dashboard, Strategy, Plan & Execute, Finance, Governance, Research, References, Watchers and Publish stay listed by name, in the latest design (#3911). The first ship after Ship 4. A quick step that moves no screen over | Agreed |
-| 6 | **Merged.** **Shared parts** for every new screen (#3854), one word for each thing (#3860), and clues on empty screens (#3859). Before saved views | Agreed |
+| 6 | **Shared parts and words merged. Clues still to do.** **Shared parts** for every new screen (#3854), one word for each thing (#3860), and clues on empty screens (#3859). Before saved views | Agreed |
 | 7 | **Merged, in TEST.** **Saved views** (#3851), then **Data from** (#3841), with the rest of #3870 | Agreed, #3870 proposed |
 | 8 | **In a draft pull request.** **The older `/app` screens move, ship 1:** every area but Finance, with the views and functions that are missing, and the user picks the start page. Strategy is built first (#3930, #3349). After saved views, by Roger's choice. See [the order](#the-app-functions-in-order) | Agreed |
 | 9 | **Ship 2: Finance** moves, once its numbers match the old cards to the cent and each AI has its own finance setting (#3930) | Agreed |
