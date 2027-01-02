@@ -229,6 +229,22 @@
   background: var(--tk-brand);
 }
 
+/* The day that an item was planned to end. It stands out above and below the bar, so that it shows on top of one too. */
+.tk-sch-plan {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--tk-plan) * 1cqi - var(--tk-shown) - 2px);
+  width: 4px;
+  border: 1px solid var(--tk-base);
+  border-radius: 2px;
+  background: var(--tk-ink);
+  pointer-events: none;
+
+  &.is-late {
+    background: var(--tk-risk);
+  }
+}
+
 .tk-sch-when {
   color: var(--tk-muted);
   font-size: 12px;

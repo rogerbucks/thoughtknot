@@ -7,6 +7,7 @@ import { renderChartLayout } from './container-render-views.js';
 import { boxOf } from './item-size.js';
 import { renderBlocksLayout, renderDashboardLayout, renderHillLayout, renderScatterLayout } from './layout-measures.js';
 import { makeField } from './note-field-add.js';
+import { chartRows, styledChart } from './note-chart-style.js';
 import { fieldsFor, hasFormula, inWords, isShort, rawOf } from './note-fields-data.js';
 import { untitled } from './common-words.js';
 import { counted, setOnMany } from './note-many.js';
@@ -259,6 +260,12 @@ function chartFor(ctx, note, items, { callbacks }) {
   const { doc } = ctx;
   const wrap = mk(doc, 'div', 'tk-chart');
   const { size: field } = measuresOf(ctx, note.id);
+  const styled = styledChart(doc, {
+    ...{ title: note.title, field, isCut: isShort(ctx, note.id), measures: optionsOf(ctx, note.id).measures },
+    nodes: countedIn(ctx, note.id, items.map(({ node }) => node)), // prettier-ignore
+    fields: fieldsFor(ctx, nodesIn(ctx, note.id).filter(canHaveFields)),
+  });
+  if (styled) return styled;
   if (!field) {
     wrap.append(needs(ctx, note, { text: say('needBar'), keys: ['size'] }));
     return wrap;
@@ -386,17 +393,25 @@ const PARTS = Object.freeze({
 export function measureRows(ctx, body, note, mode) {
   const { doc } = ctx;
   const now = measuresOf(ctx, note.id);
+  const counts =
+    mode === 'chart' &&
+    chartRows(doc, body, {
+      ...{ measures: optionsOf(ctx, note.id).measures, amount: now.size },
+      fields: fieldsFor(ctx, nodesIn(ctx, note.id).filter(canHaveFields)),
+      set: (change) => setOptions(ctx, note.id, ({ measures }) => ({ measures: { ...measures, ...change } })),
+    });
   for (const key of PARTS[mode]) {
     const fields = key === 'hill' ? now.all.filter(isPercent) : now.all;
     body.append(menuHeading(doc, say(mode === 'chart' ? 'chart' : key)));
-    if (fields.length === 0) body.append(mk(doc, 'p', 'tk-nm-note', say('noFields')));
+    if (counts) body.append(counts);
+    else if (fields.length === 0) body.append(mk(doc, 'p', 'tk-nm-note', say('noFields')));
     for (const field of fields) {
       // The one that is on the other side changes places with it.
       const other = { across: 'up', up: 'across' }[key];
       const swap = other && now[other] === field ? { [other]: now[key]?.id ?? null } : {};
       const change = ({ measures }) => ({ measures: { ...measures, [key]: field.id, ...swap } });
       const run = () => void setOptions(ctx, note.id, change);
-      const checked = now[key] === field;
+      const checked = now[key] === field && !counts?.isChosen;
       body.append(menuRow(doc, { key: `measure-${key}-${field.id}`, label: field.name, checked, run }));
     }
   }

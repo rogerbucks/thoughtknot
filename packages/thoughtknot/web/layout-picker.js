@@ -51,7 +51,7 @@ const say = wordsFor('layouts', {
   tableWords: 'spreadsheet excel rows columns database budget money',
   chart: 'Chart',
   chartHint: 'bars',
-  chartWords: 'bar graph budget money',
+  chartWords: 'bar graph budget money flow sankey line trend over time',
   calendar: 'Calendar',
   calendarHint: 'a month of days',
   calendarWords: 'month dates diary',

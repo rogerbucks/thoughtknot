@@ -395,3 +395,31 @@ test('both draw from plain data, also a very long time and no dates at all', () 
   assert.equal(found(none, 'tk-sch-time').length, 0);
   assert.equal(dateOf(today), '2026-12-31');
 });
+
+test('a schedule can be compared with the day that things were planned to end', async (t) => {
+  const fx = await openDated(t, 'schedule', { linked: true });
+  const { field } = await post(fx, '/fields', { name: 'Planned', kind: 'date' });
+  fx.fields.Planned = field;
+  await fx.set('gate', { Planned: on(7) });
+  await fx.draw();
+  const when = () => fx.all().find((el) => el.className === 'tk-sch-when').textContent;
+  const marks = () => fx.all().filter((el) => el.classList.contains('tk-sch-plan'));
+  assert.doesNotMatch(when(), /planned/, 'only when it is asked for');
+  assert.equal(marks().length, 0);
+  await fx.press('options');
+  await fx.press('chip-group');
+  await fx.press(`dates-plan-${field.id}`);
+  await rest();
+  assert.match(when(), /3 days, 5 days later than planned$/);
+  assert.ok(marks()[0].classList.contains('is-late'));
+  await fx.set('gate', { Planned: on(12) });
+  await fx.draw();
+  assert.match(when(), /as planned$/);
+  await fx.set('gate', { Planned: on(13) });
+  await fx.draw();
+  assert.match(when(), /1 day earlier than planned$/);
+  await fx.press('chip-group');
+  await fx.press('dates-plan-auto');
+  await rest();
+  assert.equal(marks().length, 0);
+});

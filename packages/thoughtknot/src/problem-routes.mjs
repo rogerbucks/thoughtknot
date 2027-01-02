@@ -1,6 +1,7 @@
 // The problem log for the signed-in user of the local page (#3533), and the answer to a fault nobody expected.
 import { routeShape } from './problem-log.mjs';
 import { faultText } from './problem-tool.mjs';
+import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
 export function answerFault({ req, res, method, err, isSignedIn, problems }) {
@@ -13,7 +14,19 @@ export function answerFault({ req, res, method, err, isSignedIn, problems }) {
   sendJson(res, 500, { code: 'internal', error: faultText(shown), ...(shown ? { problem: shown } : {}) });
 }
 
-export async function handleProblemRoutes({ req, res, method, pathname, url, problems, checkApp }) {
+/** Only when the newest backup was made. The names of the folders and the counts stay here. */
+async function handleBackup({ res, method, sqlcipherAdapter }) {
+  if (method !== 'GET' && method !== 'POST') return false;
+  if (!sqlcipherAdapter) throw new Refusal('unavailable', 'This copy of the app has no encrypted database to back up.');
+  if (method === 'POST') await sqlcipherAdapter.backupNow();
+  const { snapshots } = await sqlcipherAdapter.backupStatus();
+  sendJson(res, 200, { at: snapshots?.[0]?.createdAt ?? null });
+  return true;
+}
+
+export async function handleProblemRoutes(ctx) {
+  const { req, res, method, pathname, url, problems, checkApp } = ctx;
+  if (pathname === '/api/host/backup') return handleBackup(ctx);
   if (pathname === '/api/host/check' && method === 'POST') {
     sendJson(res, 200, await checkApp());
     return true;

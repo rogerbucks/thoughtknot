@@ -1,6 +1,8 @@
 // Host-only adapter binding ThoughtKnot's unified tabbed, searchable Settings dialog (/, /app, and MCP App).
 // Delegates rendering, ARIA tab navigation, cross-tab search, and /api/host/settings saves to settings-dialog.js.
 
+import { createBackupCard } from './backup-card.js';
+
 export function bindSettingsScreen({ dialog, btnOpen, api, setStatus, getPrivateSetup }) {
   if (!dialog || !btnOpen) return null;
   const mod = window.__TK_SETTINGS_DIALOG__;
@@ -13,5 +15,6 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus, getPrivate
     hostApi: api,
     setStatus,
     getPrivateSetup,
+    backupCard: () => createBackupCard(dialog.ownerDocument, api).card,
   });
 }
