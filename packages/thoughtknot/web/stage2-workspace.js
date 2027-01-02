@@ -269,9 +269,13 @@ export function createStage2Workspace({
       placeItemBar(ctx, ctx.screen);
       afterChoosing(ctx);
     },
-    openNote: (id, { back = false, zoomed } = {}) => (
+    openNote: (id, { back = false, zoomed, at } = {}) => (
       endLine(ctx),
-      afterDrops(ctx, () => openNote(ctx, id, back, zoomed))
+      afterDrops(ctx, () => {
+        // The spot to go to in it, which a draw of the note before it would take.
+        if (at !== undefined) local.wantSpot = at;
+        openNote(ctx, id, back, zoomed);
+      })
     ),
     backTo: (trail) => backTo(ctx, trail),
     saveTitle: (...title) => saveTitle(ctx, ...title),

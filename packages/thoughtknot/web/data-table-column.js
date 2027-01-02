@@ -15,8 +15,8 @@ import {
   setColumn,
   wasClash,
 } from './data-table-choices.js';
-import { addRule, filterKey, openFilter, openPanel, seg } from './data-table-filter.js';
-import { sortByOne } from './data-table-order.js';
+import { addRule, openPanel, seg } from './data-table-filter.js';
+import { openOrder, orderKey, sortByOne } from './data-table-order.js';
 import { askMatch, askTable } from './data-table-link-column.js';
 import { untitled } from './common-words.js';
 import { bigSend, valuesOf } from './data-table-big.js';
@@ -298,7 +298,7 @@ export function openColumn(view, id, button, how = {}) {
     }
     const filter = () => {
       // The panel opens beside its button first, because the bar is drawn again with the new rule.
-      openFilter(view, nowOf(view).bar.querySelector(`[data-k="${filterKey(view)}"]`));
+      openOrder(view, nowOf(view).bar.querySelector(`[data-k="${orderKey(view)}"]`), 'filter');
       void addRule(view, field);
     };
     body.append(menuRow(doc, { key: 'data-filter-by', label: say('filterBy'), run: filter }));

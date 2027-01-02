@@ -328,14 +328,21 @@ export async function freshen(ctx, { isOwn = false } = {}) {
   const all = [...(ctx.local.dataTables?.values() ?? [])];
   const isShown = (model) => [...model.views].some((view) => !view.isGone());
   const shown = all.filter((one) => one.fields && !one.kept && !one.isLeft && !one.isBehind && isShown(one));
+  let isLeft = false;
   for (const model of shown) {
     const { turn } = model;
     const out = await askRows(ctx, model, { limit: 1, region: regionToSend() }).catch(() => null);
-    if (!out || turn !== model.turn || model.isLeft || model.isBehind || model.pending.size > 0) continue;
+    if (!out || turn !== model.turn || model.isLeft || model.isBehind) continue;
+    // What is being saved here would be drawn over. It is looked at again once that is done.
+    if (model.pending.size > 0) {
+      isLeft = true;
+      continue;
+    }
     if (out.as_at === (isOwn ? model.asAt : model.rowsAt)) continue;
     if (model.edit) model.isBehind = true;
     else reload(ctx, model);
   }
+  return isLeft;
 }
 
 const FRESH_MS = 300;
@@ -351,7 +358,7 @@ export function watchTables(ctx) {
     waiting ??= setTimeout(() => {
       const how = { isOwn };
       [waiting, isOwn] = [null, true];
-      void freshen(ctx, how);
+      void freshen(ctx, how).then((isLeft) => isLeft && look({ by: how.isOwn ? ctx.device : null }));
     }, FRESH_MS);
   };
   doc.addEventListener?.('visibilitychange', () => doc.visibilityState === 'visible' && look());

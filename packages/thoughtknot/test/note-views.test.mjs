@@ -25,7 +25,14 @@ const tabs = (fx) =>
       const text = `${name}${has('tk-view-dot') ? '•' : ''}`;
       return el.classList.contains('is-open') ? `[${text}]` : text;
     });
-const said = (fx) => fx.words(fx.all().find((el) => el.classList.contains('tk-view-said')));
+/** What a screen reader says of the open tab. */
+const said = (fx) => {
+  const tab = fx.all().find((el) => el.classList.contains('tk-view') && el.classList.contains('is-open'));
+  return fx
+    .all(tab)
+    .find((el) => el.classList.contains('tk-view-tab'))
+    .getAttribute('aria-label');
+};
 const layout = (fx) => fx.ws.inner().screen.lastView.eff.layout_mode;
 const undo = async (fx) => {
   fx.doc.activeElement?.blur?.();
@@ -76,11 +83,15 @@ async function open(t, options) {
 test('what is tried is kept on its tab and the saved view stays, until Save view', async (t) => {
   const fx = await open(t);
   assert.deepEqual(tabs(fx), ['[Table]']);
-  assert.equal(said(fx).trim(), '');
+  assert.equal(said(fx), 'Table');
+  await fx.press('view-menu');
+  assert.ok(fx.byKey('view-save').disabled, 'there is nothing to save yet, and the row keeps its place');
+  assert.ok(fx.byKey('view-put-back').disabled);
+  await fx.press('view-menu');
   await fx.only('gate');
   assert.deepEqual(rows(fx), ['gate']);
   assert.deepEqual(tabs(fx), ['[Table•]']);
-  assert.match(said(fx), /You changed this view\. It is kept for you\./);
+  assert.equal(said(fx), 'Table, changed');
   assert.equal(live(fx, 'app:options').length, 0);
   // Opened again, nothing was asked and nothing is lost.
   const again = await openRealScreen(t, 'jobs', { from: fx });
@@ -284,10 +295,10 @@ test('what the filter hides is counted, and listed under the view by one press',
   const fx = await open(t);
   await fx.only('gate');
   const list = () => fx.all().find((el) => el.classList.contains('tk-hidden-items'));
-  assert.equal(list().hidden, true);
+  assert.match(fx.words(list()), /1 hidden/);
+  assert.doesNotMatch(fx.words(list()), /seeds/);
   assert.equal(fx.byKey('left-out').getAttribute('aria-expanded'), 'false');
   await fx.press('left-out');
-  assert.equal(list().hidden, false);
   assert.match(fx.words(list()), /Hidden by the filter of this view.*seeds/s);
   await fx.press('hidden-seeds');
   assert.equal(fx.ws.getActiveContainerId(), 'seeds');
@@ -325,6 +336,24 @@ test('a change in another window waits for Show, and both changes are kept', asy
   await settle();
   const { filter, sort, space } = draftIn(fx);
   assert.deepEqual([filter.rules.length, sort.length, space], [1, 1, 2]);
+});
+
+test('Save view keeps what another window tried on the same view since, and says so', async (t) => {
+  for (const [key, told] of [
+    ['view-save', /is saved as you saw it\. Another window changed it too/],
+    ['view-save-new', /is a new view\. Another window changed the first one too/],
+    ['view-put-back', /Another window changed “Table” too\. This is how it is now/],
+  ]) {
+    const fx = await open(t);
+    await fx.only('gate');
+    const other = await openRealScreen(t, 'jobs', { from: fx });
+    const { setOptions } = await import('../web/note-options.js');
+    await setOptions(other.ws.inner(), 'jobs', () => ({ space: 2 }));
+    await settle();
+    await fx.press(key);
+    assert.match(fx.said(), told, key);
+    assert.equal(draftIn(fx).space, 2, `${key} leaves what was not seen here`);
+  }
 });
 
 test('a view that names a field that was removed says so, and goes on without it or puts it back', async (t) => {
@@ -376,7 +405,7 @@ test("an assistant's window shows the saved views and can only try one", async (
   await window.press('layout-grid');
   assert.equal(layout(window), 'grid');
   assert.equal(draftIn(fx), null);
-  assert.equal(said(window).trim(), '');
+  assert.doesNotMatch(said(window), /changed/);
 });
 
 /** Makes the next reading or saving wait, and returns what lets it go on. */

@@ -5,6 +5,7 @@ import test from 'node:test';
 import { afterDrops, free, hold, inTurn } from '../web/note-screen-hold.js';
 import { keepToastClear } from '../web/toast-place.js';
 import { showsFields } from '../web/note-fields-shown.js';
+import { rootLook } from '../web/note-page.js';
 
 const rest = () => new Promise((go) => setTimeout(go));
 
@@ -80,7 +81,7 @@ test('the message with Undo stands at the foot, above the bars that are there', 
   assert.equal(place([box(900, 740, 60, 60)]), '16px', 'a button beside it is no reason to move');
 });
 
-test('fields are hidden until the user shows them', (t) => {
+test('fields are hidden until the user shows them, and only a note is a sheet', (t) => {
   const was = globalThis.window;
   t.after(() => (was ? (globalThis.window = was) : delete globalThis.window));
   for (const [prefs, is] of [
@@ -91,4 +92,6 @@ test('fields are hidden until the user shows them', (t) => {
     globalThis.window = { __TK_UI_PREFS__: { getPrefs: () => prefs } };
     assert.equal(showsFields(), is);
   }
+  assert.match(rootLook({ id: 'a', role: 'container', kind: 'note' }), /is-sheet/);
+  assert.doesNotMatch(rootLook({ id: 'all', _virtual: true }), /is-sheet/);
 });

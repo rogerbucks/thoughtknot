@@ -5,6 +5,7 @@ import test from 'node:test';
 
 import { isPress } from '../web/app-actions.js';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
+import { followLinks } from '../web/note-link.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -352,4 +353,33 @@ test('a comment in the private notes offers no link', async (t) => {
   fx.zone = 'private';
   ctx.openComments('gate');
   assert.equal(fx.byKey(`link-${comment.id}`), undefined);
+});
+
+test('a link in the words opens its note here, and says so when that note is gone', () => {
+  const [opened, said, stopped] = [[], [], []];
+  let press;
+  const ctx = {
+    local: { nodes: [{ id: 'diary', title: 'Diary' }] },
+    hostEl: { contains: () => true },
+    doc: { defaultView: { addEventListener: (name, run) => void (press = run) } },
+    openNote: (...given) => opened.push(given),
+    setStatus: (words) => said.push(words),
+  };
+  followLinks(ctx);
+  const pressOn = (dataset, button = 0) =>
+    press({
+      button,
+      target: { closest: () => (dataset ? { dataset } : null) },
+      preventDefault: () => stopped.push('browser'),
+      stopPropagation: () => stopped.push('page'),
+    });
+  pressOn({ note: 'diary', at: 'spot-1' });
+  pressOn({ note: 'diary' });
+  assert.deepEqual(opened, [['diary', { at: 'spot-1' }], ['diary', { at: null }]]); // prettier-ignore
+  assert.equal(stopped.length, 4);
+  pressOn({ note: 'gone' });
+  assert.match(said.join(), /is not here/);
+  pressOn(null);
+  pressOn({ note: 'diary' }, 1);
+  assert.equal(opened.length, 2, 'the other buttons are for the browser');
 });

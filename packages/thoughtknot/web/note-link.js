@@ -2,7 +2,6 @@
 // and no words. An item, a drawing, a highlight or a comment has a code already. Words get one when a link to them is made.
 
 import { spotAt } from './drawn-words.js';
-import { afterDrops } from './note-screen-hold.js';
 import { itemsWithin } from './note-screen-find.js';
 import { goToMark, markBy } from './note-screen-highlights.js';
 import { pickInk } from './note-screen-ink-pick.js';
@@ -84,10 +83,7 @@ export function followLinks(ctx) {
     ev.stopPropagation();
     const { note, at } = link.dataset;
     if (!nodeOf(ctx, note)) return void ctx.setStatus(wording('noteGone'));
-    afterDrops(ctx, () => {
-      ctx.local.wantSpot = at ?? null;
-      ctx.openNote(note);
-    });
+    ctx.openNote(note, { at: at ?? null });
   };
   // Before the page hears of it (web/app-shell-actions.js), which would open the notes again from the start.
   ctx.doc.defaultView?.addEventListener?.('click', (ev) => ctx.hostEl.contains?.(ev.target) && follow(ev), true);
