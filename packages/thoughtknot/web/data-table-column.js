@@ -365,7 +365,7 @@ export function openNewColumn(view, button, how = {}) {
     };
     for (const [kind, label] of Object.entries(DATA_KINDS))
       kinds.append(menuRow(doc, { key: `data-new-${kind}`, label, run: () => void make(kind) }));
-    input.oninput = () => (input.dataset.typed = '1');
+    input.oninput = () => void (input.dataset.typed = '1');
     input.onkeydown = (ev) => {
       if (ev.key !== 'Enter' || ev.isComposing) return;
       ev.preventDefault();

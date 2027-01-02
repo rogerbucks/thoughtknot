@@ -9,9 +9,7 @@ const say = wordsFor('altitudeAndMedia', {
   detail: 'Detail',
   raw: 'Raw',
   level: 'Level {level}',
-  badge: 'L{level} · {name}',
-  chosen: 'Explicit altitude band ({scale})',
-  fromDepth: 'Computed from root depth ({depth})',
+  chosen: 'The level that was chosen for it ({scale})',
   derived: 'Derived OCR / Transcript ({count})',
   noDerived: 'No derived OCR, transcript, or extraction nodes yet.',
   notChecked: 'not checked',
@@ -106,19 +104,11 @@ export function resolveAltitudeForNode({
   };
 }
 
-/** Renders a compact Altitude Band badge pill (`L1 · Strategy`). */
+/** The name of a level that somebody chose for an item. How deep an item sits is clear from where it is, so that says nothing. */
 export function renderAltitudeBadge(doc, altitude) {
-  if (!altitude) return null;
-  const pill = mk(
-    doc,
-    'span',
-    `tk-altitude-pill ${altitude.source === 'explicit_band' ? 'is-explicit' : 'is-fallback'}`,
-    say('badge', { level: altitude.level, name: altitude.label }),
-  );
-  pill.title =
-    altitude.source === 'explicit_band'
-      ? say('chosen', { scale: altitude.scale })
-      : say('fromDepth', { depth: altitude.depth ?? 0 });
+  if (altitude?.source !== 'explicit_band') return null;
+  const pill = mk(doc, 'span', 'tk-altitude-pill is-explicit', altitude.label);
+  pill.title = say('chosen', { scale: altitude.scale });
   return pill;
 }
 

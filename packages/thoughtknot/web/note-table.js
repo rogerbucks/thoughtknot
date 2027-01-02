@@ -162,7 +162,7 @@ function bindCell(table, cell) {
   let waiting = null;
   let wasHere = false;
   // The browser moves the focus to a cell before it tells of the click.
-  td.onmousedown = () => (wasHere = ctx.doc.activeElement === td);
+  td.onmousedown = () => void (wasHere = ctx.doc.activeElement === td);
   td.onclick = (ev) => {
     ev.stopPropagation();
     if (ctx.local.cellEdit?.key === keyOf(cell)) return;

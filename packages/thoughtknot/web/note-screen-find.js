@@ -316,6 +316,8 @@ export function createFind(ctx, screen) {
     watcher?.disconnect();
     words?.stop();
     words = null;
+    // The notes that it opened are closed again by what comes next, so they are offered again.
+    [opened, toFind] = [new Set(), null];
     bar.hidden = true;
     hostEl.classList.remove('is-finding');
     look();

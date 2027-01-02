@@ -9,6 +9,7 @@ import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { newNoteButton } from './note-new-button.js';
 import { openList } from './note-screen-bin.js';
+import { noteLinkButton } from './note-link.js';
 import { openReview, reviewButton } from './note-review.js';
 import { canHoldItems } from './note-page.js';
 import { recordWords } from './record-page.js';
@@ -137,12 +138,17 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     panels.rename((key) => (key === 'more' && isPhoneWide(ctx) ? say('tools') : panelTitle(key)));
   };
 
-  /** Closes the open panel, unless it `stays`, then does the job. A failure is shown in words. */
-  const run = async (fn, { stays = false } = {}) => {
+  /**
+   * Closes the open panel, unless it `stays`, then does the job. A failure is shown in words, and `again` opens the panel
+   * with what was typed in it, as long as the user has not gone on to something else.
+   */
+  const run = async (fn, { stays = false, again = null } = {}) => {
     if (!stays) panels.close();
+    const at = local.activeContainerId;
     try {
       await ctx.asStep(fn);
     } catch (err) {
+      if (again && !panels.current() && local.activeContainerId === at) again();
       ctx.setStatus?.(say('failed', { reason: err.message }));
     }
   };
@@ -276,7 +282,7 @@ function renderTopBar(ctx, screen, view) {
     everythingButton(doc, 'everything'),
     ...(screen.canHoldHere() ? [addButton(screen, doc, 'add')] : []),
   );
-  ui.toolbar.append(where, ctx.saveSign, helpButton(doc), right);
+  ui.toolbar.append(where, ctx.saveSign, noteLinkButton(ctx, view.activeNode), helpButton(doc), right);
   if (host.onClose) {
     ui.toolbar.appendChild(
       barButton(doc, {

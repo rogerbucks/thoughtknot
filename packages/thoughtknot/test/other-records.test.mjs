@@ -108,7 +108,7 @@ test('the list of other records offers nothing that needs a note, and its record
   for (const key of ['add', 'new-note', 'layout', 'more-freeze', 'note-link']) assert.ok(fx.byKey(key), key);
   await fx.press('others');
   await rest();
-  const gone = ['add', 'p-add', 'new-note', 'layout', 'options', 'present', 'more-freeze', 'note-link', 'note-delete'];
+  const gone = ['add', 'p-add', 'new-note', 'layout', 'options', 'present', 'more-freeze', 'note-delete'];
   assert.deepEqual(gone.filter((key) => fx.byKey(key)), []); // prettier-ignore
   assert.ok(fx.byKey('more-undo') && fx.byKey('more-bin'), 'the rest of the menu stays');
   const { runSlash } = await import('../web/stage2-workspace-actions.js');

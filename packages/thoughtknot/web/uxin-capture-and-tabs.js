@@ -1,6 +1,7 @@
 // UXIN C (Drag-or-Paste Drop-to-Capture with Undo Toast) & UXIN E (Drag-to-Tear-Off Tabs) (#3115 Slice 5).
 // Zero-dependency ES module. Ethos Principle 8 compliant: only moves/creates items on explicit user gesture.
 
+import { keepToastClear } from './toast-place.js';
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { wordsFor } from './words.js';
 
@@ -129,6 +130,7 @@ export function showUndoToast({
     toast.appendChild(b);
   }
   hostEl.appendChild(toast);
+  keepToastClear(doc, hostEl, toast);
   // It stays while the user is in it, or the focus would be lost.
   const leave = () => {
     if (toast.contains?.(doc.activeElement)) timer = setTimeout(leave, durationMs);

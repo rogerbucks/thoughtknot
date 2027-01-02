@@ -180,10 +180,6 @@
 }
 
 @container note-screen (min-width: 701px) {
-  /* A message stands under the tabs, and not over them. */
-  .tk-views:not([hidden]) ~ .tk-undo-toast {
-    top: calc(var(--note-bar, 60px) + 62px);
-  }
 }
 
 @container note-screen (max-width: 700px) {

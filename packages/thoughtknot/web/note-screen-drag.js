@@ -11,7 +11,7 @@ import { turnOfBox } from './item-turn.js';
 import { dayGrabbed } from './note-dates.js';
 import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
 import { holdPlaces } from './note-screen-glide.js';
-import { free, hold } from './note-screen-hold.js';
+import { free, hold, inTurn } from './note-screen-hold.js';
 import { linesAlong } from './note-screen-lines.js';
 import { drawLines, dropOnMap } from './note-screen-map-drag.js';
 import { mk } from './note-screen-menus.js';
@@ -342,7 +342,7 @@ export function bindDragging(ctx) {
     // The browser still sends a press for the button or finger that was let go. It is not meant for what is there.
     swallow = true;
     setTimeout(() => (swallow = false), HOLD_MS);
-    void free(ctx, go ? () => (what.aim ? go() : ctx.screen.run(go)) : null);
+    void free(ctx, go ? () => (what.aim ? go() : inTurn(ctx, () => ctx.screen.run(go))) : null);
   };
 
   const grab = (ev, { what, el, isTouch, byButton = null }) => {
@@ -364,7 +364,8 @@ export function bindDragging(ctx) {
     if (ev.button || ev.shiftKey || ev.ctrlKey || ev.metaKey || !canPick(ctx)) return;
     if (!byButton && !ofTable && ev.target.closest(CONTROL)) return;
     if (ofTable) return void grab(ev, { ...ofTable, isTouch });
-    const editing = ev.target.closest('[contenteditable="true"]');
+    // A title takes words without their looks, so it is another kind of editable.
+    const editing = ev.target.closest('[contenteditable]:not([contenteditable="false"])');
     const el = byButton ? ui.treeHost.querySelector('.is-selected') : ev.target.closest(ITEM);
     // The open note's own words are for selecting, and so are words that are being edited.
     if (!el || !holderOf(el) || (editing && editing === doc.activeElement)) return;

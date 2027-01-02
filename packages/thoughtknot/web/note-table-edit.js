@@ -153,7 +153,7 @@ export function openCell(table, cell) {
     edit.text = box.value;
     if (isPick && !isByKey) finish(cell);
   };
-  box.onpointerdown = () => (isByKey = false);
+  box.onpointerdown = () => void (isByKey = false);
   box.onblur = () => finish();
   for (const type of ['onclick', 'ondblclick']) box[type] = (ev) => ev.stopPropagation();
   box.onkeydown = (ev) => {

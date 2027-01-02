@@ -123,6 +123,15 @@ test('a link to a note is one that the app opens, and nothing else with that sta
   assert.deepEqual(JSON.parse(JSON.stringify(linksIn('See [Plan](tk:note/abc-1).'))), [
     { href: '#', 'data-note': 'abc-1' },
   ]);
+  // What Copy link gives is such a link too, with a name or as it was pasted.
+  page.window.__TK_MARKDOWN__.titleOfNote = (id) => (id === 'abc-1' ? 'Plan' : null);
+  const own = 'http://localhost:8788/app?note=abc-1';
+  const named = (words) => JSON.parse(JSON.stringify(linksIn(words)));
+  assert.deepEqual(named(`[x](${own})`), [{ href: '#', 'data-note': 'abc-1' }]);
+  assert.deepEqual(named(`Go to ${own}&at=s%3A1. Then`), [{ href: '#', 'data-note': 'abc-1', 'data-at': 's:1' }]);
+  // Another site, and another workspace.
+  for (const at of ['https://example.org/app?note=abc-1', 'http://localhost:8788/s/other/app?note=abc-1'])
+    assert.deepEqual(named(`See ${at}`), [], at);
   for (const at of ['tk:note/a b', 'tk:note/<x>', 'tk:other/abc', 'javascript:alert(1)']) {
     assert.deepEqual(linksIn(`[x](${at})`), [], at);
   }

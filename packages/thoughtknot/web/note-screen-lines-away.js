@@ -15,6 +15,7 @@ const say = wordsFor('note-lines-away', {
   awayTitle: 'Linked, and not on this canvas',
   add: 'Add {name}',
   addShort: 'Add',
+  open: 'Open {name}',
   leave: 'Leave {name} out',
   leaveShort: 'Leave out',
   because: 'linked to {name}',
@@ -88,7 +89,13 @@ function fillAway(ctx, body) {
     const why =
       by.length === 1 ? say('because', { name: by[0] }) : say('because2', { name: by[0], count: by.length - 1 });
     const row = mk(doc, 'div', 'tk-line-away');
-    const words = mk(doc, 'span', 'tk-line-away-words');
+    const words = mk(doc, 'button', 'tk-line-away-words');
+    Object.assign(words, { type: 'button', title: say('open', { name }) });
+    words.dataset.k = `line-open-${node.id}`;
+    words.onclick = () => {
+      ctx.screen.panels.close({ refocus: false });
+      ctx.openNote(node.id);
+    };
     words.append(
       mk(doc, 'span', 'tk-nm-label', name),
       mk(doc, 'span', 'tk-nm-hint', [why, whereItIs(local, node.id)].filter(Boolean).join(', ')),

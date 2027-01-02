@@ -475,10 +475,12 @@ test('a message has its place under the bar of the note, however high bigger wor
     delete globalThis.ResizeObserver;
   }
   assert.deepEqual(set, { '--note-bar': '116px' });
-  assert.match(
-    read('note-screen.css'),
-    /\.tk-undo-toast \{\s*position: absolute;\s*top: calc\(var\(--note-bar, 60px\)/,
+  // The message gets its place from the foot (web/toast-place.js). With a top as well it would fill the note.
+  const rules = ['note-screen.css', 'note-views.css', 'note-ink-full.css'].flatMap(
+    (name) => read(name).match(/[^{}]*\.tk-undo-toast \{[^}]*\}/g) ?? [],
   );
+  assert.ok(rules.length > 0);
+  for (const rule of rules) assert.doesNotMatch(rule, /[\s;{]top:/);
 });
 
 test('the name of a note and its tick box get a row of their own once the buttons beside them grow', () => {
