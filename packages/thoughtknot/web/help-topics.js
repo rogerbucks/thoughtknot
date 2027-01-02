@@ -710,7 +710,7 @@ export const HELP_TOPICS = Object.freeze([
     also: 'objective objectives horizon waiting prerequisite depends on unlock promote mission future next',
     steps: [
       'Open Strategy, and press + Add Objective under Horizon Objectives.',
-      'List the IDs of the missions or goals it waits on in Depends On, and press Save.',
+      'Choose the missions or goals it waits on under Choose prerequisites, or type their names or codes in Depends On.',
       'Once every prerequisite is marked done, press Promote to Mission to turn it into an active mission.',
     ],
     at: ['lensMission'],

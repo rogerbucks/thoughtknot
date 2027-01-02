@@ -7,11 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { jobOfType, kindOfWork } from '../src/ai-tool-jobs.mjs';
+import { collectStudioSnapshot } from '../src/mcp-snapshot.mjs';
 import { dispatchToolCall } from '../src/mcp-tool-dispatch.mjs';
 import { parseMcpCliArgs } from '../src/mcp-scope.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
-import { buildObjectivePromotion, computeObjectivesRollup } from '../src/objectives-derived.mjs';
-import { normalizeMissionRecord } from '../src/sqlcipher-adapter.mjs';
+import { OBJ_COMPUTED_KEYS, buildObjectivePromotion, computeObjectivesRollup } from '../src/objectives-derived.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { buildDefaultRecord, getTypeDef } from '../src/type-registry.mjs';
@@ -37,6 +37,8 @@ function makeLiveCtx() {
     }).record;
   };
   ensureStarterTopic('workspace-main');
+  const collectSnapshot = (requestedTopic = null) =>
+    collectStudioSnapshot(store, coord.missionAdapter, null, ensureStarterTopic, requestedTopic, null, null, true);
   const ctx = {
     store,
     sqlcipherAdapter: coord.missionAdapter,
@@ -45,15 +47,7 @@ function makeLiveCtx() {
     isAppWindow: true,
     ensureStarterTopic,
     recordJournal: () => {},
-    collectSnapshot: async () => ({
-      objectives: (await coord.missionAdapter.list({ zone: 'research', store: 'objectives' })).map((r) =>
-        normalizeMissionRecord(r, 'objectives'),
-      ),
-      outcomes: (await coord.missionAdapter.list({ zone: 'research', store: 'outcomes' })).map((r) =>
-        normalizeMissionRecord(r, 'outcomes'),
-      ),
-      derived: await coord.missionAdapter.derived(),
-    }),
+    collectSnapshot,
   };
   const cleanup = () => {
     coord.close();
@@ -62,7 +56,7 @@ function makeLiveCtx() {
   return { ctx, coord, store, cleanup };
 }
 
-test('objectives type definition defaults to waiting, supports AI research job gating, and stays blocked in external-research', () => {
+test('objectives type definition defaults to waiting, shares one logic module, and stays blocked in external-research', () => {
   const def = getTypeDef('objectives');
   assert.ok(def, 'objectives must be registered');
   assert.equal(def.group, 'mission');
@@ -70,6 +64,10 @@ test('objectives type definition defaults to waiting, supports AI research job g
   assert.equal(def.readable, true);
   assert.equal(def.writable, true);
   assert.equal(def.trusted, true);
+
+  // Shared implementation parity: Node/MCP and UI shelf reference the exact same pure functions.
+  assert.equal(computeObjectivesRollup, evaluateObjectivesShelf);
+  assert.equal(buildObjectivePromotion, buildPromotedOutcome);
 
   const blank = buildDefaultRecord('objectives', { id: 'obj-1', topic: 'workspace-main' });
   assert.equal(blank.status, 'waiting');
@@ -88,14 +86,13 @@ test('objectives type definition defaults to waiting, supports AI research job g
     mayMeet: ['finance'],
   });
 
-  // Fail-closed external-research scope blocks all LIVE_MISSION_STORES including objectives.
   assert.throws(
     () => parseMcpCliArgs(['--profile', 'external-research', '--topics', 't1', '--collections', 'items,objectives']),
     /objectives/i,
   );
 });
 
-test('computeObjectivesRollup tracks time-bound prerequisites without cluttering active outcomes or workback', () => {
+test('computeObjectivesRollup matches IDs, mission codes, and titles without cluttering outcomes or workback', () => {
   const outcomes = [
     { id: 'm-1', code: 'M1', title: 'Complete relocation', status: 'active', mission_type: 'mission' },
     { id: 'm-2', code: 'M2', title: 'Finish renovation', status: 'done', mission_type: 'mission' },
@@ -107,7 +104,8 @@ test('computeObjectivesRollup tracks time-bound prerequisites without cluttering
       id: 'obj-break',
       title: 'Plan extended break after missions finish',
       status: 'waiting',
-      depends_on: ['m-1', 'm-2', 'm-3'],
+      // Mix of mission code, human title, and internal ID — all three resolve without forcing internal IDs!
+      depends_on: ['M1', 'Finish renovation', 'm-3'],
       horizon: 'Post-missions',
     },
     {
@@ -119,7 +117,6 @@ test('computeObjectivesRollup tracks time-bound prerequisites without cluttering
   ];
 
   const derived = computeMissionDerived({ outcomes, objectives });
-  // Non-clutter invariant: strategic_outcomes contains only the 4 missions, never objectives.
   assert.equal(derived.strategic_outcomes.length, 4);
   const wbGraph = buildWorkbackGraph({ stores: { outcomes, objectives } });
   assert.equal(wbGraph.nodesById.has('obj-break'), false, 'workback graph ignores waiting objectives by default');
@@ -134,12 +131,10 @@ test('computeObjectivesRollup tracks time-bound prerequisites without cluttering
   assert.equal(brk1.total_prereqs, 3);
   assert.deepEqual(brk1.unmet_ids, ['m-1', 'm-3']);
 
-  // Missing prerequisite fails closed (never unlocks by accident).
   const miss = roll1.items.find((o) => o.id === 'obj-missing-dep');
   assert.equal(miss.stage, 'waiting');
   assert.equal(miss.unlocked, false);
 
-  // Mark M1 and M3 done while ongoing M4 stays active -> obj-break unlocks!
   const completedOutcomes = outcomes.map((o) => (o.id === 'm-1' || o.id === 'm-3' ? { ...o, status: 'done' } : o));
   const roll2 = computeObjectivesRollup({ objectives, outcomes: completedOutcomes });
   assert.equal(roll2.summary.ready_count, 1);
@@ -151,10 +146,9 @@ test('computeObjectivesRollup tracks time-bound prerequisites without cluttering
   assert.equal(brk2.total_prereqs, 3);
 });
 
-test('renderObjectivesShelf renders waiting vs unlocked states and promotes to an active mission in one click', async () => {
-  const { ctx, cleanup } = makeLiveCtx();
+test('renderObjectivesShelf + collectStudioSnapshot persists clean stored records without display fields on promotion', async () => {
+  const { ctx, coord, cleanup } = makeLiveCtx();
   try {
-    // AI proposal stamps trust_status = 'not checked' and refuses 'official'.
     const aiCtx = { ...ctx, actorKind: 'ai', isAppWindow: false };
     const propRes = await dispatchToolCall(
       1,
@@ -166,7 +160,7 @@ test('renderObjectivesShelf renders waiting vs unlocked states and promotes to a
           topic: 'workspace-main',
           title: 'Take post-launch break',
           summary: 'Research and book a restorative trip once prior missions finish.',
-          depends_on: ['m-alpha', 'm-beta'],
+          depends_on: ['M1', 'm-beta'],
           status: 'waiting',
         },
       },
@@ -193,8 +187,9 @@ test('renderObjectivesShelf renders waiting vs unlocked states and promotes to a
 
     const doc = makeFakeDoc();
     let snap = await ctx.collectSnapshot();
+    assert.equal(snap.objectives.length, 1);
+    assert.equal(snap.derived.objectives_rollup.summary.waiting_count, 1);
 
-    // 1. While M2 is still active: renders waiting badge (1 of 2 done) and NO Promote button.
     const cardWaiting = renderObjectivesShelf({
       doc,
       objectives: snap.objectives,
@@ -210,7 +205,6 @@ test('renderObjectivesShelf renders waiting vs unlocked states and promotes to a
       false,
     );
 
-    // 2. Complete M2 -> objective unlocks and offers 1-click Promote to Mission!
     await dispatchToolCall(
       4,
       'thoughtknot_app_save',
@@ -221,18 +215,21 @@ test('renderObjectivesShelf renders waiting vs unlocked states and promotes to a
       ctx,
     );
     snap = await ctx.collectSnapshot();
+    assert.equal(snap.derived.objectives_rollup.summary.ready_count, 1);
 
+    // Even if an enriched rollup item is passed into buildObjectivePromotion, all computed display keys are stripped.
+    const enrichedItem = snap.derived.objectives_rollup.ready[0];
     let promotedCalled = null;
     const cardReady = renderObjectivesShelf({
       doc,
-      objectives: snap.objectives,
+      objectives: [enrichedItem],
       outcomes: snap.outcomes,
       onSelect: () => {},
       onPromoteObjective: async (item) => {
         promotedCalled = item;
-        const { outcomeRecord, updatedObjective } = buildPromotedOutcome(item, {
-          outcomeId: 'outcome-retreat',
+        const { outcomeRecord, updatedObjective } = buildPromotedOutcome(enrichedItem, {
           activeTopic: 'workspace-main',
+          existingOutcomes: snap.outcomes,
         });
         const r1 = await dispatchToolCall(
           5,
@@ -255,7 +252,15 @@ test('renderObjectivesShelf renders waiting vs unlocked states and promotes to a
     await promoteBtn.onclick();
     assert.equal(promotedCalled?.id, 'obj-retreat');
 
-    // 3. Verify promoted Mission exists in outcomes and objective moved into tucked Promoted section.
+    // Read back raw stored objective directly from SQLCipher and verify ZERO temporary display keys were persisted.
+    const rawSaved = await coord.missionAdapter.get({ zone: 'research', store: 'objectives', id: 'obj-retreat' });
+    assert.ok(rawSaved, 'Saved objective must exist in SQLCipher');
+    for (const badKey of OBJ_COMPUTED_KEYS) {
+      assert.equal(badKey in rawSaved.payload, false, `Stored objective must not persist display key "${badKey}"`);
+    }
+    assert.equal(rawSaved.payload.status, 'promoted');
+    assert.equal(rawSaved.payload.promoted_outcome_id, 'outcome-retreat');
+
     snap = await ctx.collectSnapshot();
     const newMission = snap.outcomes.find((o) => o.id === 'outcome-retreat');
     assert.ok(newMission, 'Promoted mission must exist in outcomes');
@@ -268,13 +273,6 @@ test('renderObjectivesShelf renders waiting vs unlocked states and promotes to a
     assert.equal(shelfAfter.ready.length, 0);
     assert.equal(shelfAfter.waiting.length, 0);
     assert.equal(shelfAfter.tucked.length, 1);
-    assert.equal(shelfAfter.tucked[0].stage, 'promoted');
-    assert.equal(shelfAfter.tucked[0].promotedTarget?.id, 'outcome-retreat');
-
-    // Pure Node promotion helper matches browser helper shape.
-    const purePromo = buildObjectivePromotion({ id: 'obj-x', title: 'Next step', depends_on: ['m-alpha'] });
-    assert.equal(purePromo.outcomeRecord.id, 'outcome-x');
-    assert.equal(purePromo.updatedObjective.status, 'promoted');
   } finally {
     cleanup();
   }

@@ -498,6 +498,7 @@
     state.boardels = [];
     state.goals = [];
     state.outcomes = [];
+    state.objectives = [];
     state.now = [];
     state.risks = [];
     state.issues = [];
@@ -886,22 +887,55 @@
           schedule: getStoreList('schedule'),
           onSelect: (storeName, rec) => openRecord(storeName, rec),
           onAddObjective: async () => {
-            const id = uid('obj');
-            const record = makeRecord('objectives', id, state.activeTopic);
-            const res = await callTool('thoughtknot_app_save', { collection: 'objectives', record });
-            applySnapshot(res.structuredContent);
-            const created = getStoreList('objectives').find((r) => r.id === id) || record;
-            void openRecord('objectives', created);
+            try {
+              const id = uid('obj');
+              const record = makeRecord('objectives', id, state.activeTopic);
+              const res = await callTool('thoughtknot_app_save', { collection: 'objectives', record });
+              applySnapshot(res.structuredContent);
+              const created = getStoreList('objectives').find((r) => r.id === id) || record;
+              void openRecord('objectives', created);
+            } catch (err) {
+              setStatus(err?.message || String(err));
+            }
           },
-          onPromoteObjective: async (obj) => {
-            const { outcomeRecord, updatedObjective } = objShelf.buildPromotedOutcome(obj, {
-              outcomeId: obj.promoted_outcome_id || uid('outcome'),
-              activeTopic: state.activeTopic,
-            });
-            await callTool('thoughtknot_app_save', { collection: 'outcomes', record: outcomeRecord });
-            const res = await callTool('thoughtknot_app_save', { collection: 'objectives', record: updatedObjective });
-            applySnapshot(res.structuredContent);
-            setStatus(say('promotedObjective', { id: outcomeRecord.id }));
+          onToggleDependency: async (rawObj, depId) => {
+            try {
+              const clean = objShelf.stripObjectiveDisplayFields(rawObj);
+              const cur = objShelf.normalizeDeps(clean.depends_on);
+              const next = cur.includes(depId) ? cur.filter((x) => x !== depId) : [...cur, depId];
+              const revNum = Number(clean.rev ?? clean.current_version ?? 0);
+              const etag = clean.etag || (revNum > 0 ? `rev:${revNum}` : undefined);
+              const res = await callTool('thoughtknot_app_save', {
+                collection: 'objectives',
+                record: { ...clean, depends_on: next, ...(etag ? { etag } : {}) },
+              });
+              applySnapshot(res.structuredContent);
+            } catch (err) {
+              setStatus(err?.message || String(err));
+            }
+          },
+          onPromoteObjective: async (rawObj) => {
+            try {
+              const { outcomeRecord, updatedObjective, alreadyExists } = objShelf.buildPromotedOutcome(rawObj, {
+                activeTopic: state.activeTopic,
+                existingOutcomes: getStoreList('outcomes'),
+              });
+              if (!alreadyExists) {
+                const outRes = await callTool('thoughtknot_app_save', {
+                  collection: 'outcomes',
+                  record: outcomeRecord,
+                });
+                applySnapshot(outRes.structuredContent);
+              }
+              const res = await callTool('thoughtknot_app_save', {
+                collection: 'objectives',
+                record: updatedObjective,
+              });
+              applySnapshot(res.structuredContent);
+              setStatus(say('promotedObjective', { id: outcomeRecord.id }));
+            } catch (err) {
+              setStatus(err?.message || String(err));
+            }
           },
         }),
       );

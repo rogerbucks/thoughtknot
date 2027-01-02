@@ -4,6 +4,13 @@
 
 import { choiceName } from './known-names.js';
 import { mk } from './note-screen-menus.js';
+import {
+  buildObjectivePromotion,
+  computeObjectivesRollup,
+  derivePromotedOutcomeId,
+  normalizeObjectiveDeps,
+  stripObjectiveDisplayFields,
+} from './objectives-logic.js';
 import { windowButton } from './window-parts.js';
 import { wordsFor } from './words.js';
 
@@ -21,7 +28,14 @@ const say = wordsFor('objectivesShelf', {
     one: '{met} of {total} done',
     other: '{met} of {total} done',
   },
-  needsDependencies: 'Add prerequisites',
+  needsDependencies: 'Choose prerequisites',
+  choosePrerequisites: {
+    one: 'Choose prerequisites ({count} linked)',
+    other: 'Choose prerequisites ({count} linked)',
+  },
+  pickPrerequisiteFor: 'Toggle prerequisite {label} for {title}',
+  prereqSelected: '✓ {label}',
+  prereqAvailable: '+ {label}',
   prereqDone: '✓ {label}',
   prereqWaiting: '⏳ {label}',
   promoteMission: '🏁 Promote to Mission',
@@ -37,131 +51,50 @@ const say = wordsFor('objectivesShelf', {
   targetHorizon: 'Horizon: {value}',
 });
 
-const MET_SET = new Set(['done', 'complete', 'completed', 'closed', 'resolved', 'shipped', 'promoted']);
 const trimStr = (v) => String(v ?? '').trim();
-const normKey = (v) =>
-  trimStr(v)
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
 
-export function normalizeDeps(val) {
-  const raw = Array.isArray(val) ? val : typeof val === 'string' ? val.split(',') : [];
-  const seen = new Set();
-  const out = [];
-  for (const item of raw) {
-    const id = trimStr(item);
-    if (id && !seen.has(id)) {
-      seen.add(id);
-      out.push(id);
-    }
+export {
+  buildObjectivePromotion as buildPromotedOutcome,
+  computeObjectivesRollup as evaluateObjectivesShelf,
+  derivePromotedOutcomeId,
+  normalizeObjectiveDeps as normalizeDeps,
+  stripObjectiveDisplayFields,
+};
+
+function buildPrerequisitePicker(doc, item, candidates, onToggleDependency) {
+  if (!onToggleDependency || candidates.length === 0) return null;
+  const linkedIds = new Set(item.prerequisites.map((p) => p.id));
+  const picker = mk(doc, 'details');
+  if (item.prerequisites.length === 0) picker.open = true;
+  picker.append(mk(doc, 'summary', 'mm-sub', say('choosePrerequisites', { count: item.prerequisites.length })));
+  const bar = mk(doc, 'div', 'mm-icon-group');
+  bar.style.marginTop = '6px';
+  for (const cand of candidates) {
+    const chosen = linkedIds.has(cand.id);
+    const btn = windowButton(
+      doc,
+      chosen ? say('prereqSelected', { label: cand.label }) : say('prereqAvailable', { label: cand.label }),
+      async () => {
+        btn.disabled = true;
+        try {
+          await onToggleDependency(item.raw, cand.id);
+        } finally {
+          btn.disabled = false;
+        }
+      },
+      {
+        look: chosen ? 'main' : '',
+        name: say('pickPrerequisiteFor', { label: cand.label, title: item.title }),
+      },
+    );
+    btn.setAttribute('aria-pressed', String(chosen));
+    bar.append(btn);
   }
-  return out;
+  picker.append(bar);
+  return picker;
 }
 
-export function evaluateObjectivesShelf({
-  objectives = [],
-  outcomes = [],
-  strategicGoals = [],
-  goals = [],
-  schedule = [],
-} = {}) {
-  const lookup = new Map();
-  for (const list of [outcomes, strategicGoals, goals, schedule, objectives]) {
-    for (const rec of Array.isArray(list) ? list : []) {
-      const id = trimStr(rec?.id);
-      if (id && !lookup.has(id)) lookup.set(id, rec);
-    }
-  }
-
-  const items = (Array.isArray(objectives) ? objectives : [])
-    .filter((o) => o && typeof o === 'object' && trimStr(o.id))
-    .map((obj) => {
-      const id = trimStr(obj.id);
-      const st = normKey(obj.status || obj.lifecycle_status || 'waiting');
-      const promotedId = trimStr(obj.promoted_outcome_id);
-      const deps = normalizeDeps(obj.depends_on);
-      const prerequisites = deps.map((depId) => {
-        const target = lookup.get(depId) || null;
-        const tst = target ? normKey(target.status || target.lifecycle_status) : 'missing';
-        const met = Boolean(target) && MET_SET.has(tst);
-        const code = target ? trimStr(target.code) : '';
-        const name = target ? trimStr(target.short_title || target.title || target.name || depId) : depId;
-        return { id: depId, label: code ? `${code} ${name}` : name, met, target };
-      });
-      const total = prerequisites.length;
-      const met = prerequisites.filter((p) => p.met).length;
-      let stage;
-      if (st === 'promoted' || Boolean(promotedId)) stage = 'promoted';
-      else if (st === 'paused' || st === 'archived') stage = st;
-      else if (total > 0) stage = met === total ? 'ready' : 'waiting';
-      else stage = st === 'ready' ? 'ready' : 'waiting';
-
-      return {
-        ...obj,
-        id,
-        title: trimStr(obj.title || obj.name || id),
-        depends_on: deps,
-        promoted_outcome_id: promotedId,
-        stage,
-        unlocked: stage === 'ready',
-        total_prereqs: total,
-        met_prereqs: met,
-        prerequisites,
-        promotedTarget: promotedId ? lookup.get(promotedId) || null : null,
-      };
-    });
-
-  return {
-    items,
-    ready: items.filter((o) => o.stage === 'ready'),
-    waiting: items.filter((o) => o.stage === 'waiting'),
-    tucked: items.filter((o) => o.stage === 'promoted' || o.stage === 'paused' || o.stage === 'archived'),
-  };
-}
-
-export function buildPromotedOutcome(objective, { outcomeId = '', activeTopic = 'workspace-main' } = {}) {
-  const obj = objective && typeof objective === 'object' ? objective : {};
-  const objId = trimStr(obj.id);
-  const nextId =
-    trimStr(outcomeId) ||
-    trimStr(obj.promoted_outcome_id) ||
-    `outcome-${objId.replace(/^obj(?:ective)?[-_]?/i, '') || 'promoted'}`;
-  const title = trimStr(obj.title || obj.name || objId);
-  const topic = trimStr(obj.topic) || activeTopic;
-  const revNum = Number(obj.rev ?? obj.current_version ?? 0);
-  const etag = trimStr(obj.etag) || (revNum > 0 ? `rev:${revNum}` : '');
-  return {
-    outcomeRecord: {
-      id: nextId,
-      topic,
-      title,
-      short_title: trimStr(obj.short_title) || title.slice(0, 32),
-      summary: trimStr(obj.summary),
-      owner: trimStr(obj.owner),
-      horizon: trimStr(obj.horizon),
-      target_date: trimStr(obj.target_date),
-      level: 'primary',
-      mission_type: 'mission',
-      status: 'active',
-      depends_on: normalizeDeps(obj.depends_on),
-      derived_from_objective: objId,
-      tags: Array.isArray(obj.tags) ? [...obj.tags] : [],
-      trust_status: 'not checked',
-      rev: 1,
-    },
-    updatedObjective: {
-      ...obj,
-      id: objId,
-      topic,
-      status: 'promoted',
-      promoted_outcome_id: nextId,
-      trust_status: obj.trust_status || 'not checked',
-      ...(etag ? { etag } : {}),
-    },
-  };
-}
-
-function buildRow(doc, item, { onSelect, onPromoteObjective, isTucked = false }) {
+function buildRow(doc, item, { candidates, outcomes, onSelect, onPromoteObjective, onToggleDependency, isTucked }) {
   const row = mk(doc, 'div', 'mm-well');
   row.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;';
 
@@ -201,25 +134,46 @@ function buildRow(doc, item, { onSelect, onPromoteObjective, isTucked = false })
     main.append(chips);
   }
 
+  if (!isTucked) {
+    const picker = buildPrerequisitePicker(doc, item, candidates, onToggleDependency);
+    if (picker) main.append(picker);
+  }
+
   const actions = mk(doc, 'div', 'mm-icon-group');
   if (item.stage === 'ready' && onPromoteObjective) {
-    actions.append(
-      windowButton(doc, say('promoteMission'), () => onPromoteObjective(item), {
+    const promoteBtn = windowButton(
+      doc,
+      say('promoteMission'),
+      async () => {
+        if (promoteBtn.disabled) return;
+        promoteBtn.disabled = true;
+        try {
+          await onPromoteObjective(item.raw);
+        } finally {
+          promoteBtn.disabled = false;
+        }
+      },
+      {
         look: 'main',
         name: say('promoteMissionFor', { title: item.title }),
-      }),
+      },
     );
+    actions.append(promoteBtn);
   }
-  if (item.stage === 'promoted' && item.promotedTarget && onSelect) {
+  const linkedMission =
+    item.stage === 'promoted' && item.promoted_outcome_id
+      ? (Array.isArray(outcomes) ? outcomes : []).find((o) => trimStr(o?.id) === item.promoted_outcome_id) || null
+      : null;
+  if (linkedMission && onSelect) {
     actions.append(
-      windowButton(doc, say('openMission'), () => onSelect('outcomes', item.promotedTarget), {
+      windowButton(doc, say('openMission'), () => onSelect('outcomes', linkedMission), {
         name: say('openPromotedFor', { title: item.title }),
       }),
     );
   }
   if (onSelect) {
     actions.append(
-      windowButton(doc, say('edit'), () => onSelect('objectives', item), {
+      windowButton(doc, say('edit'), () => onSelect('objectives', item.raw), {
         name: say('inspectObjective', { title: item.title }),
       }),
     );
@@ -239,8 +193,9 @@ export function renderObjectivesShelf({
   onSelect,
   onAddObjective,
   onPromoteObjective,
+  onToggleDependency,
 } = {}) {
-  const shelf = evaluateObjectivesShelf({ objectives, outcomes, strategicGoals, goals, schedule });
+  const shelf = computeObjectivesRollup({ objectives, outcomes, strategicGoals, goals, schedule });
   const card = mk(doc, 'section', 'mm-card');
   card.setAttribute('data-objectives-shelf', '1');
   card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
@@ -262,7 +217,18 @@ export function renderObjectivesShelf({
   if (visible.length > 0) {
     const list = mk(doc, 'div');
     list.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
-    for (const item of visible) list.append(buildRow(doc, item, { onSelect, onPromoteObjective }));
+    for (const item of visible) {
+      list.append(
+        buildRow(doc, item, {
+          candidates: shelf.candidates,
+          outcomes,
+          onSelect,
+          onPromoteObjective,
+          onToggleDependency,
+          isTucked: false,
+        }),
+      );
+    }
     card.append(list);
   }
 
@@ -272,7 +238,16 @@ export function renderObjectivesShelf({
     const tuckedList = mk(doc, 'div');
     tuckedList.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:8px;';
     for (const item of shelf.tucked) {
-      tuckedList.append(buildRow(doc, item, { onSelect, onPromoteObjective, isTucked: true }));
+      tuckedList.append(
+        buildRow(doc, item, {
+          candidates: shelf.candidates,
+          outcomes,
+          onSelect,
+          onPromoteObjective,
+          onToggleDependency,
+          isTucked: true,
+        }),
+      );
     }
     details.append(tuckedList);
     card.append(details);
