@@ -412,6 +412,27 @@ test('More offers nothing for a screen that only a stored note can do', async (t
   assert.equal(rows(fx).length, 0);
 });
 
+test('a copy that fails half way leaves no note with only some of the tabs', async (t) => {
+  const fx = await start(t);
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  const { copyScreen } = await import('../web/app-screen-copy.js');
+  let [views, note] = [0, null];
+  const api = async (url, options) => {
+    const answer = await fx.ctx.api(url, options);
+    if (options?.method === 'POST') note = answer.node.id;
+    return answer;
+  };
+  const userApi = () => async (url, options) => {
+    if (++views === 2) throw new Error('No room left.');
+    return fx.ctx.userApi()(url, options);
+  };
+  await copyScreen({ ...fx.ctx, api, userApi }, STRATEGY);
+  await untilQuiet();
+  assert.equal(views, 2);
+  assert.ok(note);
+  assert.ok(!fx.repo.getNode(note) || fx.repo.getNode(note).deleted_at);
+});
+
 test('a setting that a note keeps beside it is tried with the look, and goes with the copy', async (t) => {
   const fx = await start(t);
   const { setOptions, optionsOf } = await import('../web/note-options.js');

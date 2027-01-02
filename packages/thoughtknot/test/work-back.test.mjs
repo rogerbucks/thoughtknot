@@ -65,6 +65,37 @@ test('a step is added to the work, linked and not checked, and is offered once',
   assert.equal(fx.byKey(key) ?? null, null);
 });
 
+test('a step says nothing of a goal that an assistant may not see', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440 });
+  const now = (id, goal_ids) => record('now', id, { title: id, goal_ids, status: 'blocked' });
+  const goal = (id, topic = 'garden') => ({ ...record('goals', id, { title: id, due: '2027-09-09' }), topic });
+  for (const one of [goal('marked'), goal('elsewhere', 'shed'), goal('open'), goal('other')])
+    fx.repo.createNode(one, ME);
+  for (const one of [now('a', ['marked']), now('b', ['elsewhere', 'open']), now('c', ['open', 'other'])]) {
+    fx.repo.createNode(one, ME);
+  }
+  fx.db.db
+    .prepare(
+      "UPDATE nodes SET properties_json = json_set(properties_json, '$.privacy_tier', 'tier1_private') WHERE id = ?",
+    )
+    .run('marked');
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  ctx.openNote('*screen:strategy');
+  await wait();
+  const made = async (id) => {
+    await fx.press('screen-workBack');
+    await fx.press(`work-step-wb-prop-unblock-${id}`);
+    await wait();
+    const step = ctx.local.nodes.find((node) => node.title === `Clear the way for ${id}`);
+    const { goal_ids, due } = JSON.parse(step.content_json);
+    return { goal_ids: goal_ids.toSorted(), hasDay: Boolean(due) };
+  };
+  assert.deepEqual(await made('a'), { goal_ids: [], hasDay: false });
+  assert.deepEqual(await made('b'), { goal_ids: ['open'], hasDay: false });
+  assert.deepEqual(await made('c'), { goal_ids: ['open', 'other'], hasDay: true });
+});
+
 test('goals are drafted from what was checked, in its own topic, and only once', async (t) => {
   const fx = await openRealScreen(t, 'garden', { area: true, width: 1440 });
   fx.repo.createNode(record('questions', 'when', { title: 'When?', question: 'When is the last frost?' }), ME);

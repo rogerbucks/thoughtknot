@@ -138,6 +138,15 @@ export function kindWithFacts(node) {
 /** What a record says. A source that was captured keeps what was found in it one level down, and what is set here comes first. */
 export const factsOfRecord = (content) => ({ ...objectOf(objectOf(content.properties).reference), ...content });
 
+const isWords = (value) => Array.isArray(value) && value.every((one) => ['string', 'number'].includes(typeof one));
+/** A fact that is kept as a list, such as two owners, shows as words with commas. Null for what a cell can't show. */
+const shownFact = (value) => (isWords(value) ? value.join(', ') : typeof value === 'object' ? null : value);
+const asList = (words) =>
+  words
+    .split(',')
+    .map((one) => one.trim())
+    .filter(Boolean);
+
 const read = new WeakMap();
 /** The facts of a record, each under the id of its field. Nothing for a note. */
 export function factsIn(node) {
@@ -148,8 +157,8 @@ export function factsIn(node) {
   const facts = Object.fromEntries([
     [KIND, kind],
     ...Object.entries(FACTS_OF[kind]).flatMap(([key, how]) =>
-      Object.hasOwn(record, key) && !isEmptyValue(record[key]) && typeof record[key] !== 'object'
-        ? [[idOf(key, how), record[key]]]
+      Object.hasOwn(record, key) && !isEmptyValue(shownFact(record[key]))
+        ? [[idOf(key, how), shownFact(record[key])]]
         : [],
     ),
   ]);
@@ -219,7 +228,12 @@ export function factToKeep(node, id, raw) {
   const [field] = factFields([kind], [node]).filter((one) => one.id === id);
   const { fits, empty, value } = readValue(field, raw);
   if (!fits) return { key, field, value, isWrong: true };
-  return { key, field, value: empty ? null : field.kind === 'percent' ? storedNumber(value) : value };
+  const was = factsOfRecord(objectOf(node.content_json))[key];
+  // What is kept in a form that no cell shows would be lost without a word.
+  if (was && shownFact(was) === null) return { key, field, value, isWrong: true };
+  if (empty) return { key, field, value: null };
+  if (Array.isArray(was) && typeof value === 'string') return { key, field, value: asList(value) };
+  return { key, field, value: field.kind === 'percent' ? storedNumber(value) : value };
 }
 
 /** What a record says that it belongs to or needs, as names that a record keeps the id of another one under. */

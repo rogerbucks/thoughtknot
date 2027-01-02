@@ -2,6 +2,7 @@
 // routes behind it, so each test also reads what was kept.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { BUILTIN_TYPES } from '../src/type-registry-defs.mjs';
 import { SCREEN_IDS, screenViews } from '../web/app-screens.js';
 import { isGivenTitle, newTitle } from '../web/common-words.js';
@@ -150,6 +151,28 @@ test('a change in such a view is made in the record itself, and one Undo takes i
   assert.ok(noteOf(fx.ctx, 'frost'));
   await saveField(fx.ctx, 'frost', field('*fact:owner'), '');
   assert.equal('owner' in fx.content('frost'), false);
+});
+
+test('a fact that is kept as a list is shown, and stays a list when it is changed', async (t) => {
+  const fx = await start(t);
+  fx.repo.createNode(
+    {
+      ...{ id: 'pair', role: 'element', kind: 'strategic_goals', title: 'Pair', topic: 'garden' },
+      content_json: { title: 'Pair', owner: ['Ann', 'Bo'], horizon: { from: 1 } },
+      properties_json: { _mission_store: 'strategic_goals', _legacy_collection: 'strategic_goals' },
+    },
+    ME,
+  );
+  const node = () => fx.repo.getNode('pair');
+  const set = (values) => setFieldValues(fx.repo, { changes: [{ node_id: 'pair', expected_rev: node().rev, set: values }] }, ME); // prettier-ignore
+  assert.equal(factsIn(node())['*fact:owner'], 'Ann, Bo');
+  set({ '*fact:owner': 'Ann, Bo, Cy' });
+  assert.deepEqual(fx.content('pair').owner, ['Ann', 'Bo', 'Cy']);
+  // What a cell can't show is not written over.
+  assert.throws(() => set({ '*fact:horizon': 'Later' }), /horizon|not/i);
+  assert.deepEqual(fx.content('pair').horizon, { from: 1 });
+  set({ '*fact:owner': null });
+  assert.equal(Object.hasOwn(fx.content('pair'), 'owner'), false);
 });
 
 test('the filter, the order and the groups go by what records say', async (t) => {

@@ -2,6 +2,7 @@
 // Every note uses it, whether or not it holds others.
 
 import { viewKeptFor } from './all-notes.js';
+import { isScreen } from './app-screens.js';
 import { clearFilterOf, groupsIn, leftIn } from './note-options.js';
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { keptOf } from './kept-ink.js';
@@ -26,6 +27,7 @@ const say = wordsFor('notePage', {
   noWords: 'There are no words in this note yet.',
   noItems: 'There are no items in this note yet. Add some, or drop them here.',
   nothingYet: 'Nothing is in this note yet. Add words, photos or notes, or drop them here.',
+  nothingHere: 'There is nothing to show here yet. What you add shows here by itself.',
   addToNote: 'Add to this note',
   add: 'Add',
   cannotHold: "This can't hold other items.",
@@ -149,7 +151,8 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
     line(say('noWords'));
   } else {
     const canWrite = !hasOwn && offerWriting(ctx, activeNode);
-    line(onlyOthers(shown?.others) ?? say(hasOwn || canWrite ? 'noItems' : 'nothingYet'));
+    const none = isScreen(activeNode?.id) ? 'nothingHere' : hasOwn || canWrite ? 'noItems' : 'nothingYet';
+    line(onlyOthers(shown?.others) ?? say(none));
     box.appendChild(
       barButton(doc, {
         key: 'none-add',

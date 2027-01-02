@@ -35,20 +35,29 @@ export async function copyScreen(ctx, id) {
   const root = isAllAreas(local.rootNodeId) ? null : local.nodes.find((n) => n.id === local.rootNodeId);
   const topic = root?.topic || 'workspace-main';
   const body = { role: 'container', kind: 'note', title, topic, persistence: 'saved', default_layout: 'flow' };
+  let made = null;
+  const addViews = async () => {
+    for (const [nth, view] of views.entries()) {
+      const deltas = { v: 1, ...lookIn({ ...view.look, ...view.draft }), at: nth + 1 };
+      const row = await make(ctx, made, 'app:view', deltas, { name: view.name });
+      if (view.id === open) setOpenView(ctx, made, row.id);
+    }
+    // The rest of what was tried is kept beside a note, for all of its tabs.
+    // Where two tabs differ, the open one counts.
+    const inOrder = views.toSorted((a, b) => (a.id === open) - (b.id === open));
+    await keepBeside(ctx, made, Object.assign({}, ...inOrder.map((view) => withoutLook(view.draft ?? {}))));
+  };
   try {
-    let made = null;
     await ctx.asStep(async () => {
       const { node } = await ctx.api(`${ctx.coreBase()}/nodes`, { method: 'POST', body });
       made = node.id;
-      for (const [nth, view] of views.entries()) {
-        const deltas = { v: 1, ...lookIn({ ...view.look, ...view.draft }), at: nth + 1 };
-        const row = await make(ctx, made, 'app:view', deltas, { name: view.name });
-        if (view.id === open) setOpenView(ctx, made, row.id);
+      try {
+        await addViews();
+      } catch (err) {
+        // A copy with only some of its tabs looks whole, and the next try would make a second one.
+        await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(made)}`, { method: 'DELETE' });
+        throw err;
       }
-      // The rest of what was tried is kept beside a note, for all of its tabs.
-      // Where two tabs differ, the open one counts.
-      const inOrder = views.toSorted((a, b) => (a.id === open) - (b.id === open));
-      await keepBeside(ctx, made, Object.assign({}, ...inOrder.map((view) => withoutLook(view.draft ?? {}))));
       await ctx.loadStage();
     });
     await goTo(ctx, made);
