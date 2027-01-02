@@ -1,6 +1,7 @@
 // The side bar of the notes (#3851), pressed in the real screen with the real routes behind it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { isMac } from '../web/note-screen-menus.js';
 import { keepSide, openRows } from '../web/side-bar-keep.js';
 import { makeStorage, openRealScreen } from './note-screen-fixture.mjs';
 
@@ -206,7 +207,7 @@ test('it folds away to a strip with Back and Up, by button and by key, and stays
   await press(fx, 'strip-up');
   assert.equal(fx.ws.getActiveContainerId(), 'garden');
   assert.equal(isAway(), true);
-  assert.equal(await fx.pressKey('\\'), true);
+  assert.equal(await fx.pressKey('\\', isMac() ? { ctrlKey: false, metaKey: true } : {}), true);
   assert.equal(isAway(), false);
   // The keyboard goes from the button that is gone to the one that undoes it.
   fx.byKey('side-fold').focus();
