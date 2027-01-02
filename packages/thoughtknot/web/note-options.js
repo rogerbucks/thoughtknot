@@ -94,7 +94,10 @@ function tidy(raw) {
     allRoles: raw.roles && typeof raw.roles === 'object' ? raw.roles : {},
     zoom: zoom && typeof zoom === 'object' ? tidyZoom(zoom) : {},
     lanes: isId(raw.lanes) ? raw.lanes : null,
-    dates: { start: isId(dates?.start) ? dates.start : null, end: isId(dates?.end) ? dates.end : null },
+    dates: {
+      ...{ start: isId(dates?.start) ? dates.start : null, end: isId(dates?.end) ? dates.end : null },
+      ...(isId(dates?.plan) && { plan: dates.plan }),
+    },
     pivot: tidyPivot(pivot),
     links: readLinks(raw.links),
     known: readKnown(raw.known),

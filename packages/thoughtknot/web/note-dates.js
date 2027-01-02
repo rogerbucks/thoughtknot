@@ -21,6 +21,8 @@ const say = wordsFor('note-dates', {
   field: 'Date',
   start: 'Starts on',
   end: 'Ends on, or takes',
+  plan: 'Compare with the planned end',
+  noPlan: 'Nothing',
   auto: 'Automatic',
   autoIs: 'now {name}',
   oneDay: 'one day each',
@@ -61,7 +63,7 @@ const itemsWith = (dates, places, nodesById) =>
     const node = nodesById.get(placement.child_id);
     if (!node) return [];
     const start = dayIn(node, dates.start);
-    return [{ node, placement, start, days: daysOf(node, dates, start) }];
+    return [{ node, placement, start, days: daysOf(node, dates, start), planned: dayIn(node, dates.plan) }];
   });
 
 /** All items of a note, also those that its filter leaves out, so that filtering never changes which date it goes by. */
@@ -283,11 +285,12 @@ export function fillDates(ctx, note, layout, box) {
       void setOptions(ctx, note.id, ({ dates }) => ({ dates: { ...dates, [part]: id } }));
     };
     const isAuto = !fields.some((f) => f.id === kept[part]);
+    const automatic = part === 'plan' ? say('noPlan') : say('auto');
     const used = now[part];
     const hint = used ? say('autoIs', used) : part === 'end' ? say('oneDay') : null;
     box.append(
       menuHeading(doc, heading),
-      menuRow(doc, { key: `dates-${part}-auto`, label: say('auto'), hint: isAuto ? hint : null, checked: isAuto, run: set(null) }), // prettier-ignore
+      menuRow(doc, { key: `dates-${part}-auto`, label: automatic, hint: isAuto && part !== 'plan' ? hint : null, checked: isAuto, run: set(null) }), // prettier-ignore
       ...fields.map((f) =>
         menuRow(doc, { key: `dates-${part}-${f.id}`, label: f.name, checked: kept[part] === f.id, run: set(f.id) }),
       ),
@@ -295,6 +298,8 @@ export function fillDates(ctx, note, layout, box) {
   };
   list('start', isSchedule ? say('start') : say('field'), local.fields.filter((f) => f.kind === 'date')); // prettier-ignore
   if (isSchedule) list('end', say('end'), local.fields.filter((f) => canEnd(f) && f !== now.start)); // prettier-ignore
+  const plans = local.fields.filter((f) => f.kind === 'date' && f !== now.start && f !== now.end);
+  if (isSchedule && plans.length > 0) list('plan', say('plan'), plans);
 }
 
 /** What the chip above the items says, or null while there is no date field. */

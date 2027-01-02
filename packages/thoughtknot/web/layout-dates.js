@@ -17,6 +17,9 @@ const say = wordsFor('dates', {
   add: 'Add a date field',
   days: { one: '{start}, {count} day', other: '{start} to {end}, {count} days' },
   chart: 'Items on a line of time',
+  onPlan: '{when}, as planned',
+  late: { one: '{when}, {count} day later than planned', other: '{when}, {count} days later than planned' },
+  early: { one: '{when}, {count} day earlier than planned', other: '{when}, {count} days earlier than planned' },
   untitled: 'Untitled',
 });
 
@@ -198,9 +201,19 @@ function linesFor(from, until, unit) {
   }
 }
 
+/** When an item is, and how that is against the day it was planned to end, where it has one. */
+function whenOf({ start, days, planned = null }) {
+  const last = start + days - 1;
+  const [from, to] = [start, last].map((day) => region().day(dateOf(day)));
+  const when = say('days', { start: from, end: to, count: days });
+  if (planned === null) return when;
+  if (last === planned) return say('onPlan', { when });
+  return say(last > planned ? 'late' : 'early', { when, count: Math.abs(last - planned) });
+}
+
 /**
- * A bar for each item, from its start and as long as it takes. `items` are `{ node, placement, start, days }`. What has
- * no date stands under them.
+ * A bar for each item, from its start and as long as it takes. `items` are `{ node, placement, start, days }`, and
+ * `planned` is the day that one was meant to end. What has no date stands under them.
  */
 export function renderScheduleLayout(doc, { items, today, has }, { callbacks }) {
   const how = { callbacks };
@@ -210,8 +223,10 @@ export function renderScheduleLayout(doc, { items, today, has }, { callbacks }) 
   // Without any date it is the time around today, so that there is a day to drop something on.
   const isBare = dated.length === 0;
   if (!isBare || has) {
-    const first = isBare ? today : Math.min(...dated.map(({ start }) => start));
-    const last = isBare ? today + 28 : Math.max(...dated.map(({ start, days }) => start + days));
+    const first = isBare ? today : Math.min(...dated.map(({ start, planned }) => Math.min(start, planned ?? start)));
+    const last = isBare
+      ? today + 28
+      : Math.max(...dated.map(({ start, days, planned }) => Math.max(start + days, (planned ?? start) + 1)));
     const more = Math.ceil((last - first) * 0.05);
     const [from, until] = [first - Math.min(2, more), last + Math.max(3, more)];
     const { least, unit } = scaleFor(until - from);
@@ -235,13 +250,19 @@ export function renderScheduleLayout(doc, { items, today, has }, { callbacks }) 
       const { slot, el } = renderMini(doc, item, how);
       slot.style.setProperty?.('--tk-at', String(part(item.start)));
       slot.style.setProperty?.('--tk-len', String((item.days / (until - from)) * 100));
-      const [start, end] = [item.start, item.start + item.days - 1].map((day) => region().day(dateOf(day)));
-      const when = say('days', { start, end, count: item.days });
+      const when = whenOf(item);
       el.setAttribute('aria-label', `${item.node.title || say('untitled')}, ${when}`);
       const bar = mk(doc, 'span', 'tk-sch-bar');
       bar.setAttribute('aria-hidden', 'true');
       el.insertBefore(bar, el.children[0]);
       el.append(mk(doc, 'span', 'tk-sch-when', when));
+      if ((item.planned ?? null) !== null) {
+        // The end of that day. It is a sign for the eye, and the words say the same.
+        const mark = mk(doc, 'span', `tk-sch-plan${item.start + item.days - 1 > item.planned ? ' is-late' : ''}`);
+        mark.setAttribute('aria-hidden', 'true');
+        mark.style.setProperty?.('--tk-plan', String(part(item.planned + 1)));
+        slot.append(mark);
+      }
       time.append(slot);
     }
     scroll.append(time);

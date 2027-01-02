@@ -209,7 +209,7 @@
     doubleClickStep2: 'double click step in nested container navigation general interaction',
     storageBackend: 'Storage Backend',
     nonSecretSettings:
-      'Non-secret settings save to thoughtknot.json. Use /app for Backup, Sync, and Version History controls.',
+      'Settings without secrets are saved in thoughtknot.json. Older versions of a note are in its history.',
     vaultStatusBackup2: 'Notes status, backup and sync (SQLCipher)',
     embeddedSqlcipherBackend: 'Embedded SQLCipher 4 backend and dual-tier backups',
     vaultSqlcipherBackup3: 'vault sqlcipher backup snapshot sync refresh history database encrypted',
@@ -952,6 +952,7 @@
     getReadOnlyStatus = () => null,
     onSignInRequest = null,
     getPrivateSetup = () => null,
+    backupCard = null,
   }) {
     if (!dialog) return null;
     const doc = dialog.ownerDocument || document;
@@ -1447,6 +1448,7 @@
           keywords: say('vaultSqlcipherBackup3'),
         });
         vaultHostCard.appendChild(vCard);
+        if (backupCard) vaultHostCard.appendChild(backupCard());
       }
 
       // Connectors & Endpoints

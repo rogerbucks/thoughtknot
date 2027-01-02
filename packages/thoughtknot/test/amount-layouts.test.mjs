@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createField } from '../src/core-repo-fields.mjs';
 import { CONTAINER_MCP_TOOLS } from '../src/mcp-container-tools-schema.mjs';
-import { blocksOf, hillAt, placesIn, placesOn, readMeasures, scaleOf, stepAt } from '../web/amounts.js';
+import { blocksOf, flowPlaces, hillAt, placesIn, placesOn, readMeasures, scaleOf, stepAt } from '../web/amounts.js';
 import { hasLayout } from '../web/layout-registry.js';
 import { comparedOf } from '../web/note-compare.js';
 import { optionsOf, saveOptions } from '../web/note-options.js';
@@ -71,10 +71,12 @@ test('what is stored is read without anything strange', () => {
     hill: null,
     by: null,
     how: null,
+    ...{ style: null, source: null, target: null },
     items: null,
   });
   assert.deepEqual(readMeasures({ across: 3, size: 'f', items: [1, 'a', 'b', 'c', 'd', 'e'] }), {
     ...{ across: null, up: null, size: 'f', hill: null, by: null, how: null },
+    ...{ style: null, source: null, target: null },
     items: ['a', 'b', 'c', 'd'],
   });
   assert.deepEqual(comparedOf(['z', 'c'], ['a', 'b', 'c']), ['a', 'b', 'c'], 'one that is left is not enough');
@@ -425,4 +427,99 @@ test('a chart has a bar for each real amount, by the field that is chosen, and n
   await fx.press(`measure-size-${days.id}`);
   await rest();
   assert.deepEqual(bars().map(([id]) => id), [ids[0]]); // prettier-ignore
+});
+
+test('the bands of a flow fill their ends, and names have room between them', () => {
+  const bands = [
+    { from: 0, to: 0, size: 60 },
+    { from: 0, to: 1, size: 1 },
+    { from: 1, to: 1, size: 39 },
+  ];
+  const { left, right, bands: drawn, rows } = flowPlaces(bands);
+  for (const [side, key] of [
+    [left, 'from'],
+    [right, 'to'],
+  ]) {
+    for (const [i, { at, high }] of side.entries()) {
+      const own = drawn.filter((_, nth) => bands[nth][key] === i).reduce((sum, band) => sum + band.high, 0);
+      assert.ok(Math.abs(own - high) < 1e-9, 'an end is as high as its bands');
+      assert.ok(at >= 0 && at + high <= 100.001);
+      if (i > 0) assert.ok(at - side[i - 1].at - side[i - 1].high >= 100 / rows - 1e-9);
+    }
+  }
+  assert.ok(Math.abs(drawn[0].high / drawn[1].high - 60) < 1e-6, 'bands are as wide as their amounts');
+});
+
+test('a chart shown as a flow adds up the amounts that go from one group to another, and leaves out none in silence', async (t) => {
+  const fx = await openIn(t, 'chart');
+  const human = { actorKind: 'human', actorId: 'human' };
+  const pay = createField(fx.db, { name: 'Paid from', kind: 'text', settings: {} }, human);
+  const use = createField(fx.db, { name: 'Used for', kind: 'text', settings: {} }, human);
+  const put = (id, values) => {
+    const node = fx.repo.getNode(id);
+    const had = typeof node.properties_json === 'string' ? JSON.parse(node.properties_json) : node.properties_json;
+    fx.repo.updateNode(id, node.rev, { properties_json: { ...had, ...values } });
+  };
+  put('peas', { [pay.key]: 'Savings', [use.key]: 'Food' });
+  put('beans', { [pay.key]: 'Savings', [use.key]: 'Seeds' });
+  await fx.reload();
+  await fx.press('layout');
+  await fx.press('chart-flow');
+  await rest();
+  await fx.press('layout');
+  await fx.press(`flow-source-${pay.id}`);
+  await rest();
+  await fx.press('layout');
+  await fx.press(`flow-target-${use.id}`);
+  await rest();
+  const bars = fx.has('tk-chart-bar-row').map((el) => [el.children[0].textContent, el.children[2].textContent]);
+  assert.deepEqual(
+    bars.map(([name]) => name),
+    ['Savings to Seeds', 'Savings to Food'],
+  );
+  assert.match(bars[0][1], /100/);
+  assert.match(fx.words(fx.has('tk-flow-map')[0]), /Savings.*140.*100%.*Seeds.*71%.*Food.*29%/);
+  assert.match(fx.words(fx.hostEl), /no amount above zero/, 'the one below zero is counted');
+  assert.equal(fx.options().measures.size, null, 'only what was chosen is kept');
+});
+
+test('a chart shown as a line has a point for each month, also an empty one, and can add up or count', async (t) => {
+  const fx = await openIn(t, 'chart');
+  const choose = async (key) => {
+    await fx.press('layout');
+    await fx.press(key);
+    await rest();
+  };
+  const bars = () => fx.has('tk-chart-bar-row').map((el) => [el.children[0].textContent, el.children[2].textContent]);
+  const put = (id, values) => {
+    const node = fx.repo.getNode(id);
+    const had = typeof node.properties_json === 'string' ? JSON.parse(node.properties_json) : node.properties_json;
+    fx.repo.updateNode(id, node.rev, { properties_json: { ...had, ...values } });
+  };
+  put('peas', { [fx.fields.due.key]: '2027-03-03' });
+  await fx.reload();
+  await choose('chart-line');
+  assert.deepEqual(
+    bars().map(([name]) => name),
+    ['January 2027', 'February 2027', 'March 2027'],
+  );
+  assert.deepEqual(
+    bars().map(([, text]) => Number(text.replace(/[^\d.]/g, ''))),
+    [100, 0, 40],
+  );
+  assert.equal(fx.has('tk-line-dot').length, 3);
+  assert.match(fx.words(fx.hostEl), /no Due, and/, 'those without a date are counted');
+  await choose('line-sofar');
+  assert.deepEqual(
+    bars().map(([, text]) => Number(text.replace(/[^\d.]/g, ''))),
+    [100, 100, 140],
+  );
+  await choose('line-items');
+  assert.deepEqual(
+    bars().map(([, text]) => text),
+    ['1', '1', '2'],
+  );
+  await choose('chart-bars');
+  assert.equal(fx.has('tk-line-dot').length, 0);
+  assert.equal(bars().length, 3, 'the bars go by an amount again');
 });

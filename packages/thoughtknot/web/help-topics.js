@@ -195,6 +195,41 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'planned-end',
+    title: 'See what is later than planned',
+    also: 'planned actual late slipped delay baseline schedule compare gantt',
+    steps: [
+      'Give the items in a note a date field for the day that they were planned to end.',
+      'In the Schedule layout, press the line that says which dates it goes by.',
+      'Under Compare with the planned end, choose that field. A mark shows the planned day, and the words say how late it is.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'line-chart',
+    title: 'Show numbers over time',
+    also: 'line chart trend graph month burndown progress time history total',
+    steps: [
+      'Give the items in a note a date, and an amount if you want one.',
+      'Press Layout and choose Chart. Below the layouts, press Line over time.',
+      'Choose the date, and if each point is one month or all so far. It can count the items too.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'flow-chart',
+    title: 'Show where money or time goes',
+    also: 'flow sankey chart bands money time energy budget from to cash',
+    steps: [
+      'Give the items in a note an amount, and a field for what it goes to, such as a type.',
+      'Press Layout and choose Chart. Below the layouts, press Flow.',
+      'Choose what it flows from and to. Each band is as wide as its amount.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'hill',
     title: 'Show how far each job is',
     also: 'hill progress status percent how far shape up',
