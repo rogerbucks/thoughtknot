@@ -262,6 +262,17 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'strategy',
+    title: 'See your strategy',
+    also: 'goals outcomes map hill situations risks records objectives plan my own copy',
+    steps: [
+      'Press Strategy at the top of the side bar. It has a tab for the map, the hill, the situations and all records.',
+      'You can try another layout, filter or order. Put it back shows it as it was.',
+      'Press Make my own copy to keep your changes. The copy is a note of yours.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'overview',
     title: 'See a topic from further away',
     also: 'overview zoom out level above birds eye pictures thumbnails map whole topic groups links lines',

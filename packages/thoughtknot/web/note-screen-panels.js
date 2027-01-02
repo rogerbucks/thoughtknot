@@ -5,7 +5,7 @@ import { TABLE_LAYOUTS } from './layout-list.js';
 import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { copyRow } from './note-copy.js';
-import { dataExportRow, openExport } from './note-export.js';
+import { dataExportRow, tableFileRow } from './note-export.js';
 import { replaceRow } from './note-files.js';
 import { remindRow } from './note-remind.js';
 import { sizeRow } from './note-screen-size.js';
@@ -35,6 +35,7 @@ import { openTimeline } from './note-timeline.js';
 import { groundRow } from './note-ground.js';
 import { themeRow } from './note-theme-panel.js';
 import { wayRows } from './note-way.js';
+import { isScreen } from './app-screens.js';
 import { isAllAreas } from './research-scope.js';
 import { saveRow } from './save-this.js';
 import { isOthers } from './other-records.js';
@@ -92,7 +93,6 @@ const say = wordsFor('noteScreenPanels', {
   editWords: 'Edit the words',
   freezeCopy: 'Freeze a copy',
   now: 'as it is now',
-  saveTableFile: 'Save the table as a file',
   everythingElse: 'Everything else',
   stillDo: 'Still to do',
   allNotes: 'in all notes',
@@ -274,7 +274,13 @@ export function renderMoreTop(ctx, body, view) {
   }
   body.append(menuHeading(doc, say('zoom')), zoom);
 
-  if (!isAllAreas(activeNode.id) && !isOthers(activeNode.id)) {
+  // A screen of the app is stored nowhere, so nothing that changes a stored note is offered for it.
+  if (isScreen(activeNode.id)) {
+    body.appendChild(menuHeading(doc, say('note')));
+    spaceRow(ctx, body, { note: activeNode, key: 'note-space', button: ctx.screen.moreButton });
+    copyRow(ctx, body);
+    tableFileRow(ctx, body, view);
+  } else if (!isAllAreas(activeNode.id) && !isOthers(activeNode.id)) {
     body.appendChild(menuHeading(doc, say('note')));
     if (ctx.canEditWords(activeNode)) {
       const write = () => run(() => ctx.editWords(activeNode.id));
@@ -304,12 +310,7 @@ export function renderMoreTop(ctx, body, view) {
       );
     }
     copyRow(ctx, body);
-    dataExportRow(ctx, body, { node: activeNode, key: 'more-export', button: ctx.screen.moreButton });
-    if (ctx.userApi() && view.layoutMode === 'table' && local.shownTable?.note.id === activeNode.id) {
-      const open = () => openExport(ctx, ctx.screen.moreButton());
-      const label = say('saveTableFile');
-      body.appendChild(menuRow(doc, { key: 'more-export', label, hint: 'CSV', run: open }));
-    }
+    tableFileRow(ctx, body, view);
     const { place, placedIn } = view;
     const places = place ? [place] : [];
     moveRows(ctx, body, { nodes: [activeNode], places, from: placedIn?.id, target: 'note', run });
