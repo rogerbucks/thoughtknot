@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { isRisky } from '../../../scripts/review-gate.mjs';
 import { createWindow, windowButton } from '../web/window-parts.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
@@ -104,12 +103,11 @@ test('the check finds each way to make one, and leaves older files and fair use 
   assert.deepEqual(faultsIn('app.js', `mk(doc, 'button');\n${'x;\n'.repeat(5000)}`), []);
 });
 
-test('each part is in the standard once, is there, and waits for a review when it changes', () => {
+test('each part is in the standard once and exists on disk', () => {
   assert.ok(rows.length >= 12, 'the table is read');
   assert.equal(new Set(rows.map(({ part }) => part)).size, rows.length);
   for (const file of PARTS) {
     assert.ok(fs.existsSync(path.join(WEB, file)), file);
-    assert.ok(isRisky([`packages/thoughtknot/web/${file}`]), `${file} is in scripts/review-gate.mjs`);
   }
 });
 

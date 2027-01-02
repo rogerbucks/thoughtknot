@@ -8,11 +8,12 @@ name: Auto-merge
 # the pull request. Pattern: GitHub's "Automate Dependabot with Actions" guide.
 # The owner's own pull requests, once out of draft, get the same: the merge
 # commit then names the bot, not a person, and a red check still waits for a person.
-# One that touches a risky area (scripts/review-gate.mjs) is labelled awaiting-review instead, and claude-review.yml
-# turns its auto-merge on once the review of its newest commit has passed (#3294).
+# One that touches a gated area (scripts/review-gate.mjs: ships.json, workflows, guards) or carries the `claude-review`
+# label is labelled awaiting-review instead, and claude-review.yml turns its auto-merge on once the review of its
+# newest commit has passed (#3294, #4011).
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -28,6 +29,7 @@ jobs:
     if: >-
       github.repository == 'rogerbucks/thoughtknot' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'labeled' || github.event.label.name == 'claude-review') &&
       (github.event.pull_request.user.login == 'dependabot[bot]' ||
       (github.event.pull_request.user.login == github.repository_owner && !github.event.pull_request.draft))
     runs-on: ubuntu-latest
@@ -52,6 +54,7 @@ jobs:
             echo "::error::auto-merge is still on; turn it off by hand"
             exit 1
           fi
+          gh api -X DELETE "repos/$REPO/issues/$N/labels/claude-quota-fallback" --silent || echo "no claude-quota-fallback label"
       # main's own copy of the risky list, so no code from the pull request runs with this job's token
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,9 +77,10 @@ jobs:
             if [ -f scripts/review-gate.mjs ]; then
               risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
             fi
-            if [ "$risky" = true ]; then
+            labelled=$(gh api "repos/$REPO/issues/$N/labels" --jq 'any(.[]; .name == "claude-review")')
+            if [ "$risky" = true ] || [ "$labelled" = true ]; then
               gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=awaiting-review' --silent
-              echo "this touches a risky area, so it waits for the review"
+              echo "this pull request waits for Claude review (risky=$risky, claude-review=$labelled)"
               exit 0
             fi
             gh api -X DELETE "repos/$REPO/issues/$N/labels/awaiting-review" --silent || echo "no awaiting-review label"

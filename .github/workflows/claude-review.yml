@@ -1,35 +1,23 @@
 name: Claude review
 
-# Claude reads a pull request when it is ready, and leaves a review on it: a summary page, and a note on each line it
-# questions.
+# Claude reviews gated pull requests once they are ready and deterministic CI is green (#3294, #4011).
 # Every conversation here is locked (lock-conversations.yml) and the workflow's token may not comment on a locked one,
-# so reviews used to leave nothing (#3294). The result now goes into the check itself. The job fails on a serious
-# finding, or when there is no review to read.
+# so the result goes into the check itself: a summary page, and an annotation on each line it questions. The job fails
+# on a serious finding, or when there is no review to read.
 #
-# For most pull requests that is advice. For one that touches a risky area (scripts/review-gate.mjs), the Auto-merge
-# workflow leaves auto-merge off and labels it awaiting-review, and the `release` job here turns it on once the review
-# passes. It approves nothing and changes no code.
+# Automatic review runs only when a pull request touches a gated area in scripts/review-gate.mjs (ships.json release
+# cuts, workflows, and repository guards) or carries the opt-in `claude-review` label. Auto-merge leaves auto-merge off
+# on those pull requests and labels them `awaiting-review`, and the `release` job here turns auto-merge on once the
+# review passes. If Claude hits plan or rate quota before producing a verdict (never on a serious finding or expired
+# auth token), `flag-quota` adds `claude-quota-fallback` while leaving `awaiting-review` set so a SHA-matched backup
+# review can inspect that exact commit.
 #
 # It runs on pull_request alone, so a pull request from a fork gets no secret and no write token; it is skipped for
 # forks, drafts and Dependabot, whose runs are given none of the repository's secrets anyway. The token is
 # CLAUDE_CODE_OAUTH_TOKEN (made by `claude setup-token`); without it the job fails and says so.
-#
-# It reviews when a pull request opens ready, or when a draft is marked ready. A later push gets a new review only when
-# the pull request touches a risky area, as each review costs the owner's Claude use (64 reviews in 7 hours on
-# 24 Oct 2026, one per push). It runs on Sonnet with a cap of 45 turns, for the same reason. A large pull request needed 21 on 22 Nov 2026, past the old cap of 15.
-# On 23 Dec 2026, reviews took 26 to 35 turns and hit the cap of 25. A review that hits the cap posts nothing, so
-# its whole cost is lost. The prompt now saves turns: AGENTS.md is already
-# loaded, and independent reads go in one turn. Even so, six reviews that
-# afternoon finished in 31 to 42 turns, on 15 to 57 changed files, and posted nothing because they were over the cap
-# of 30. A small one still takes 15 to 21. A cap of 45 lets a large review post; it costs no more than those runs spent.
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, synchronize]
-    # a change to words alone (FLOW-4) is not worth a review that costs the owner's Claude use
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'wiki/**'
+    types: [opened, reopened, ready_for_review, synchronize, labeled]
 
 permissions:
   contents: read
@@ -39,7 +27,8 @@ jobs:
     if: >-
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login != 'dependabot[bot]'
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'claude-review')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -64,24 +53,139 @@ jobs:
           if [ -f scripts/review-gate.mjs ]; then
             risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
           fi
+          labelled=$(gh api "repos/$REPO/issues/$N/labels" --jq 'any(.[]; .name == "claude-review")')
+          if [ "$labelled" = true ]; then
+            risky=true
+          fi
           echo "risky=$risky" | tee -a "$GITHUB_OUTPUT"
 
   review:
     needs: scope
-    if: >-
-      needs.scope.outputs.risky == 'true' ||
-      github.event.action == 'opened' || github.event.action == 'ready_for_review'
-    # One review per pull request at a time. This is on the job, so a push that gets no new review leaves the first one
-    # running.
+    if: needs.scope.outputs.risky == 'true'
+    # One review per pull request at a time.
     concurrency:
       group: claude-review-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
+      actions: read
       contents: read
       pull-requests: read
+    outputs:
+      quota_fallback: ${{ steps.verdict.outputs.quota_fallback }}
     steps:
+      - name: Wait for deterministic CI checks on this commit before calling Claude
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -I - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import time
+
+          repo = os.environ["REPO"]
+          head = os.environ["HEAD"]
+          required = ("lint", "test", "code-scan", "public-readiness")
+          deadline = time.monotonic() + 1800
+          cancelled_grace_until = None
+
+          def gh_json(endpoint):
+              try:
+                  proc = subprocess.run(
+                      ["gh", "api", endpoint],
+                      capture_output=True,
+                      text=True,
+                      timeout=30,
+                      check=True,
+                  )
+                  return json.loads(proc.stdout)
+              except (subprocess.SubprocessError, json.JSONDecodeError, OSError) as exc:
+                  print(f"Transient GitHub API read error on {endpoint}: {exc}")
+                  return None
+
+          while True:
+              runs_data = gh_json(
+                  f"repos/{repo}/actions/workflows/ci.yml/runs?head_sha={head}&event=pull_request&per_page=20"
+              )
+              if runs_data is not None:
+                  runs = sorted(
+                      runs_data.get("workflow_runs") or [],
+                      key=lambda r: int(r.get("id") or 0),
+                      reverse=True,
+                  )
+                  active_or_done = [
+                      r
+                      for r in runs
+                      if not (r.get("status") == "completed" and r.get("conclusion") == "cancelled")
+                  ]
+                  chosen = active_or_done[0] if active_or_done else (runs[0] if runs else None)
+                  if chosen is not None:
+                      run_id = chosen.get("id")
+                      run_status = chosen.get("status")
+                      run_conclusion = chosen.get("conclusion")
+                      if run_status == "completed" and run_conclusion == "cancelled":
+                          # Marking a draft ready cancels the draft's CI run on the same SHA just before the
+                          # ready_for_review CI run registers; allow a brief grace window for the replacement run.
+                          if cancelled_grace_until is None:
+                              cancelled_grace_until = time.monotonic() + 60
+                          elif time.monotonic() >= cancelled_grace_until:
+                              print(
+                                  f"::error title=Deterministic CI cancelled::CI run {run_id} on {head[:12]} was cancelled with no replacement run."
+                              )
+                              sys.exit(1)
+                      else:
+                          cancelled_grace_until = None
+                          jobs_data = gh_json(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100")
+                          if jobs_data is not None:
+                              latest = {}
+                              for job in jobs_data.get("jobs") or []:
+                                  name = job.get("name")
+                                  if name in required:
+                                      prev = latest.get(name)
+                                      if prev is None or int(job.get("id") or 0) > int(prev.get("id") or 0):
+                                          latest[name] = job
+                              failed = [
+                                  f"{name}={latest[name].get('conclusion')}"
+                                  for name in required
+                                  if name in latest
+                                  and latest[name].get("status") == "completed"
+                                  and latest[name].get("conclusion") != "success"
+                              ]
+                              if failed:
+                                  print(
+                                      f"::error title=Deterministic CI failed::Fix {', '.join(failed)} before spending Claude review turns."
+                                  )
+                                  sys.exit(1)
+                              if run_status == "completed" and all(
+                                  name in latest
+                                  and latest[name].get("status") == "completed"
+                                  and latest[name].get("conclusion") == "success"
+                                  for name in required
+                              ):
+                                  print(f"Deterministic CI passed on {head[:12]} (run {run_id}): {', '.join(required)}")
+                                  break
+                              if run_status == "completed":
+                                  missing = [
+                                      f"{name}:{latest.get(name, {}).get('conclusion', 'missing')}"
+                                      for name in required
+                                  ]
+                                  print(
+                                      f"::error title=Deterministic CI incomplete::CI run {run_id} finished without passing jobs ({', '.join(missing)})."
+                                  )
+                                  sys.exit(1)
+
+              if time.monotonic() >= deadline:
+                  print(
+                      f"::error title=CI wait timed out::Timed out waiting for deterministic CI workflow on {head[:12]}."
+                  )
+                  sys.exit(1)
+              time.sleep(15)
+          PY
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
@@ -126,14 +230,65 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: from-main
           persist-credentials: false
-      - name: Show the review, and fail on a serious finding or no review
+      - id: verdict
+        name: Show the review, and fail on a serious finding or no review
         env:
           REVIEW: ${{ steps.claude.outputs.structured_output }}
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
+          echo "quota_fallback=false" >> "$GITHUB_OUTPUT"
           # main's own copy decides; the pull request's is used only while main has none
           gate=from-main/scripts/review-gate.mjs
           [ -f "$gate" ] || gate=scripts/review-gate.mjs
-          node "$gate" verdict
+          if node "$gate" verdict; then
+            if [ "$CLAUDE_OUTCOME" = "success" ]; then
+              exit 0
+            fi
+            echo "::error::Claude review step exited with outcome '${CLAUDE_OUTCOME}', so the result does not count."
+            exit 1
+          fi
+          # Only when REVIEW produced no valid structured verdict (never on a serious finding!) and main's own trusted
+          # gate supports `quota`, check whether Claude hit plan or rate quota.
+          has_structured=$(python3 -I -c 'import json, os; r = json.loads(os.environ.get("REVIEW") or "null"); print("true" if isinstance(r, dict) and isinstance(r.get("summary"), str) and isinstance(r.get("findings"), list) else "false")' 2>/dev/null || echo "false")
+          if [ "$has_structured" != "true" ] && [ -f from-main/scripts/review-gate.mjs ] && grep -q "command === 'quota'" from-main/scripts/review-gate.mjs 2>/dev/null; then
+            is_quota=$(node from-main/scripts/review-gate.mjs quota || echo "false")
+            if [ "$is_quota" = "true" ]; then
+              echo "quota_fallback=true" >> "$GITHUB_OUTPUT"
+              echo "::error title=Claude quota exhausted::Claude hit a usage or rate limit before producing a review. Flagging claude-quota-fallback for SHA-matched backup review."
+            fi
+          fi
+          exit 1
+
+  flag-quota:
+    needs: [scope, review]
+    if: >-
+      failure() &&
+      needs.scope.outputs.risky == 'true' &&
+      needs.review.outputs.quota_fallback == 'true' &&
+      github.repository == 'rogerbucks/thoughtknot' &&
+      github.event.pull_request.user.login == github.repository_owner
+    concurrency:
+      group: claude-review-release-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Flag pull request for backup review when Claude hits quota
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          N: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          now=$(gh api "repos/$REPO/pulls/$N" --jq '.head.sha')
+          if [ "$now" != "$HEAD" ]; then
+            echo "a newer commit is waiting for its own review"
+            exit 0
+          fi
+          gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=claude-quota-fallback' --silent
 
   release:
     needs: [scope, review]
@@ -142,6 +297,9 @@ jobs:
       needs.scope.outputs.risky == 'true' &&
       github.repository == 'rogerbucks/thoughtknot' &&
       github.event.pull_request.user.login == github.repository_owner
+    concurrency:
+      group: claude-review-release-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -149,7 +307,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Turn auto-merge on for a risky pull request, now that its review has passed
+      - name: Turn auto-merge on for a gated pull request, now that its review has passed
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD: ${{ github.event.pull_request.head.sha }}
@@ -172,4 +330,5 @@ jobs:
             # Either way it takes only the commit that was reviewed.
             gh pr merge "$N" --repo "$REPO" --auto --merge --match-head-commit "$HEAD" || gh pr merge "$N" --repo "$REPO" --merge --match-head-commit "$HEAD"
           fi
+          gh api -X DELETE "repos/$REPO/issues/$N/labels/claude-quota-fallback" --silent || echo "no claude-quota-fallback label"
           gh api -X DELETE "repos/$REPO/issues/$N/labels/awaiting-review" --silent || echo "no awaiting-review label"

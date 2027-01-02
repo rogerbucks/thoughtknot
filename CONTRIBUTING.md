@@ -112,8 +112,9 @@ Every workflow defaults to a read-only token (`contents: read`). Only the jobs b
 
 | Workflow | Job | Writes | Why |
 | --- | --- | --- | --- |
-| `claude-review` | `release` | contents, pull requests (plus `actions: read`) | Turns auto-merge on for a risky pull request once its review has passed. |
-| `dependabot-merge` | `merge` | contents, pull requests (plus `actions: read`) | Turns auto-merge on (merge commits) for Dependabot and ready owner pull requests, or labels a risky one `awaiting-review`. |
+| `claude-review` | `flag-quota` | pull requests | Labels a gated pull request `claude-quota-fallback` (leaving `awaiting-review` set) if Claude hits plan or rate quota. |
+| `claude-review` | `release` | contents, pull requests (plus `actions: read`) | Turns auto-merge on for a gated or `claude-review`-labelled pull request once its review has passed. |
+| `dependabot-merge` | `merge` | contents, pull requests (plus `actions: read`) | Turns auto-merge on (merge commits) for Dependabot and ready owner pull requests, or labels a gated/`claude-review` one `awaiting-review`. |
 | `lock-conversations` | `lock` | pull requests | Locks each pull request's conversation, as only collaborators contribute. |
 | `main-guard` | `guard` | actions, contents, pull requests | Starts CI and `stuck-prs` on `main` after bot merges, and holds or releases auto-merge while `main` fails. |
 | `project-status` | `sync` | issues | Clears `in-progress` and syncs linked GitHub Project status on issue/PR events. |

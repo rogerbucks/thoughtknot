@@ -85,11 +85,14 @@ On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`
   - `merge-conflict` on your PR means GitHub runs no checks on it. Merge `main` in and push. The label can take ten
     minutes, so if checks do not start, look at `mergeable_state` yourself.
   - Only one open PR at a time may add a file to `src/migrations/`. Say so in its title.
-  - Put new screen code in a new file, and the app bundle finds it by its imports. Name it `note-screen-…` when it can
-    change what a note holds, so that it waits for the review. Any other name needs a line in `scripts/review-gate.mjs`.
-- **Risky areas wait for the review.** A pull request that touches one (the list is in `scripts/review-gate.mjs`) is
-  labelled `awaiting-review` and merges only after Claude's review of its newest commit passes. Fix a serious finding
-  with a push, or answer it in a comment and run the failed job again. If the review itself is down, Roger decides.
+  - Put new screen code in a new file, and the app bundle finds it by its imports.
+- **Gated areas wait for the review.** A pull request that touches `ships.json` release cuts, `.github/` workflows, or
+  guard scripts (`scripts/review-gate.mjs`), or carries the `claude-review` label, is labelled `awaiting-review` and
+  merges only after deterministic CI and Claude's review of its newest commit pass. Use `npm run push:ready` locally to
+  run deterministic pre-push checks plus a read-only `agy -p` diff review before pushing and marking ready. Fix a serious
+  finding with a push, or answer it in a comment and run the failed job again. If Claude hits plan or rate quota,
+  `claude-review.yml` flags `claude-quota-fallback` while keeping `awaiting-review` set until a SHA-matched backup review
+  verifies that commit.
 - **If auto-merge stays off** after you mark it ready, turn it back to a draft, wait 30 seconds, and mark it ready again.
 
 ## Standing approvals

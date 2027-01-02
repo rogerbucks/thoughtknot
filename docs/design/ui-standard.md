@@ -328,7 +328,7 @@ Use these before you make a new one. Older screens move over when they are next 
 
 `test/shared-parts.test.mjs` checks each **new** file in `web/`. It may not make a button, menu or window of its own, and not be
 longer than 385 lines. Files from before are not checked, so a fix there always passes. When a part falls short, extend it.
-A part that is really new gets a line in this table, and one under "shared parts" in `scripts/review-gate.mjs`. An exception
+A part that is really new gets a line in this table. An exception
 needs Roger's yes, and goes in the test with the number of its issue.
 
 **What each colour means.** It is the same on every screen, and never the only sign.
