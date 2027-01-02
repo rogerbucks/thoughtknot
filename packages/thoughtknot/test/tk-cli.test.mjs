@@ -17,6 +17,7 @@ import { appPlaces } from '../src/space-keys.mjs';
 import { requireSpaceList } from '../src/space-list.mjs';
 import { changeAccess, createSpace } from '../src/spaces.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
+import { OmlxClient } from '../src/omlx-client.mjs';
 import { executeTkCli, parseTkCliArgs, pickProjectedFields, projectReadResult } from '../src/tk-cli.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
@@ -74,6 +75,9 @@ async function makeWorkspaceEnv(t, { giveSecondToPlugin = true, finance = 'no' }
   }
 }
 
+/** As Antigravity itself. No flag gives this. */
+const PLUGIN = { isPlugin: true };
+
 test('tk-cli.mjs and tk-cli-args.mjs respect <= 385 line cap and <= 100 line function cap', () => {
   for (const file of ['tk-cli.mjs', 'tk-cli-args.mjs']) {
     const src = fs.readFileSync(path.join(PKG_DIR, 'src', file), 'utf8');
@@ -109,19 +113,13 @@ test('tk-cli refuses mismatched --in when only one workspace (or no workspace li
   const { configDir, firstCode, secondCode } = await makeWorkspaceEnv(t, { giveSecondToPlugin: false });
   await assert.rejects(
     () =>
-      executeTkCli([
-        'propose-note',
-        '--plugin',
-        '--config-dir',
-        configDir,
-        '--in',
-        secondCode,
-        '--name',
-        'Must Not Land In Personal',
-      ]),
+      executeTkCli(
+        ['propose-note', '--config-dir', configDir, '--in', secondCode, '--name', 'Must Not Land In Personal'],
+        PLUGIN,
+      ),
     (err) => err.code === 'not_found',
   );
-  const firstItems = await executeTkCli(['list', 'items', '--plugin', '--config-dir', configDir, '--in', firstCode]);
+  const firstItems = await executeTkCli(['list', 'items', '--config-dir', configDir, '--in', firstCode], PLUGIN);
   assert.equal(firstItems.result.records.length, 0, 'refused --in write must not land in firstCode');
 
   // 2) Plain vault with no workspace list refuses any --in flag
@@ -149,65 +147,66 @@ test('tk-cli routes spaces, --plugin --in <workspace-code>, Finance exclusion, a
   const openSpaces = await executeTkCli(['spaces', '--config-dir', configDir]);
   assert.equal(openSpaces.result.mode, 'single');
 
-  const spacesOut = await executeTkCli(['spaces', '--plugin', '--config-dir', configDir]);
+  const spacesOut = await executeTkCli(['spaces', '--config-dir', configDir], PLUGIN);
   assert.equal(spacesOut.result.mode, 'multi');
   assert.equal(spacesOut.result.workspaces.length, 2);
 
   await assert.rejects(
-    () => executeTkCli(['list', 'items', '--plugin', '--config-dir', configDir]),
+    () => executeTkCli(['list', 'items', '--config-dir', configDir], PLUGIN),
     (err) => err.code === 'schema' && /--in/.test(err.message),
   );
 
   await assert.rejects(
     () =>
-      executeTkCli([
-        'propose-record',
-        '--plugin',
-        '--config-dir',
-        configDir,
-        '--in',
-        secondCode,
-        '--collection',
-        'assets',
-        '--record',
-        JSON.stringify({ title: 'Secret Bank', gross_value: 100 }),
-      ]),
+      executeTkCli(
+        [
+          'propose-record',
+          '--config-dir',
+          configDir,
+          '--in',
+          secondCode,
+          '--collection',
+          'assets',
+          '--record',
+          JSON.stringify({ title: 'Secret Bank', gross_value: 100 }),
+        ],
+        PLUGIN,
+      ),
     (err) => err.code === 'forbidden',
   );
 
-  const proposed = await executeTkCli([
-    'propose-note',
-    '--plugin',
-    '--config-dir',
-    configDir,
-    '--in',
-    secondCode,
-    '--id',
-    'space-note-1',
-    '--name',
-    'Space Two Note',
-    '--note',
-    'Long body omitted by projection',
-  ]);
+  const proposed = await executeTkCli(
+    [
+      'propose-note',
+      '--config-dir',
+      configDir,
+      '--in',
+      secondCode,
+      '--id',
+      'space-note-1',
+      '--name',
+      'Space Two Note',
+      '--note',
+      'Long body omitted by projection',
+    ],
+    PLUGIN,
+  );
   assert.equal(proposed.toolName, 'thoughtknot_propose_note_in');
   assert.equal(proposed.result.trust_status, 'not checked');
+  // Where the note went is a notice, and the answer itself is not.
+  assert.equal(proposed.notices[0], 'Saved in Work.');
+  assert.doesNotMatch(proposed.notices.join(' '), /Proposed note/);
+  assert.match(proposed.textOutput, /^Proposed note [^\n]*\nSaved in Work\./);
 
-  const projectedList = await executeTkCli([
-    'list',
-    'items',
-    '--plugin',
-    '--config-dir',
-    configDir,
-    '--in',
-    secondCode,
-    '--fields',
-    'id,name,trust_status',
-  ]);
+  const projectedList = await executeTkCli(
+    ['list', 'items', '--config-dir', configDir, '--in', secondCode, '--fields', 'id,name,trust_status'],
+    PLUGIN,
+  );
   assert.deepEqual(projectedList.result.records, [
     { id: 'space-note-1', name: 'Space Two Note', trust_status: 'not checked' },
   ]);
 
-  const firstList = await executeTkCli(['list', 'items', '--plugin', '--config-dir', configDir, '--in', firstCode]);
+  const firstList = await executeTkCli(['list', 'items', '--config-dir', configDir, '--in', firstCode], PLUGIN);
   assert.equal(firstList.result.records.length, 0);
 });
 
@@ -303,23 +302,24 @@ test('tk-cli pre-checks oMLX egress before writes, supports loopback mock, and d
     else process.env.THOUGHTKNOT_RESEARCH_KEY = prevKey;
   });
 
-  // Non-local --omlx-url fails BEFORE saving note
+  // An address elsewhere fails BEFORE saving note
   await assert.rejects(
     () =>
-      executeTkCli([
-        'propose-note',
-        '--vault',
-        vault,
-        '--config-dir',
-        configDir,
-        '--id',
-        'never-saved',
-        '--name',
-        'Blocked Write',
-        '--summarize',
-        '--omlx-url',
-        'https://evil.example.com/v1',
-      ]),
+      executeTkCli(
+        [
+          'propose-note',
+          '--vault',
+          vault,
+          '--config-dir',
+          configDir,
+          '--id',
+          'never-saved',
+          '--name',
+          'Blocked Write',
+          '--summarize',
+        ],
+        { omlxClient: new OmlxClient({ baseUrl: 'https://evil.example.com/v1' }) },
+      ),
     (err) => err.code === 'egress_blocked',
   );
   const afterBlocked = await executeTkCli(['list', 'items', '--vault', vault, '--config-dir', configDir]);
