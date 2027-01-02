@@ -26,6 +26,9 @@ export const LEGACY_ENV_MAP = Object.freeze({
   STUDIO_SQLCIPHER_TOKEN: 'THOUGHTKNOT_SQLCIPHER_TOKEN',
 });
 
+/** How `security` ends when the Keychain has no such entry. */
+const NO_SUCH_ENTRY = 44;
+
 export const KEYCHAIN_PAIRS = Object.freeze([
   {
     label: 'App Settings Master Key',
@@ -71,17 +74,35 @@ export function isVaultDirEmpty(vaultDir) {
   }
 }
 
-export function defaultHasKeychainEntry(service, account) {
-  if (process.platform !== 'darwin' || !service || !account) return false;
+/** What the Mac's Keychain says about an entry: 'yes', 'no', or 'unknown' when it gave no clear answer. */
+function askKeychain(service, account) {
+  if (process.platform !== 'darwin' || !service || !account) return 'no';
   try {
     execFileSync('security', ['find-generic-password', '-s', service, '-a', account], {
       stdio: ['ignore', 'ignore', 'ignore'],
     });
-    return true;
-  } catch {
-    return false;
+    return 'yes';
+  } catch (err) {
+    return err.status === NO_SUCH_ENTRY ? 'no' : 'unknown';
   }
 }
+
+/**
+ * Finds the entries that still have to be moved. Each question starts a program, and the whole server waits for it, so
+ * what is in order is asked once: only a version from before the rename makes an old entry. What is not in order, or not
+ * clear, is asked again each time, so that Recheck sees what was put right.
+ */
+export function createLegacyEntryCheck(ask = askKeychain) {
+  const inOrder = new Set();
+  return () =>
+    KEYCHAIN_PAIRS.filter((pair) => {
+      if (inOrder.has(pair)) return false;
+      const old = ask(pair.legacy, pair.account);
+      if (old === 'no' || (old === 'yes' && ask(pair.canonical, pair.account) === 'yes')) inOrder.add(pair);
+      return old === 'yes' && !inOrder.has(pair);
+    });
+}
+const findLegacyEntries = createLegacyEntryCheck();
 
 export function resolveLegacyVaultCandidate(resolvedVault, homeDir) {
   if (path.basename(resolvedVault) === 'vault') {
@@ -95,13 +116,9 @@ export function resolveLegacyVaultCandidate(resolvedVault, homeDir) {
 }
 
 export function detectLegacyKeychainServices(resolvedConfigDir, homeDir, checkKeychain) {
-  const shouldProbeDefault =
-    typeof checkKeychain === 'function' || resolvedConfigDir === path.join(homeDir, '.config', 'thoughtknot');
-  if (!shouldProbeDefault) return [];
-  const hasEntry = typeof checkKeychain === 'function' ? checkKeychain : defaultHasKeychainEntry;
-  return KEYCHAIN_PAIRS.filter(
-    (pair) => hasEntry(pair.legacy, pair.account) && !hasEntry(pair.canonical, pair.account),
-  );
+  if (typeof checkKeychain === 'function')
+    return createLegacyEntryCheck((...entry) => (checkKeychain(...entry) ? 'yes' : 'no'))();
+  return resolvedConfigDir === path.join(homeDir, '.config', 'thoughtknot') ? findLegacyEntries() : [];
 }
 
 function detectExplicitVaultConfigured(settingsPath, env) {
