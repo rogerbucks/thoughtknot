@@ -189,9 +189,12 @@ export const RISKY = {
     `${WEB}note-chart-style.js`,
     `${WEB}note-flow.js`,
     `${WEB}note-line.js`,
+    `${WEB}note-add-source.js`,
+    `${WEB}note-watchers.js`,
     `${WEB}record-kinds.js`,
     `${WEB}app-screens.js`,
     `${WEB}app-screen-copy.js`,
+    `${WEB}start-page.js`,
     `${WEB}record-scores.js`,
   ],
   // It must never hold what a note says, and no assistant may read it (#3533).

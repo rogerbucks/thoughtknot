@@ -35,6 +35,8 @@ export const PANELS = Object.freeze({
   score: 'Show me why',
   'work-back': 'Work back',
   'draft-goals': 'Draft goals',
+  'add-source': 'Add a source',
+  watchers: 'Set up watchers',
   why: 'How we got here',
   research: 'Evidence',
   marks: 'Highlights and drawings',

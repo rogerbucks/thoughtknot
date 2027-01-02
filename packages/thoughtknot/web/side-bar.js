@@ -2,7 +2,8 @@
 // groups and notes, as a tree. It never holds a filter or a link, because those are in the tabs and beside the note.
 
 import { allResearch } from './common-words.js';
-import { SCREEN_IDS, screenTitle } from './app-screens.js';
+import { ALWAYS, SCREEN_IDS, screenIcon, screenSources, screenTitle } from './app-screens.js';
+import { liveNodes } from './live-search.js';
 import { openPalette } from './app-palette.js';
 import { nameBox, watchPress } from './name-box.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
@@ -228,15 +229,21 @@ function openWay(ctx, tree, openId) {
   keepSide(ctx);
 }
 
+/** Strategy and Watchers always show, as that is where the first watcher is made. Another screen does once there is something in it, so that the list stays short. */
+const isInUse = ({ local }, id) =>
+  ALWAYS.includes(id) ||
+  id === local.activeContainerId ||
+  screenSources(id).some((from) => liveNodes(local, from).length > 0);
+
 /** The screens that the app itself keeps, such as Strategy (#3930). */
 function drawScreens(ctx) {
   const { doc, side, local } = ctx;
   side.screens.textContent = '';
   if (local.nodes.length === 0) return;
-  for (const id of SCREEN_IDS) {
+  for (const id of SCREEN_IDS.filter((one) => isInUse(ctx, one))) {
     const text = screenTitle(id);
     const run = () => goTo(ctx, id);
-    const more = { iconName: 'hierarchy', cls: 'tk-side-top' };
+    const more = { iconName: screenIcon(id), cls: 'tk-side-top' };
     const row = barButton(doc, { key: `side-${id}`, label: text, text, run, ...more });
     if (id === local.activeContainerId) row.setAttribute('aria-current', 'page');
     side.screens.append(row);

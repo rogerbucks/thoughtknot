@@ -319,6 +319,39 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'app-screens',
+    title: 'See all your plans, risks and sources',
+    also: 'strategy dashboard today overview plan governance references watchers screens workload priorities calendar timeline decisions library',
+    steps: [
+      'In the side bar, press Strategy, Dashboard, Plan, Governance, References or Watchers. Each shows once there is something in it.',
+      'The tabs show the same records in other ways. What you change there is changed in the record itself.',
+      'Press Make my own copy for one that you can set up your own way.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'set-up-watchers',
+    title: 'Set up a watcher',
+    also: 'watch monitor alert signal feed check automatic news run turn on off',
+    steps: [
+      'Open Watchers in the side bar and press Set up watchers.',
+      'Press one to change its name, to turn it on or off, or to run it now.',
+      'What it finds is on the Watchers screen.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'add-source',
+    title: 'Add a source with its text',
+    also: 'reference capture letter statement email document evidence paste cite',
+    steps: [
+      'Open References in the side bar and press Add a source.',
+      'Give it a title and paste the words in it. The rest can wait.',
+      'It is not checked until you check it. One that is there already is not added twice.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'work-back',
     title: 'Work back from a goal',
     also: 'plan deadline critical path prerequisites blocked start by late first next step',
@@ -347,6 +380,17 @@ export const HELP_TOPICS = Object.freeze([
       'Press Add, then What-if. It opens as a small table.',
       'Fill in what something is now, what it could be, and how many times it counts.',
       'The difference is worked out, with the total at the foot. It stays until you delete it.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'start-page',
+    title: 'Choose what opens first',
+    also: 'start page home default landing opening screen launch first note strategy pin',
+    steps: [
+      'In the side bar, press the three dots of a note or a topic. In a note, use the menu of a tab.',
+      'Press Open here at start. It is pinned to the side bar too.',
+      'Until you choose, Strategy opens, once you have a goal, an outcome or a risk.',
     ],
     at: ['notes'],
   },

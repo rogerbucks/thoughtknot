@@ -23,6 +23,7 @@ import { nameView, viewSign } from './note-tabs.js';
 import { takeAll } from './note-views-held.js';
 import { oneSign, region } from './region.js';
 import { pinFor, togglePin } from './side-bar-pins.js';
+import { startLine } from './start-page.js';
 import { canChangeViews, canHaveViews, draftRow, isTable, openView, viewsOf } from './note-views.js';
 import { wordsFor } from './words.js';
 
@@ -88,6 +89,7 @@ function fillMenu(ctx, body) {
     row('view-icon', say('changeIcon'), () => screen.panels.open('view-icon', button())),
     ...(isTable(local.nodes.find((n) => n.id === id)) ? [] : [dataFromRow(ctx, button)]),
     saveViewRow(ctx, body, () => screen.panels.close()),
+    row('view-start', ...startLine(ctx, id, view.id)),
     row('view-pin', say(pinFor(ctx, id, view.id) ? 'unpin' : 'pin'), () => togglePin(ctx, id, view.id)),
     row('view-left', say('moveLeft'), () => moveView(ctx, view.id, left), isOut(left)),
     row('view-right', say('moveRight'), () => moveView(ctx, view.id, right), isOut(right)),

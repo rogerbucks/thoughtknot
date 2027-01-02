@@ -4,7 +4,9 @@ import test from 'node:test';
 import { SCREEN_IDS, STRATEGY, screenViews } from '../web/app-screens.js';
 import { readLive } from '../web/live-search.js';
 import { factFields, factsIn } from '../web/record-facts.js';
-import { placesShown } from '../web/note-views.js';
+import { forgetDrafts } from '../web/research-drafts.js';
+import { groupsIn } from '../web/note-options.js';
+import { openView, placesShown } from '../web/note-views.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
 const ME = { actorKind: 'human', actorId: 'human' };
@@ -140,6 +142,90 @@ test('an assistant window can open it and change nothing of it', async (t) => {
   assert.equal(fx.byKey('screen-copy'), undefined);
 });
 
+const EMPTY = ['limits', 'questions', 'terms', 'people'].flatMap((key) => SCREEN_IDS.map((id) => `${id}|${key}`));
+
+test('each screen shows once there is something in it, and every tab of it can be drawn', async (t) => {
+  const fx = await start(t);
+  const { ctx } = fx;
+  const plan = SCREEN_IDS.find((id) => id.endsWith('plan'));
+  assert.equal(fx.byKey('side-*screen:references') ?? null, null, 'no source yet');
+  const make = (kind, id, content) =>
+    fx.repo.createNode(
+      {
+        ...{ id, role: 'element', kind, title: id, topic: 'garden', content_json: content },
+        properties_json: { _mission_store: kind, _legacy_collection: kind },
+      },
+      { actorKind: 'human', actorId: 'human' },
+    );
+  const facts = { status: 'open', owner: 'Ana', due: '2027-01-12', impact: 'high', effort: 'low' };
+  make('now', 'seed', { ...facts, goal_ids: ['beds'] });
+  make('goals', 'beds', { ...facts });
+  make('schedule', 'ready', { start_date: '2027-01-05', target_date: '2027-02-10', status: 'open' });
+  make('risks', 'hail', { severity: 'high', likelihood: 'low', status: 'open' });
+  make('decisions', 'rest', { status: 'accepted', decided_at: '2026-12-20' });
+  make('sources', 'book', { ref_type: 'book' });
+  make('feeds', 'warning', { status: 'open' });
+  await fx.ws.load();
+  for (const id of SCREEN_IDS) {
+    assert.ok(fx.byKey(`side-${id}`), id);
+    ctx.openNote(id);
+    await untilQuiet();
+    for (const { id: tab } of screenViews(id, 'first').slice(1)) {
+      await fx.pressKeyed(`view-${tab}`);
+      await untilQuiet();
+      assert.equal(openView(ctx, id).id, tab);
+      assert.ok(fx.shown().length > 0 || EMPTY.includes(tab), `${tab} has something`);
+    }
+  }
+  ctx.openNote(plan);
+  await untilQuiet();
+  await fx.pressKeyed(`view-${plan}|workload`);
+  await untilQuiet();
+  assert.match(fx.words(ctx.ui.treeHost), /Ana/);
+});
+
+test('a source is added with its words, and what was typed stays when it is refused', async (t) => {
+  const fx = await start(t);
+  const { ctx } = fx;
+  const asked = [];
+  // The route of the app stands beside those of the notes, and has tests of its own.
+  const user = ctx.userApi();
+  ctx.userApi = () => async (url, more) => {
+    if (!url.endsWith('/references/capture')) return user(url, more);
+    asked.push([url, more.body]);
+    if (asked.length === 1) throw new Error('It holds a secret.');
+    return { status: 'captured', record: { title: more.body.title } };
+  };
+  ctx.openNote('*screen:references');
+  await untilQuiet();
+  const type = (key, text) => {
+    const box = fx.byKey(`source-${key}`);
+    box.value = text;
+    box.oninput({ target: box });
+  };
+  await fx.pressKeyed('screen-addSource');
+  type('title', 'Letter from the council');
+  await fx.pressKeyed('source-add');
+  assert.equal(asked.length, 0, 'it needs its words');
+  type('bodyText', 'The path closes in May.');
+  await fx.pressKeyed('source-add');
+  await fx.pressKeyed('screen-addSource');
+  assert.equal(fx.byKey('source-bodyText').value, 'The path closes in May.');
+  assert.match(fx.words(fx.hostEl), /It goes in the topic /);
+  const kept = () => [...ctx.local.researchDrafts.keys()];
+  assert.deepEqual(kept(), ['/api/core/research/source/new'], 'it stays when the other vault is opened');
+  ctx.local.researchDrafts.set('/api/core/private/source/new', { text: 'x' });
+  forgetDrafts(ctx, 'private');
+  assert.deepEqual(kept(), ['/api/core/research/source/new'], 'and nothing of Private stays once that is locked');
+  await fx.pressKeyed('source-add');
+  assert.deepEqual(asked[1], [
+    '/api/zones/research/references/capture',
+    { title: 'Letter from the council', bodyText: 'The path closes in May.', topic: 'garden' },
+  ]);
+  await fx.pressKeyed('screen-addSource');
+  assert.equal(fx.byKey('source-title').value, '');
+});
+
 test('what was found in a captured source shows, and can be changed and cleared', async (t) => {
   const fx = await start(t);
   const reference = { ref_type: 'letter', issuer: 'Council', period_end: '2026-12-31' };
@@ -170,6 +256,30 @@ test('what was found in a captured source shows, and can be changed and cleared'
     reference: { ref_type: 'letter', period_end: '2026-12-31' },
     intake: { kind: 'note' },
   });
+});
+
+test('the Dashboard shows what is open, by kind, and leaves out what is finished', async (t) => {
+  const fx = await start(t);
+  const decision = (id, status) =>
+    fx.repo.createNode(
+      {
+        ...{ id, role: 'element', kind: 'decisions', title: id, topic: 'garden', content_json: { title: id, status } },
+        properties_json: { _legacy_collection: 'decisions' },
+      },
+      ME,
+    );
+  decision('to-decide', 'proposed');
+  decision('decided', 'accepted');
+  await fx.ws.load();
+  fx.ctx.openNote('*screen:dashboard');
+  await untilQuiet();
+  const groups = groupsIn(fx.ctx, '*screen:dashboard').filter((one) => one.nodes.length > 0);
+  const shown = groups.map((one) => [one.key, one.nodes.map((n) => n.id)]);
+  assert.deepEqual(shown, [
+    ['goals', ['harvest']],
+    ['decisions', ['to-decide']],
+    ['risks', ['frost']],
+  ]);
 });
 
 test('nothing is moved in the map of a screen, and it says why, because a screen keeps nothing', async (t) => {
