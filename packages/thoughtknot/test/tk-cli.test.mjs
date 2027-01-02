@@ -195,8 +195,8 @@ test('tk-cli routes spaces, --plugin --in <workspace-code>, Finance exclusion, a
   assert.equal(proposed.result.trust_status, 'not checked');
   // Where the note went is a notice, and the answer itself is not.
   assert.equal(proposed.notices[0], 'Saved in Work.');
-  assert.doesNotMatch(proposed.notices.join(' '), /Space Two Note/);
-  assert.match(proposed.textOutput, /^[^\n]*Space Two Note[^]*\nSaved in Work\./);
+  assert.doesNotMatch(proposed.notices.join(' '), /Proposed note/);
+  assert.match(proposed.textOutput, /^Proposed note [^\n]*\nSaved in Work\./);
 
   const projectedList = await executeTkCli(
     ['list', 'items', '--config-dir', configDir, '--in', secondCode, '--fields', 'id,name,trust_status'],
