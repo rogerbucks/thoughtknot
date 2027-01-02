@@ -124,3 +124,57 @@ test('an assistant window can open it and change nothing of it', async (t) => {
   assert.equal(fx.shown().length, 3);
   assert.equal(fx.byKey('screen-copy'), undefined);
 });
+
+test('nothing is moved in the map of a screen, and it says why, because a screen keeps nothing', async (t) => {
+  const fx = await start(t);
+  const { dropInTree, treeUnder } = await import('../web/note-tree.js');
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  const item = (id) => fx.all().find((el) => el.dataset.nodeId === id && el.classList.contains('tk-mini'));
+  const node = fx.ctx.local.nodes.find((n) => n.id === 'harvest');
+  const what = { nodes: [node], from: STRATEGY };
+  const found = treeUnder(fx.ctx, what, item('eat'), { x: 1, y: 1 });
+  const drop = dropInTree(fx.ctx, what, found);
+  assert.equal(drop.run, null);
+  assert.match(drop.say, /Make your own copy/);
+  await fx.click(item('harvest'));
+  await fx.press('item-more');
+  assert.equal(fx.byKey('item-tree-under'), undefined);
+  assert.equal(fx.byKey('item-tree-top'), undefined);
+});
+
+test('a tab of a screen can not be dragged, and one of a note can', async (t) => {
+  const fx = await start(t);
+  const { bindTabDrag } = await import('../web/note-tab-drag.js');
+  let press;
+  const host = { addEventListener: (type, fn) => type === 'pointerdown' && (press = fn), querySelectorAll: () => [] };
+  let move;
+  const view = { addEventListener: (type, fn) => type === 'pointermove' && (move = fn), getComputedStyle: () => ({}) };
+  const { ctx } = fx;
+  bindTabDrag({ ...ctx, doc: { defaultView: view } }, host, { isAcross: true });
+  const dragIn = async (id) => {
+    await fx.ws.focusContainer(id);
+    await untilQuiet();
+    const marks = [];
+    const el = { dataset: { view: `${id}|one` }, style: {}, classList: { add: (name) => marks.push(name) } };
+    const target = { closest: (what) => (what === '[data-view]' ? el : null) };
+    press({ target, button: 0, clientX: 0 });
+    move({ clientX: 90, preventDefault: () => {} });
+    return marks;
+  };
+  assert.deepEqual(await dragIn(STRATEGY), []);
+  fx.repo.createNode({ id: 'shelf', role: 'container', kind: 'note', title: 'Shelf', topic: 'garden' }, ME);
+  await fx.ws.load();
+  assert.deepEqual(await dragIn('shelf'), ['is-dragged']);
+});
+
+test('a fact of a record has no name or kind to change, and can be taken off that record', async (t) => {
+  const fx = await start(t);
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  await fx.pressKeyed(`view-${STRATEGY}|situations`);
+  const { openFieldPanel } = await import('../web/note-field-settings.js');
+  const button = fx.byKey('options');
+  openFieldPanel(fx.ctx, fx.ctx.screen, { nodeId: 'frost', fieldId: '*fact:severity', button });
+  for (const key of ['field-name', 'kind-text', 'field-delete', 'choice-new']) assert.equal(fx.byKey(key), undefined);
+  await fx.pressKeyed('field-off');
+  assert.equal(JSON.parse(fx.repo.getNode('frost').content_json).severity, undefined);
+});
