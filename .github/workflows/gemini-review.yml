@@ -1,0 +1,221 @@
+name: Gemini review
+
+# Gemini reviews gated pull requests once they are ready and deterministic CI is green (#3294, #4011, #4038).
+# Every conversation here is locked (lock-conversations.yml) and the workflow's token may not comment on a locked one,
+# so the result goes into the check itself: a summary page, and an annotation on each line it questions. The job fails
+# on a serious finding, or when there is no review to read.
+#
+# Automatic review runs only when a pull request touches a gated area in scripts/review-gate.mjs (ships.json release
+# cuts, workflows, and repository guards) or carries the opt-in `gemini-review` (or legacy `claude-review`) label.
+# Auto-merge leaves auto-merge off on those pull requests and labels them `awaiting-review`, and the `release` job here
+# turns auto-merge on once the review passes. If Gemini hits rate or quota limits before producing a verdict (never on
+# a serious finding or invalid/missing API key), `flag-quota` adds `review-quota-fallback` while leaving
+# `awaiting-review` set so a SHA-matched local Antigravity backup review can inspect that exact commit.
+#
+# It runs on pull_request alone, so a pull request from a fork gets no secret and no write token; it is skipped for
+# forks, drafts and Dependabot, whose runs are given none of the repository's secrets anyway. The key is
+# GEMINI_API_KEY (repository Actions secret); without it the job fails closed and says so.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize, labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'gemini-review' || github.event.label.name == 'claude-review')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      risky: ${{ steps.scope.outputs.risky }}
+    steps:
+      # main's own copy of the list, so a pull request cannot take itself off it
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          risky=true
+          if [ -f scripts/review-gate.mjs ]; then
+            risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
+          fi
+          labelled=$(gh api "repos/$REPO/issues/$N/labels" --jq 'any(.[]; .name == "gemini-review" or .name == "claude-review")')
+          if [ "$labelled" = true ]; then
+            risky=true
+          fi
+          echo "risky=$risky" | tee -a "$GITHUB_OUTPUT"
+
+  review:
+    needs: scope
+    if: needs.scope.outputs.risky == 'true'
+    # One review per pull request at a time.
+    concurrency:
+      group: gemini-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      quota_fallback: ${{ steps.verdict.outputs.quota_fallback }}
+    steps:
+      # main's own copy decides; fail closed if main lacks ci-wait, gemini-review.mjs, or review-gate.mjs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: from-main
+          persist-credentials: false
+      - name: Wait for deterministic CI checks on this commit before calling Gemini
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ ! -f from-main/scripts/review-gate.mjs ] || ! grep -q "command === 'ci-wait'" from-main/scripts/review-gate.mjs; then
+            echo "::error::Trusted main checkout lacks scripts/review-gate.mjs (ci-wait); refusing to run PR-HEAD scripts."
+            exit 1
+          fi
+          node from-main/scripts/review-gate.mjs ci-wait
+      - id: gemini
+        name: Run Gemini automated PR review
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_REVIEW_MODEL: ${{ vars.GEMINI_REVIEW_MODEL || 'gemini-3.8-flash' }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          REVIEW_OUT: ${{ runner.temp }}/gemini-review.json
+          EXECUTION_FILE: ${{ runner.temp }}/gemini-execution.json
+        run: |
+          if [ ! -f from-main/scripts/gemini-review.mjs ]; then
+            echo "::error::Trusted main checkout lacks scripts/gemini-review.mjs; refusing to run PR-HEAD scripts."
+            exit 1
+          fi
+          node from-main/scripts/gemini-review.mjs
+      - id: verdict
+        name: Show the review, and fail on a serious finding or no review
+        env:
+          GEMINI_OUTCOME: ${{ steps.gemini.outcome }}
+          REVIEW_OUT: ${{ runner.temp }}/gemini-review.json
+          EXECUTION_FILE: ${{ runner.temp }}/gemini-execution.json
+        run: |
+          echo "quota_fallback=false" >> "$GITHUB_OUTPUT"
+          # main's own copy decides; never fall back to PR-HEAD scripts
+          gate=from-main/scripts/review-gate.mjs
+          if [ ! -f "$gate" ] || ! grep -q "gemini_review" "$gate" || ! grep -q "command === 'quota'" "$gate" || ! grep -q "REVIEW_OUT" "$gate"; then
+            echo "::error::Trusted main checkout lacks scripts/review-gate.mjs (gemini_review/quota/REVIEW_OUT); refusing to run PR-HEAD scripts."
+            exit 1
+          fi
+          if node "$gate" verdict; then
+            if [ "$GEMINI_OUTCOME" = "success" ]; then
+              exit 0
+            fi
+            echo "::error::Gemini review step exited with outcome '${GEMINI_OUTCOME}', so the result does not count."
+            exit 1
+          fi
+          # Only when REVIEW_OUT produced no valid structured verdict (never on a serious finding!), check whether
+          # Gemini hit rate or quota limits without loading large reviews into environment variables.
+          has_structured=$(node -e 'const fs = require("node:fs"); const p = process.env.REVIEW_OUT; try { const r = p && fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : null; console.log(r && typeof r === "object" && typeof r.summary === "string" && Array.isArray(r.findings) ? "true" : "false"); } catch { console.log("false"); }' 2>/dev/null || echo "false")
+          if [ "$has_structured" != "true" ]; then
+            is_quota=$(node "$gate" quota || echo "false")
+            if [ "$is_quota" = "true" ]; then
+              echo "quota_fallback=true" >> "$GITHUB_OUTPUT"
+              echo "::error title=Gemini quota exhausted::Gemini hit a rate or quota limit before producing a review. Flagging review-quota-fallback for SHA-matched backup review."
+            fi
+          fi
+          exit 1
+      - name: Clean up temporary review checkout
+        if: always()
+        run: rm -rf from-main
+
+  flag-quota:
+    needs: [scope, review]
+    if: >-
+      failure() &&
+      needs.scope.outputs.risky == 'true' &&
+      needs.review.outputs.quota_fallback == 'true' &&
+      github.repository == 'rogerbucks/thoughtknot' &&
+      github.event.pull_request.user.login == github.repository_owner
+    concurrency:
+      group: gemini-review-release-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Flag pull request for backup review when Gemini hits quota
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          N: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          now=$(gh api "repos/$REPO/pulls/$N" --jq '.head.sha')
+          if [ "$now" != "$HEAD" ]; then
+            echo "a newer commit is waiting for its own review"
+            exit 0
+          fi
+          gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=review-quota-fallback' --silent
+
+  release:
+    needs: [scope, review]
+    # the owner's pull requests only, as in dependabot-merge.yml; anyone else's waits for a person
+    if: >-
+      needs.scope.outputs.risky == 'true' &&
+      github.repository == 'rogerbucks/thoughtknot' &&
+      github.event.pull_request.user.login == github.repository_owner
+    concurrency:
+      group: gemini-review-release-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Turn auto-merge on for a gated pull request, now that its review has passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          N: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          # a newer commit has its own review and its own label, so this one must touch neither
+          now=$(gh api "repos/$REPO/pulls/$N" --jq '.head.sha')
+          if [ "$now" != "$HEAD" ]; then
+            echo "a newer commit is waiting for its own review"
+            exit 0
+          fi
+          # The same wait as in dependabot-merge.yml while CI on main fails; main-guard.yml releases it later.
+          state=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=30" --jq '[.workflow_runs[] | select((.event == "push" or .event == "workflow_dispatch") and (.conclusion == "success" or .conclusion == "failure"))][0].conclusion // "none"')
+          fix=$(gh api "repos/$REPO/issues/$N/labels" --jq 'any(.[]; .name == "fixes-main")')
+          if [ "$state" = failure ] && [ "$fix" = false ]; then
+            gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=held-main-red' --silent
+          else
+            # GitHub turns auto-merge on only while checks are still to run, so one that is already green merges now.
+            # Either way it takes only the commit that was reviewed.
+            gh pr merge "$N" --repo "$REPO" --auto --merge --match-head-commit "$HEAD" || gh pr merge "$N" --repo "$REPO" --merge --match-head-commit "$HEAD"
+          fi
+          gh api -X DELETE "repos/$REPO/issues/$N/labels/review-quota-fallback" --silent || echo "no review-quota-fallback label"
+          gh api -X DELETE "repos/$REPO/issues/$N/labels/claude-quota-fallback" --silent || echo "no claude-quota-fallback label"
+          gh api -X DELETE "repos/$REPO/issues/$N/labels/awaiting-review" --silent || echo "no awaiting-review label"

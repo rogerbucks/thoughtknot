@@ -50,19 +50,20 @@ The tools cannot talk directly, so GitHub is the shared channel.
 
 ## Reviews
 
-- **Claude's review** (`claude-review.yml`) runs automatically once deterministic CI is green on pull requests that touch
-  the gated release, workflow, and guard paths in `scripts/review-gate.mjs` (`ships.json`, `.github/`, `scripts/check-*`,
-  `scripts/code-scan.mjs`, `scripts/review-gate.mjs`) or carry the opt-in `claude-review` label. Nothing in those gated
-  pull requests merges until the review passes (or, if Claude hits plan/rate quota and flags `claude-quota-fallback`,
-  until either `gh run rerun <id> --failed` passes after quota resets or Roger accepts a SHA-matched backup review recorded
-  on the linked issue, clears `awaiting-review`/`claude-quota-fallback`, and merges — see
-  [HANDBOOK.md](HANDBOOK.md)).
+- **Automated Gemini review** (`gemini-review.yml`, using `GEMINI_API_KEY`) runs automatically once deterministic CI is
+  green on pull requests that touch the gated release, workflow, and guard paths in `scripts/review-gate.mjs`
+  (`ships.json`, `.github/`, `scripts/check-*`, `scripts/code-scan.mjs`, `scripts/review-gate.mjs`,
+  `scripts/gemini-review.mjs`) or carry the opt-in `gemini-review` (or legacy `claude-review`) label. Nothing in those
+  gated pull requests merges until the review passes (or, if Gemini hits rate or quota limits and flags
+  `review-quota-fallback`, until either `gh run rerun <id> --failed` passes after quota resets or Roger accepts a
+  SHA-matched local Antigravity backup review recorded on the linked issue, clears
+  `awaiting-review`/`review-quota-fallback`, and merges — see [HANDBOOK.md](HANDBOOK.md)).
 - **Local pre-ready review:** run `npm run push:ready` to chain deterministic pre-push checks with a local read-only
   `agy -p` diff review before pushing and marking a draft pull request ready (`.githooks/pre-push` itself stays offline).
 - **High-risk PRs need fresh eyes before marking ready:** before marking ready any PR touching SQLCipher/migrations,
   Tier 1 (`private.sqlite`), auth/passkeys, MCP scope/tokens, watchers, or backup/restore, run
   `.agents/agents/reviewer.md` (`model: pro`) or `.claude/agents/reviewer.md` (`model: opus`, `effort: high`) — or add
-  the `claude-review` label for an independent second opinion.
+  the `gemini-review` label for an independent second opinion.
 - **A reviewer comments and never pushes.** The pull request's owner fixes what is found.
 
 ## Rules every tool keeps
