@@ -4,8 +4,8 @@
 import { untitled } from './common-words.js';
 import { inWords, noteOf } from './note-fields-data.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
-import { SCORE } from './record-facts.js';
-import { scoresIn } from './record-scores.js';
+import { SCORE, kindWithFacts } from './record-facts.js';
+import { isFilled, scoresIn } from './record-scores.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('scorePanel', {
@@ -32,6 +32,7 @@ const say = wordsFor('scorePanel', {
     other: '{count} parts have no score, so they do not count.',
   },
   gone: 'That is no longer there.',
+  hasNone: 'Only goals, outcomes and targets have a score.',
   back: 'Back to {name}',
 });
 
@@ -47,10 +48,10 @@ function draw(ctx, id, way) {
   const node = noteOf(ctx, id);
   const score = scoresIn(local).get(id);
   body.textContent = '';
-  if (!node || !score) return void body.append(mk(doc, 'p', 'tk-nm-note', say('gone')));
+  if (!node || !score) return void body.append(mk(doc, 'p', 'tk-nm-note', say(node ? 'hasNone' : 'gone')));
   const nameOf = (one) => noteOf(ctx, one)?.title || untitled();
   const how =
-    score.how === 'nothing' && !score.parts?.length && /goals"/.test(node.properties_json) ? 'nothingGoal' : score.how;
+    score.how === 'nothing' && !score.parts?.length && kindWithFacts(node) === 'goals' ? 'nothingGoal' : score.how;
   body.append(
     menuHeading(doc, nameOf(id)),
     mk(doc, 'p', 'tk-score-now', percent(ctx, score.value)),
@@ -59,7 +60,10 @@ function draw(ctx, id, way) {
   if (score.used) {
     const list = mk(doc, 'dl', 'tk-score-used');
     for (const key of ['start', 'now', 'goal'])
-      list.append(mk(doc, 'dt', '', say(key)), mk(doc, 'dd', '', score.used[key] || say('empty')));
+      list.append(
+        mk(doc, 'dt', '', say(key)),
+        mk(doc, 'dd', '', isFilled(score.used[key]) ? String(score.used[key]) : say('empty')),
+      );
     body.append(list);
   }
   const go = (to, next) => () => {

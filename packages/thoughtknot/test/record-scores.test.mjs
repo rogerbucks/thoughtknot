@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { STRATEGY } from '../web/app-screens.js';
+import { openScore } from '../web/note-score-panel.js';
 import { readAmount, scoresIn } from '../web/record-scores.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
@@ -94,4 +95,27 @@ test('one press on a score shows where it comes from, down to what was typed', a
   const change = { node_id: 'full', expected_rev: fx.repo.getNode('full').rev, set: { '*fact:score': 99 } };
   const ask = fx.api('/api/core/research/fields/values', { method: 'POST', body: { changes: [change] } });
   await assert.rejects(ask, /nothing like that/);
+});
+
+test('a zero that is kept as a number counts, and is shown', () => {
+  const one = score('outcome_specs', { baseline: 0, current: 0, threshold: 0, target: 9 });
+  assert.deepEqual(one.used, { start: 0, now: 0, goal: 0 });
+  assert.equal(score('outcome_specs', { baseline: 0, current: 5, threshold: '', target: 10 }).value, 50);
+});
+
+test('the panel says what helps: progress only for a goal, and a risk has no score', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440 });
+  const says = async (...of) => {
+    fx.repo.createNode(record(...of), ME);
+    await fx.ws.load();
+    openScore(fx.ws.inner(), of[1], null);
+    return fx.panel('score');
+  };
+  assert.match(await says('goals', 'dig', {}), /Fill in its progress/);
+  assert.doesNotMatch(await says('strategic_goals', 'eat', {}), /Fill in its progress/);
+  assert.match(
+    await says('outcome_specs', 'jars', { baseline: 0, current: 0, threshold: '5' }),
+    /Started at\s*0\s*Now\s*0/,
+  );
+  assert.match(await says('risks', 'frost', {}), /Only goals, outcomes and targets have a score/);
 });

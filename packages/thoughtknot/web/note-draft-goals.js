@@ -51,8 +51,8 @@ export function draftsIn(local, { isPrivate = false } = {}) {
   const risks = here
     .filter((node) => kindOf(node) === 'questions' && !done.has(`risks|${node.id}`))
     .flatMap((node) => {
-      const { answer, question, priority } = objectOf(node.content_json);
-      if (String(answer ?? '').trim()) return [];
+      const { answer, question, priority, status } = objectOf(node.content_json);
+      if (String(answer ?? '').trim() || !['', 'open'].includes(String(status ?? '').toLowerCase())) return [];
       const title = say('risk', { question: String(question || node.title || untitled()).slice(0, LONG) });
       return {
         kind: 'risks',

@@ -26,10 +26,16 @@ export function readAmount(raw) {
 
 const whole = (share) => Math.round(Math.min(1, Math.max(0, share)) * 100);
 
+/** Zero is an amount too, and no words are not. */
+export const isFilled = (value) => String(value ?? '').trim() !== '';
+
 /** The score of a target, or why it has none. */
 function ofTarget(record) {
-  const [start, now, goal] = [record.baseline, record.current, record.threshold || record.target].map(readAmount);
-  const used = { start: record.baseline, now: record.current, goal: record.threshold || record.target };
+  const used = {
+    ...{ start: record.baseline, now: record.current },
+    goal: isFilled(record.threshold) ? record.threshold : record.target,
+  };
+  const [start, now, goal] = [used.start, used.now, used.goal].map(readAmount);
   if (!now || !goal) return { value: null, how: 'noNumbers', used };
   if (now.unit !== goal.unit || (start && start.unit !== goal.unit)) return { value: null, how: 'units', used };
   const how = start ? 'fromStart' : 'toGoal';

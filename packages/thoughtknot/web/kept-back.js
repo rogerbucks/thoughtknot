@@ -10,7 +10,8 @@ function holdsMark(value) {
   return MARK.test(String(value.privacy_tier ?? '')) || Object.values(value).some(holdsMark);
 }
 const ABOUT = ['annotates', 'derived_from'];
-const NOTES = ['note', 'items', 'page', 'container', 'topics'];
+/** Notes, and what only holds others. A group is a `section`, and a canvas a `map`. */
+const NOTES = ['note', 'items', 'page', 'container', 'section', 'map', 'topics'];
 
 const kindOf = (node) => objectOf(node.properties_json)._legacy_collection ?? node.kind;
 const isOpenKind = (node) => NOTES.includes(kindOf(node)) || Object.hasOwn(FACTS_OF, kindOf(node));
