@@ -7,13 +7,13 @@ Every AI tool reads this page before it starts. Roger decides anything it does n
 | Who                                   | Does                                                                                                       | Branches                  | Label               |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------- |
 | **Roger**                             | Plans, and makes the real decisions                                                                        | —                         | —                   |
-| **Claude** (Anthropic)                | Primary coder. Builds features and fixes, drives each pull request to green, and runs read-only PR reviews | `claude/`                 | `agent:claude`      |
-| **Sara** (Google Gemini, Antigravity) | Researcher, MCP App UI tester, and secondary coder. Gives independent second opinions when asked           | `sara/` or `antigravity/` | `agent:antigravity` |
+| **Claude** (Anthropic)                | Secondary coder. Takes only the work Roger assigns, and runs read-only PR reviews                          | `claude/`                 | `agent:claude`      |
+| **Sara** (Google Gemini, Antigravity) | Primary coder and researcher, and MCP App UI tester. Drives each pull request to green                     | `sara/` or `antigravity/` | `agent:antigravity` |
 | **Grok** (xAI)                        | Helps with research, as an MCP user                                                                        | None                      | —                   |
 
-- **No full handover yet** (Roger, Saturday 2 January 2027). Claude stays primary coder and finishes the current work. Finance,
-  the second ship of the `/app` move, goes to Sara once Ship 5 is done. When Claude's usage runs low, Claude hands over.
-- **The handover can come at short notice,** so the state of the work is always in GitHub: the order of work in the
+- **Sara is the primary coder** since Ship 5 went to PROD (Roger, Saturday 2 January 2027). Claude handed over, and now takes
+  only what Roger assigns. What is open, and what comes next, is on the handover page, #3827.
+- **A handover can come at short notice,** so the state of the work is always in GitHub: the order of work in the
   [roadmap](../design/roadmap.md), open issues on the [board](https://github.com/users/rogerbucks/projects/2), and work in
   progress in draft pull requests. Each says what is done, what is next and what waits for Roger. Push at the end of each
   step.
