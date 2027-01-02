@@ -44,7 +44,7 @@ All MCP tools operate strictly on `zone = "research"` (Tier 2). Any attempt to a
 
 ### Hot-tool parameter quick-reference (skip lazy schema reads)
 
-For single-turn Tier 2 CLI access without loading full MCP JSON schemas, invoke `node packages/thoughtknot/src/tk-cli.mjs <cmd> [--plugin] [--in <code>] [--fields a,b] [--json] [--summarize]` (routes through `space-plugin.mjs` / `space-router.mjs`; defaults to the local open connection unless `--plugin` opts into the Antigravity plugin connection; `not checked` writes only; optional local/Tailscale `OmlxClient` via `--summarize` / `--review-diff`):
+For single-turn Tier 2 CLI access without loading full MCP JSON schemas, invoke `node packages/thoughtknot/src/tk-cli.mjs <cmd> [--in <code>] [--fields a,b] [--json] [--summarize]` (routes through `space-plugin.mjs` / `space-router.mjs`; uses the connection for assistants without a secret, never the one of Antigravity; `not checked` writes only; a clash or a limit is told under `notices` in `--json`; optional local/Tailscale `OmlxClient`, at the address in `OMLX_BASE_URL`, via `--summarize` / `--review-diff`):
 
 - `thoughtknot_workspaces` (`tk-cli spaces`): lists assigned workspaces (`--in` codes) when multi-workspace is active.
 - `thoughtknot_search` (`tk-cli search <query>`): **req** `query` (+ `--in` in multi-space); **opt** `collection`, `goalId`, `limit` (1–50), `pieces`, `--fields`.

@@ -116,6 +116,13 @@ const copyDefined = (dst, pairs) => {
   for (const [k, v] of pairs) if (v !== undefined) dst[k] = v;
 };
 
+/** The version that a change starts from. The tools take only a number. */
+function versionOf(given) {
+  if (given === undefined) return undefined;
+  if (!/^[1-9]\d{0,14}$/.test(given)) throw new Refusal('schema', '--started-from must be a whole number, 1 or more.');
+  return Number(given);
+}
+
 function buildToolArgs(command, rest, flags) {
   const allowed = ALLOWED_CMD_FLAGS[command];
   for (const key of Object.keys(flags)) {
@@ -125,7 +132,7 @@ function buildToolArgs(command, rest, flags) {
   copyDefined(args, [
     ['why', flags.why],
     ['job', flags.job],
-    ['started_from', flags['started-from']],
+    ['started_from', versionOf(flags['started-from'])],
     ['trust_status', flags['trust-status']],
     ['topic', flags.topic],
   ]);
@@ -203,11 +210,9 @@ const OPT_MAP = {
   config: 'configPath',
   zone: 'zone',
   base: 'baseRef',
-  'omlx-url': 'omlxUrl',
   'omlx-model': 'omlxModel',
 };
 const BOOL_MAP = {
-  '--plugin': 'isPlugin',
   '--dev': 'devMode',
   '--json': 'json',
   '--quiet': 'quiet',
@@ -224,7 +229,6 @@ export function parseTkCliArgs(argv = []) {
     vaultRoot: '',
     configDir: '',
     configPath: '',
-    isPlugin: false,
     devMode: false,
     zone: 'research',
     json: false,
@@ -232,14 +236,13 @@ export function parseTkCliArgs(argv = []) {
     summarize: false,
     reviewDiff: false,
     baseRef: 'origin/main',
-    omlxUrl: '',
     omlxModel: '',
   };
   const positional = [];
   const flags = {};
   for (let i = 0; i < argv.length; i += 1) {
     const raw = String(argv[i] ?? '');
-    if (BOOL_MAP[raw]) opts[BOOL_MAP[raw]] = true;
+    if (Object.hasOwn(BOOL_MAP, raw)) opts[BOOL_MAP[raw]] = true;
     else if (raw === '--pieces') flags.pieces = true;
     else if (raw.startsWith('--')) {
       const eq = raw.indexOf('=');
@@ -254,7 +257,7 @@ export function parseTkCliArgs(argv = []) {
           .map((s) => s.trim())
           .filter(Boolean);
         if (!opts.fields.length) throw new Refusal('schema', '--fields must list at least one field name.');
-      } else if (OPT_MAP[key]) opts[OPT_MAP[key]] = val;
+      } else if (Object.hasOwn(OPT_MAP, key)) opts[OPT_MAP[key]] = val;
       else flags[key] = val;
     } else if (raw.startsWith('-')) {
       throw new Refusal('schema', `Unknown CLI flag: ${raw}`);

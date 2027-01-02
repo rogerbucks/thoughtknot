@@ -9,6 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveMcpScope } from './mcp-scope.mjs';
 import { OmlxClient, assertEgressAllowed } from './omlx-client.mjs';
+import { factsOf, isExpected } from './problem-log.mjs';
+import { faultText } from './problem-tool.mjs';
 import { Refusal } from './schema.mjs';
 import { findConnection, spacesFor } from './space-access.mjs';
 import { realPlace } from './space-files.mjs';
@@ -67,14 +69,13 @@ function unwrapMcpResponse(resp) {
   return resp?.result ?? {};
 }
 
-function assertSingleSpaceMatch(app, opts) {
+function assertSingleSpaceMatch(app, opts, isPlugin) {
   if (!opts.spaceCode) return;
   if (opts.devMode || !hasListOrTraces(app)) {
     throw new Refusal('not_found', 'There is no such workspace.');
   }
   const list = requireSpaceList(app);
-  const secret = opts.isPlugin ? (readPluginSecret(app.configDir) ?? '') : null;
-  const conn = findConnection(list, secret);
+  const conn = findConnection(list, isPlugin ? (readPluginSecret(app.configDir) ?? '') : null);
   let allowed = conn ? spacesFor(list, conn) : [];
   if (opts.vaultRoot) {
     const named = realPlace(opts.vaultRoot);
@@ -85,7 +86,7 @@ function assertSingleSpaceMatch(app, opts) {
   }
 }
 
-async function invokeDoorTool(handler, app, opts, baseToolName, toolArgs) {
+async function invokeDoorTool(handler, app, { opts, isPlugin, toolName: baseToolName, toolArgs }) {
   await handler.handleRequest({
     jsonrpc: '2.0',
     id: 1,
@@ -121,7 +122,7 @@ async function invokeDoorTool(handler, app, opts, baseToolName, toolArgs) {
   if (isMulti && !opts.spaceCode) {
     throw new Refusal('schema', 'Say which workspace with --in <code>. Run "tk-cli spaces" to list workspaces.');
   }
-  if (!isMulti && opts.spaceCode) assertSingleSpaceMatch(app, opts);
+  if (!isMulti && opts.spaceCode) assertSingleSpaceMatch(app, opts, isPlugin);
   const invokedTool = isMulti ? `${baseToolName}_in` : baseToolName;
   const callArgs = isMulti ? { in: opts.spaceCode, ...toolArgs } : toolArgs;
   const res = unwrapMcpResponse(
@@ -133,17 +134,35 @@ async function invokeDoorTool(handler, app, opts, baseToolName, toolArgs) {
     }),
   );
   const result = projectReadResult(baseToolName, res.structuredContent ?? null, opts.fields);
-  const textOutput = opts.fields ? JSON.stringify(result) : res.content?.map((c) => c.text).join('\n') || '';
-  return { invokedTool, isMulti, result, textOutput };
+  const [main = '', ...notices] = res.content?.map((c) => c.text) ?? [];
+  const textOutput = [opts.fields ? JSON.stringify(result) : main, ...notices].join('\n');
+  return { invokedTool, isMulti, result, notices, textOutput };
+}
+
+/**
+ * The vault of a settings folder that was named, or '' where the settings say it. Without that, the notes in the home of
+ * the user would be used, which is never what a folder of its own is for.
+ */
+function vaultBeside(configDir, configPath) {
+  let named = '';
+  if (fs.existsSync(configPath)) {
+    try {
+      named = JSON.parse(fs.readFileSync(configPath, 'utf8'))?.vaultRoot;
+    } catch {
+      throw new Refusal('schema', 'The settings in that folder could not be read. Name the vault with --vault.');
+    }
+  }
+  return typeof named === 'string' && named.trim() ? '' : path.join(configDir, 'vault');
 }
 
 /** Execute a parsed tk-cli invocation through ThoughtKnot's space-plugin / space-router door. */
 export async function executeTkCli(argv, deps = {}) {
+  // Only Antigravity itself has its connection. A flag for it would let any assistant with a shell use it.
+  const isPlugin = deps.isPlugin === true;
   const { opts, toolName, toolArgs } = parseTkCliArgs(argv);
   const omlxClient =
     deps.omlxClient ??
     new OmlxClient({
-      ...(opts.omlxUrl ? { baseUrl: opts.omlxUrl } : {}),
       ...(opts.omlxModel ? { defaultModel: opts.omlxModel } : {}),
       ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
     });
@@ -161,10 +180,9 @@ export async function executeTkCli(argv, deps = {}) {
     const hasList = !opts.devMode && hasListOrTraces(app);
     const effectiveConfigPath = opts.configPath || (configDir ? path.join(configDir, 'thoughtknot.json') : '');
     const effectiveVaultRoot =
-      opts.vaultRoot ||
-      (!hasList && configDir && !fs.existsSync(effectiveConfigPath) ? path.join(configDir, 'vault') : '');
+      opts.vaultRoot || (!hasList && configDir ? vaultBeside(configDir, effectiveConfigPath) : '');
     const scope = resolveMcpScope({
-      isPlugin: opts.isPlugin,
+      isPlugin,
       ...(effectiveVaultRoot ? { vaultRoot: effectiveVaultRoot } : {}),
       devMode: opts.devMode,
     });
@@ -179,7 +197,7 @@ export async function executeTkCli(argv, deps = {}) {
         omlx: omlxClient,
       });
     try {
-      doorOut = await invokeDoorTool(handler, app, opts, toolName, toolArgs);
+      doorOut = await invokeDoorTool(handler, app, { opts, isPlugin, toolName, toolArgs });
     } finally {
       if (!deps.handler) handler.close();
     }
@@ -245,19 +263,22 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         tool: out.toolName,
         ...(out.opts.spaceCode ? { in: out.opts.spaceCode } : {}),
         data: out.result,
+        ...(out.notices?.length ? { notices: out.notices } : {}),
         ...(out.summaryAssist ? { summary: out.summaryAssist } : {}),
         ...(out.diffAssist ? { diffReview: out.diffAssist } : {}),
       },
     });
   } catch (err) {
     const code = err instanceof Refusal ? err.code : 'error';
+    // What the system says can hold a path.
+    const why = isExpected(err) ? err.message : faultText(null, factsOf(err).code);
     printReport({
       status: 'FAIL (exit 1)',
-      summary: `tk-cli refused/failed (${code}): ${err?.message || 'unknown error'}`,
+      summary: `tk-cli refused/failed (${code}): ${why}`,
       next: 'Verify Tier 2 command flags, workspace --in code, and local oMLX loopback settings.',
       json,
       quiet,
-      payload: { status: 'FAIL', code, error: err?.message || 'unknown error' },
+      payload: { status: 'FAIL', code, error: why },
     });
     process.exitCode = 1;
   }

@@ -19,7 +19,7 @@ ThoughtKnot now lives in `packages/thoughtknot/` (Node 24+ PWA and Tier 2 MCP Ap
 - `node packages/thoughtknot/src/tk-cli.mjs <cmd>` — forward-compatible Tier 2 CLI (`spaces`, `search`, `list`,
   `get`, `propose-note`, `propose-record`, `intake-run`, `link`, `review-diff`) routed through `src/space-plugin.mjs` /
   `src/space-router.mjs` + `src/mcp-handlers.mjs` (never raw SQLite; `private.sqlite` unreachable; Finance views and AI
-  trust levels enforced; writes stamped `not checked`). Defaults to the open connection unless `--plugin` is passed;
+  trust levels enforced; writes stamped `not checked`). Uses the connection for assistants without a secret;
   supports `--in <workspace-code>`, `--fields <comma-list>`, single-encoded `--json`, `--limit`/`--offset`, and optional
   `--summarize` / `--review-diff` via loopback/Tailscale `OmlxClient` that degrades cleanly offline.
 - `npm run test:ai` — the whole suite, quietly. One line when all pass (`ok N tests`). For each failure: `file:line name`,
