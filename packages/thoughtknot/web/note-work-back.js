@@ -101,7 +101,8 @@ function dateBox(ctx, goal, plan, set) {
   return label;
 }
 
-function draw(ctx, state) {
+/** Draws it all. With `under` only what comes below that, so a date stays as it is being typed. */
+function draw(ctx, state, under = null) {
   const { doc, local, screen } = ctx;
   const body = screen.body['work-back'];
   const goals = openGoals(local);
@@ -110,13 +111,19 @@ function draw(ctx, state) {
     draw(ctx, next);
     body.querySelector('button')?.focus();
   };
-  body.textContent = '';
+  if (under) while (body.lastChild && body.lastChild !== under) body.lastChild.remove();
+  else body.textContent = '';
   const text = (words, cls = 'tk-nm-note') => body.append(mk(doc, 'p', cls, words));
   if (goals.length === 0) return text(say('none'));
   const ids = one ? [one.id] : goals.map(({ id }) => id);
   const plan = workBack(local, ids, { dates: state.dates, today: region().today() });
-  text(one ? say('one', { name: one.title }) : say('all'));
-  if (one) body.append(dateBox(ctx, one, plan, (day) => draw(ctx, { ...state, dates: { [one.id]: day } })));
+  if (!under) {
+    text(one ? say('one', { name: one.title }) : say('all'));
+    if (one) {
+      const box = dateBox(ctx, one, plan, (day) => draw(ctx, { ...state, dates: { [one.id]: day } }, box));
+      body.append(box);
+    }
+  }
   if (plan.cycles.length > 0) text(say('loop'));
   const list = (title, rows) => {
     if (rows.length === 0) return;

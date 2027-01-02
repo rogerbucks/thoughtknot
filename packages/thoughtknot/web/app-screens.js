@@ -47,7 +47,7 @@ const SCREEN = '*screen:';
 export const isScreen = (id) => String(id ?? '').startsWith(SCREEN);
 export const STRATEGY = `${SCREEN}strategy`;
 /** These show in the side bar also with nothing in them. */
-export const ALWAYS = Object.freeze([STRATEGY, `${SCREEN}watchers`]);
+export const ALWAYS = Object.freeze([STRATEGY, `${SCREEN}references`, `${SCREEN}watchers`]);
 
 const by = (field, part = null) => ({ field: `*fact:${field}`, part });
 const down = (field) => ({ ...by(field), down: true });

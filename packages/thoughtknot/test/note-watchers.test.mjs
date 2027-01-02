@@ -98,3 +98,27 @@ test('a change goes in deep, and null takes a part away', () => {
     d: [2],
   });
 });
+
+test('a setting and a button pressed right after it are both kept, and a run comes after them', async (t) => {
+  const [template] = WATCHER_TEMPLATES;
+  const stored = normaliseWatcherRecord({ ...template, id: 'kev', topic: 'garden', enabled: false });
+  const { ctx, fx, press, held } = await open(t, [stored]);
+  await press('watcher-kev');
+  const sent = [];
+  const api = ctx.userApi();
+  ctx.userApi = () => async (url, more) => {
+    sent.push(url.endsWith('/run') ? 'run' : (more?.method ?? 'GET'));
+    await new Promise((go) => setTimeout(go, 5));
+    return url.endsWith('/run') ? {} : api(url, more);
+  };
+  const box = fx.byKey('watcher-keywords');
+  box.value = 'frost';
+  const [turn, run] = ['watcher-turn', 'watcher-run'].map((key) => fx.byKey(key));
+  box.onchange();
+  turn.onclick({ stopPropagation() {} });
+  run.onclick({ stopPropagation() {} });
+  await ctx.local.watcherSaved;
+  assert.deepEqual(sent.slice(0, 5), ['GET', 'PUT', 'GET', 'PUT', 'run']);
+  assert.deepEqual(held.get('kev').applicability.keywords, ['frost']);
+  assert.equal(held.get('kev').enabled, true);
+});

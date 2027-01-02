@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { draftsIn } from '../web/note-draft-goals.js';
+import { openWorkBack } from '../web/note-work-back.js';
 import { openGoals, workBack } from '../web/work-back.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
@@ -129,4 +130,21 @@ test('nothing is drafted from what no assistant gets, because a draft repeats it
   const titles = (how) => draftsIn(local, how).map(({ title }) => title);
   assert.deepEqual(titles(), ['open', 'from-open', 'in-both']);
   assert.equal(titles({ isPrivate: true }).length, 10, 'no assistant reads Private, so there is nothing to keep back');
+});
+
+test('another date is tried while it is typed, in the same box', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440 });
+  for (const one of GARDEN) fx.repo.createNode(one, ME);
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  openWorkBack(ctx, null, 'beds');
+  const box = fx.byKey('work-date');
+  const before = fx.panel('work-back');
+  box.value = '2028-02-01';
+  box.onchange();
+  assert.equal(fx.byKey('work-date'), box);
+  assert.notEqual(fx.panel('work-back'), before);
+  const after = fx.panel('work-back');
+  box.onchange();
+  assert.equal(fx.panel('work-back'), after, 'nothing is drawn twice');
 });

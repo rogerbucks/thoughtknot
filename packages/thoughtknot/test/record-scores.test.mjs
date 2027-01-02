@@ -128,3 +128,20 @@ test('the panel says what helps: progress only for a goal, and a risk has no sco
   );
   assert.match(await says('risks', 'frost', {}), /Only goals, outcomes and targets have a score/);
 });
+
+test('a goal that the user links to an outcome, or puts in it, is part of it', () => {
+  const nodes = [
+    record('outcomes', 'full', {}),
+    record('goals', 'dig', { progress: 40 }),
+    record('goals', 'sow', { progress: 80 }),
+    record('goals', 'first', { progress: 0 }),
+  ];
+  const edges = [
+    { from_id: 'full', to_id: 'dig', kind: 'relates_to' },
+    { from_id: 'first', to_id: 'full', kind: 'blocks' },
+    { from_id: 'dig', to_id: 'sow', kind: 'relates_to' },
+  ];
+  const local = { nodes, edges, placements: [{ parent_id: 'full', child_id: 'sow' }] };
+  assert.equal(scoresIn(local).get('full').value, 60, 'either way round, and not one that only comes first');
+  assert.equal(scoresIn({ ...local, edges: [] }).get('full').value, 80, 'a link that is gone counts no more');
+});

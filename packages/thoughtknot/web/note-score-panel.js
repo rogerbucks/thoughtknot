@@ -13,7 +13,7 @@ const say = wordsFor('scorePanel', {
   done: 'It is marked as done, so it is all there.',
   progress: 'This is its own progress.',
   average: 'This is the average of what is part of it. Each part counts the same.',
-  nothing: 'Nothing that is part of it has a score yet. Add a goal to it, or fill in its progress.',
+  nothing: 'Nothing that is part of it has a score yet. Link a goal to it, and fill in the progress of that goal.',
   nothingGoal: 'Fill in its progress to give it a score.',
   fromStart: 'This is how far it has come from where it started to where it has to be.',
   toGoal: 'This is how much there is now of what there has to be.',

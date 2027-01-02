@@ -59,18 +59,42 @@ function ofGoal(record) {
   return Number.isFinite(progress) ? { value: whole(progress / 100), how: 'progress' } : null;
 }
 
+/** What is higher up first. A link or a place between two of them says that the lower one is part of the higher one. */
+const RANK = { strategic_goals: 0, outcomes: 1, goals: 2, outcome_specs: 3 };
+/** The links that a user makes between two items. Another kind says something else, such as what has to be done first. */
+const TIES = ['link', 'links_to', 'relates_to', 'supports', 'part_of'];
+
+/** What is part of what, as pairs of ids: what records say themselves, and then the links and places that the user made. */
+function pairsIn(local, records) {
+  const rank = (id) => RANK[kindWithFacts(records.get(id))];
+  const said = recordLinks(local).filter(({ kind }) => kind === 'part_of');
+  const made = [
+    ...(local.edges ?? []).filter((edge) => !edge.deleted_at && TIES.includes(edge.kind)),
+    ...(local.placements ?? [])
+      .filter((place) => !place.deleted_at)
+      .map(({ child_id, parent_id }) => ({ from_id: child_id, to_id: parent_id })),
+  ];
+  const isBoth = ({ from_id, to_id }) => records.has(from_id) && records.has(to_id);
+  return [
+    ...said.filter(isBoth).map(({ from_id, to_id }) => [from_id, to_id]),
+    ...made
+      .filter((tie) => isBoth(tie) && rank(tie.from_id) !== rank(tie.to_id))
+      .map(({ from_id, to_id }) => (rank(from_id) > rank(to_id) ? [from_id, to_id] : [to_id, from_id])),
+  ];
+}
+
 const known = new WeakMap();
 
 /** The score of each record that can have one, by its id: `{ value, how, parts, used }`. Without a value it says why. */
 export function scoresIn(local) {
   const { nodes } = local;
   if (!nodes) return new Map();
-  if (known.has(nodes)) return known.get(nodes);
+  const had = known.get(nodes);
+  if (had && had.edges === local.edges && had.placements === local.placements) return had.scores;
   const records = new Map();
   for (const node of nodes) if (!node.deleted_at && SCORED.includes(kindWithFacts(node))) records.set(node.id, node);
   const partsOf = new Map();
-  for (const { from_id: part, to_id: whole_, kind } of recordLinks(local)) {
-    if (kind !== 'part_of' || !records.has(part) || !records.has(whole_)) continue;
+  for (const [part, whole_] of pairsIn(local, records)) {
     if (!partsOf.has(whole_)) partsOf.set(whole_, new Set());
     partsOf.get(whole_).add(part);
   }
@@ -99,7 +123,7 @@ export function scoresIn(local) {
     return score;
   };
   for (const id of records.keys()) workOut(id, []);
-  known.set(nodes, scores);
+  known.set(nodes, { scores, edges: local.edges, placements: local.placements });
   for (const [id, { value }] of scores) ofNode.set(records.get(id), value);
   return scores;
 }

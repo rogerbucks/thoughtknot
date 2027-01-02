@@ -1,7 +1,7 @@
 // The app's own screens in the notes (#3930), such as Strategy. Pressed in the real screen with the real routes behind it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SCREEN_IDS, STRATEGY, screenViews } from '../web/app-screens.js';
+import { ALWAYS, SCREEN_IDS, STRATEGY, screenViews } from '../web/app-screens.js';
 import { readLive } from '../web/live-search.js';
 import { factFields, factsIn } from '../web/record-facts.js';
 import { forgetDrafts } from '../web/research-drafts.js';
@@ -144,11 +144,16 @@ test('an assistant window can open it and change nothing of it', async (t) => {
 
 const EMPTY = ['limits', 'questions', 'terms', 'people'].flatMap((key) => SCREEN_IDS.map((id) => `${id}|${key}`));
 
+test('with nothing in them, only the screens where something first is made show', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440 });
+  assert.deepEqual(SCREEN_IDS.filter((id) => fx.byKey(`side-${id}`)).sort(), [...ALWAYS].sort());
+});
+
 test('each screen shows once there is something in it, and every tab of it can be drawn', async (t) => {
   const fx = await start(t);
   const { ctx } = fx;
   const plan = SCREEN_IDS.find((id) => id.endsWith('plan'));
-  assert.equal(fx.byKey('side-*screen:references') ?? null, null, 'no source yet');
+  assert.ok(fx.byKey('side-*screen:references'), 'the first source is added there');
   const make = (kind, id, content) =>
     fx.repo.createNode(
       {

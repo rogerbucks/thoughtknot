@@ -323,7 +323,7 @@ export const HELP_TOPICS = Object.freeze([
     title: 'See all your plans, risks and sources',
     also: 'strategy dashboard today overview plan governance references watchers screens workload priorities calendar timeline decisions library',
     steps: [
-      'In the side bar, press Strategy, Dashboard, Plan, Governance, References or Watchers. Each shows once there is something in it.',
+      'In the side bar, press Strategy, Dashboard, Plan, Governance, References or Watchers. Dashboard, Plan and Governance show once there is something in them.',
       'The tabs show the same records in other ways. What you change there is changed in the record itself.',
       'Press Make my own copy for one that you can set up your own way.',
     ],

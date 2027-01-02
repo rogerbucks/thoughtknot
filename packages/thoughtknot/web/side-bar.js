@@ -229,7 +229,7 @@ function openWay(ctx, tree, openId) {
   keepSide(ctx);
 }
 
-/** Strategy and Watchers always show, as that is where the first watcher is made. Another screen does once there is something in it, so that the list stays short. */
+/** Strategy, References and Watchers always show, as the first source and watcher are made there. Another screen does once there is something in it, so that the list stays short. */
 const isInUse = ({ local }, id) =>
   ALWAYS.includes(id) ||
   id === local.activeContainerId ||

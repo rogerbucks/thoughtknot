@@ -7,7 +7,7 @@ import { liveNodes } from './live-search.js';
 import { asNew, change, make } from './note-views-save.js';
 import { openViewId, parse, setOpenView, viewsOf } from './note-views.js';
 import { sideJob } from './side-bar-jobs.js';
-import { isStart, markOf, marked, pinFor, pinsOf, startPin } from './side-bar-pins.js';
+import { isStart, marked, pinFor, pinsOf, startPin } from './side-bar-pins.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('startPage', {
@@ -25,12 +25,14 @@ export const toggleStart = (ctx, id, of = null) =>
       for (const pin of marked(ctx)) await keep(pin, 0);
       return say('off');
     }
-    const start = Math.max(0, ...marked(ctx).map(markOf)) + 1;
+    const before = marked(ctx);
     const view = of && viewsOf(ctx, id).find((one) => one.id === of);
     if (view?.isOld) of = (await asNew(ctx, id, view)).id;
     const pin = pinFor(ctx, id, of);
     const at = Math.max(0, ...pinsOf(ctx).map((one) => one.at)) + 1;
-    await (pin ? keep(pin, start) : make(ctx, id, 'app:pin', { v: 1, of, at, start }));
+    // All one step, so Undo brings the one before it back. When this one goes later, it is Strategy again.
+    for (const old of before) await keep(old, 0);
+    await (pin ? keep(pin, 1) : make(ctx, id, 'app:pin', { v: 1, of, at, start: 1 }));
     return say('on');
   });
 

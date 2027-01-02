@@ -137,6 +137,16 @@ async function change(ctx, base, id, patch) {
   return now ? keep(ctx, base, withChange(now, patch)) : null;
 }
 
+/**
+ * One after the other, in the order they were pressed, because each reads what is stored and writes all of it back. Going to the
+ * other vault waits for them.
+ */
+function inTurn(ctx, job) {
+  const next = Promise.resolve(ctx.local.watcherSaved).then(job);
+  ctx.local.watcherSaved = next;
+  return next;
+}
+
 /** One setting, which is saved when the user leaves it. */
 function settingRow(ctx, watcher, [key, how], save) {
   const { doc } = ctx;
@@ -152,9 +162,7 @@ function settingRow(ctx, watcher, [key, how], save) {
   box.dataset.k = `watcher-${key}`;
   if (how.isTick) Object.assign(box, { type: 'checkbox', checked: how.of(watcher) === true });
   else box.value = String(how.of(watcher));
-  // Going to the other vault waits for this.
-  box.onchange = () =>
-    void (ctx.local.watcherSaved = save(how.put(how.isTick ? box.checked : box.value.trim(), watcher)));
+  box.onchange = () => void save(how.put(how.isTick ? box.checked : box.value.trim(), watcher));
   label.append(box);
   return label;
 }
@@ -172,8 +180,7 @@ function drawOne(ctx, base, watcher, { isOpen = false, isNew = false, words: tol
   status.setAttribute('role', 'status');
   // What can't be saved stays as it was typed, with why.
   const fail = (err) => (status.textContent = say('failed', { reason: err.message }));
-  const save = async (patch) => {
-    if (isNew) return void Object.assign(watcher, withChange(watcher, patch));
+  const keepChange = async (patch) => {
     try {
       const next = await change(ctx, base, watcher.id, patch);
       if (!isHere(ctx, base)) return;
@@ -185,6 +192,10 @@ function drawOne(ctx, base, watcher, { isOpen = false, isNew = false, words: tol
     } catch (err) {
       fail(err);
     }
+  };
+  const save = (patch) => {
+    if (isNew) return void Object.assign(watcher, withChange(watcher, patch));
+    return inTurn(ctx, () => keepChange(patch));
   };
   const add = async () => {
     try {
@@ -216,7 +227,7 @@ function drawOne(ctx, base, watcher, { isOpen = false, isNew = false, words: tol
   const button = (key, label, fn, cls = '') => barButton(doc, { key, label, text: label, cls, run: () => void fn() });
   const buttons = [
     button('watcher-turn', say(isOn ? 'turnOff' : 'turnOn'), () => save({ enabled: !isOn }), isOn ? '' : 'is-main'),
-    button('watcher-run', say('runNow'), run),
+    button('watcher-run', say('runNow'), () => inTurn(ctx, run)),
   ];
   const bar = mk(doc, 'div', 'tk-nm-list');
   bar.append(...buttons);
@@ -227,7 +238,7 @@ function drawOne(ctx, base, watcher, { isOpen = false, isNew = false, words: tol
     ...(isNew ? [] : [bar]),
     ...rows(false),
     more,
-    ...(isNew ? [button('watcher-add', say('add'), add, 'is-main')] : []),
+    ...(isNew ? [button('watcher-add', say('add'), () => inTurn(ctx, add), 'is-main')] : []),
     menuRow(doc, { key: 'watcher-back', label: say('back'), run: () => void drawAll(ctx) }),
   );
 }

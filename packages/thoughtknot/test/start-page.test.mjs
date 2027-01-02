@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { STRATEGY } from '../web/app-screens.js';
+import { togglePin } from '../web/side-bar-pins.js';
 import { toggleStart } from '../web/start-page.js';
 import { undoThis } from '../web/note-screen-undo.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
@@ -51,6 +52,13 @@ test('the user chooses another one in the side bar, and it opens from then on', 
   await untilQuiet();
   assert.equal(openIn(await again(t, fx)), STRATEGY);
   assert.equal(ctx.local.pins.length, 2);
+
+  // When the pin of the newest choice goes, it is Strategy again too.
+  await toggleStart(ctx, 'jobs');
+  await toggleStart(ctx, 'allotment');
+  await togglePin(ctx, 'allotment');
+  await untilQuiet();
+  assert.equal(openIn(await again(t, fx)), STRATEGY);
 });
 
 test('a note that was asked for goes first, and the start page opens only once', async (t) => {

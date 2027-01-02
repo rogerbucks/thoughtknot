@@ -39,7 +39,7 @@ export function pinsOf(ctx) {
 
 export const pinFor = (ctx, id, of = null) => pinsOf(ctx).find((pin) => pin.id === id && pin.of === of) ?? null;
 
-/** The mark of the start page (start-page.js). The newest mark counts, so that Undo of a choice brings back the one before it. */
+/** The mark of the start page (start-page.js). There is one, and the newest counts where two windows each made one. */
 export const markOf = (pin) => Number(parse(pin.row.deltas_json).start) || 0;
 export const marked = (ctx) =>
   pinsOf(ctx)
