@@ -20,7 +20,6 @@ import { optionsHome, shownNote } from './note-views.js';
 import { resolveEffectiveView } from './view-overrides.js';
 import { renderRowOf } from './data-table-note.js';
 import { renderNoteTable } from './note-table.js';
-import { isScreen } from './app-screens.js';
 import { canHoldItems } from './note-page.js';
 import { isAllAreas } from './research-scope.js';
 import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBar } from './research-groupings-ui.js';
@@ -203,8 +202,7 @@ export async function runSlash(ctx, cmd) {
     // A list that is not stored is known by its id only.
     const open = ctx.local.nodes.find((n) => n.id === openId) ?? { id: openId };
     const type = cmd?.action?.type;
-    const holdsNone = isScreen(openId) || (!canHoldItems(open) && !canTakeItems(ctx, open));
-    if (ADDS.has(type) && holdsNone) {
+    if (!canHoldItems(open) && ADDS.has(type) && !canTakeItems(ctx, open)) {
       return void ctx.setStatus?.(say('cantHold'));
     }
     if (!canHoldItems(open) && NEEDS_ITEMS.has(type)) {

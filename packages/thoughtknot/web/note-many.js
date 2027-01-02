@@ -8,7 +8,6 @@ import { draftKey, fieldsFor, inWords, noteOf, readTyped } from './note-fields-d
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { readingLine } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
-import { ownFields } from './record-facts.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { itemCount } from './common-words.js';
 import { wordsFor } from './words.js';
@@ -69,9 +68,8 @@ export const setOnMany = (ctx, nodes, field, valueFor, message) =>
 function fieldPicker(ctx, nodes, now, pick) {
   const { doc } = ctx;
   const own = fieldsFor(ctx, nodes);
-  // What a record says of itself is no field that a note can get.
-  const rest = ownFields(ctx.local.fields).filter((f) => !own.includes(f));
-  const all = [...own, ...rest].filter((f) => !formulaOf(f) && !f.isFixed);
+  const rest = ctx.local.fields.filter((f) => !own.includes(f));
+  const all = [...own, ...rest].filter((f) => !formulaOf(f));
   const box = mk(doc, 'select', 'tk-nm-input');
   box.dataset.k = 'set-field';
   box.setAttribute('aria-label', words('whichField'));

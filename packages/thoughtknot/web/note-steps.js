@@ -2,7 +2,6 @@
 
 import { allResearch, untitled } from './common-words.js';
 import { openViewId } from './note-views.js';
-import { screenPlace } from './app-screens.js';
 import { othersPlace } from './other-records.js';
 import { isAllAreas } from './research-scope.js';
 
@@ -14,8 +13,7 @@ export function backTo(ctx, trail = ctx.screen.lastView?.trail || []) {
   const step = local.steps.at(-1);
   if (step && step.to === local.activeContainerId) {
     if (isAllAreas(step.from)) return { id: step.from, title: allResearch() };
-    const from =
-      othersPlace(step.from) ?? screenPlace(step.from) ?? local.nodes.find((n) => n.id === step.from && !n.deleted_at);
+    const from = othersPlace(step.from) ?? local.nodes.find((n) => n.id === step.from && !n.deleted_at);
     if (from) return { id: from.id, title: from.title || untitled() };
   }
   // It was opened from another screen, so going back goes there.

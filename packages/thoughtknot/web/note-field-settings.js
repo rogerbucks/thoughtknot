@@ -58,7 +58,6 @@ const say = wordsFor('noteFieldSettings', {
   noteOnly: 'this note only',
   deleteEverywhere: 'Delete everywhere',
   goesBin: 'goes to the Bin',
-  fact: 'This is kept in the record itself, so its name and kind stay as they are.',
   onlyYouCan: 'Only you can rename, change or delete a field, so that opens in ThoughtKnot.',
 });
 
@@ -267,18 +266,6 @@ function renderWhy(doc, text) {
   return why;
 }
 
-function offRow(ctx, screen, field, node) {
-  const label = node.title ? say('takeOff', { title: node.title }) : say('takeOffThis');
-  const run = () => screen.run(() => takeOff(ctx, node, field));
-  return menuRow(ctx.doc, { key: 'field-off', label, hint: say('noteOnly'), run });
-}
-
-/** A fact of a record (#3930) is no field of the user's, so there is nothing to change about it for every note. */
-const factRows = (ctx, screen, field, node) => [
-  mk(ctx.doc, 'p', 'tk-nm-note', say('fact')),
-  ...(node && !field.isFixed ? [offRow(ctx, screen, field, node)] : []),
-];
-
 function drawField(ctx, screen, view) {
   const { doc, local } = ctx;
   const body = screen.body.field;
@@ -288,7 +275,6 @@ function drawField(ctx, screen, view) {
   for (const input of body.querySelectorAll('input')) input.onblur = null;
   body.textContent = '';
   if (!field || (!node && !view.column)) return void body.append(mk(doc, 'p', 'tk-nm-note', say('fieldNoLonger')));
-  if (field.isFact) return void body.append(...factRows(ctx, screen, field, node));
   const isUser = Boolean(ctx.userApi());
   if (isUser && view.merge) {
     body.append(renderMerge(ctx, view, field));
@@ -338,7 +324,11 @@ function drawField(ctx, screen, view) {
     const go = () => openFormula(ctx, { nodeId: node.id, fieldId: field.id, button: view.button });
     body.append(menuRow(doc, { key: 'field-formula', label, hint: say('suchAs'), run: go }));
   }
-  if (node && !isWorked) body.append(offRow(ctx, screen, field, node));
+  if (node && !isWorked) {
+    const off = node.title ? say('takeOff', { title: node.title }) : say('takeOffThis');
+    const take = run(() => takeOff(ctx, node, field));
+    body.append(menuRow(doc, { key: 'field-off', label: off, hint: say('noteOnly'), run: take }));
+  }
   if (isUser) {
     body.append(...mergeRows(ctx, view, field));
     const go = run(() => deleteEverywhere(ctx, field));

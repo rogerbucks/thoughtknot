@@ -251,39 +251,6 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
-    id: 'live-list',
-    title: 'Make a list that fills itself',
-    also: 'live records goals outcomes risks issues situations saved search query automatic smart list report',
-    steps: [
-      'Press + beside the tabs, then Data from. Under Records, choose a kind, such as Goals or Risks.',
-      'Choose one topic or all of them. New records of that kind show in the view by themselves.',
-      'A change that you make here, such as another status, is made in the record itself.',
-    ],
-    at: ['notes'],
-  },
-  {
-    id: 'strategy',
-    title: 'See your strategy',
-    also: 'goals outcomes map hill situations risks records objectives plan my own copy',
-    steps: [
-      'Press Strategy at the top of the side bar. It has a tab for the map, the hill, the situations and all records.',
-      'You can try another layout, filter or order. Put it back shows it as it was.',
-      'Press Make my own copy to keep your changes. The copy is a note of yours.',
-    ],
-    at: ['notes'],
-  },
-  {
-    id: 'start-page',
-    title: 'Choose what opens first',
-    also: 'start page home default landing opening screen launch first note strategy pin',
-    steps: [
-      'In the side bar, press the three dots of a note or a topic. In a note, use the menu of a tab.',
-      'Press Open here at start. It is pinned to the side bar too.',
-      'Until you choose, Strategy opens, once you have a goal, an outcome or a risk.',
-    ],
-    at: ['notes'],
-  },
-  {
     id: 'overview',
     title: 'See a topic from further away',
     also: 'overview zoom out level above birds eye pictures thumbnails map whole topic groups links lines',

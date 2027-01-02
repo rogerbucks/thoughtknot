@@ -1,7 +1,6 @@
 // "Keep it as it is now" (#3851): a frozen copy of a note with its date (#3457), saved at a level as any pointer is. The note
 // itself goes on changing. The copy is made and read as that of a frozen place in the words of a note, and opens in a panel.
 
-import { isLive } from './live-search.js';
 import { writeEmbed } from './note-embed-line.js';
 import { layoutHere } from './note-embed-view.js';
 import { drawEmbed } from './note-embed.js';
@@ -21,7 +20,6 @@ const say = wordsFor('keptCopy', {
   frozen: 'Frozen, {when}',
   how: 'This is how it was then. Changes since are in the note itself.',
   asNow: 'Open it as it is now',
-  live: 'A list that fills itself can’t be kept as a dated copy yet.',
   tooMany: 'There are too many notes here for a copy of all of them. Keep a copy of a note in it.',
 });
 const PANEL = 'kept';
@@ -51,8 +49,6 @@ function shownAs({ local }, id, { layout, loose }) {
 export async function copyNow(ctx, note, view = viewsOf(ctx, note)[0]) {
   // Of a view that shows another note, it is that note that is copied.
   const source = sourceOf(ctx, note, view);
-  // It is of no note, and a copy of this one would hold none of what shows.
-  if (source?.isHere && isLive(source.id)) throw new Error(say('live'));
   const id = source?.isHere ? source.id : note;
   // What is being typed is a part of how it is now.
   if (ctx.local.editing) await ctx.stopEditing();

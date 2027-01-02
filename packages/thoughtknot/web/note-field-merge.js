@@ -7,7 +7,6 @@ import { kindInside } from './field-words.js';
 import { inWords, whenReleased } from './note-fields-data.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
-import { ownFields } from './record-facts.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
@@ -43,7 +42,7 @@ const urlOf = (ctx, id) => `${ctx.coreBase()}/fields/${encodeURIComponent(id)}/m
 
 /** The field with the same name in other letters. Two of those are most often one field. */
 export const twinOf = (fields, field) =>
-  ownFields(fields).find((f) => f.id !== field.id && f.name.toLowerCase() === field.name.toLowerCase());
+  fields.find((f) => f.id !== field.id && f.name.toLowerCase() === field.name.toLowerCase());
 
 const canGoInto = (field) => (other) =>
   other.id !== field.id &&
@@ -144,7 +143,7 @@ export function renderMerge(ctx, view, field) {
   const box = mk(doc, 'div', 'tk-f-merge');
   if (!view.merge.intoId) {
     box.append(menuHeading(doc, say('mergeWhere', { name: field.name })));
-    const list = ownFields(local.fields).filter(canGoInto(field));
+    const list = local.fields.filter(canGoInto(field));
     const go = (into) => () => void look(ctx, view, field, into);
     const row = (f) =>
       menuRow(doc, { key: `into-${f.id}`, label: f.name, hint: say('notes', { count: f.used }), run: go(f) });

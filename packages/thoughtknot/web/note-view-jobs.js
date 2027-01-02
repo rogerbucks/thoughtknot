@@ -2,7 +2,6 @@
 // step of Undo, and none of them asks first.
 
 import { layoutName } from './layout-picker.js';
-import { isLive } from './live-search.js';
 import { filterOf, groupOf, setOptions } from './note-options.js';
 import { ruleWords, testOf } from './note-rules.js';
 import { undoThis } from './note-screen-undo.js';
@@ -150,8 +149,7 @@ export function showFrom(ctx, from, { name = '', isNew = false } = {}) {
   if (from === null) return Promise.resolve();
   return job(ctx, async () => {
     const views = viewsOf(ctx, id);
-    // Records have no layout of their own to start with.
-    const look = isLive(from) ? { layout: 'table' } : viewsOf(ctx, from).find((view) => view.isFirst).look;
+    const { look } = viewsOf(ctx, from).find((view) => view.isFirst);
     const deltas = { v: 1, ...look, from, at: after(views, views.at(-1)) };
     const row = await make(ctx, id, 'app:view', deltas, { name: freeName(ctx, id, name.slice(0, MOST_NAME)) });
     opensNew(ctx, id, row);

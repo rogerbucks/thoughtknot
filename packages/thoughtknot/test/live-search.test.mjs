@@ -5,20 +5,9 @@ import test from 'node:test';
 import { BUILTIN_TYPES } from '../src/type-registry-defs.mjs';
 import { isLive, liveNodes, liveOf, readLive } from '../web/live-search.js';
 import { FACTS_OF, factFields, factsIn } from '../web/record-facts.js';
-import { placesShown } from '../web/note-views.js';
-import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
+import { openRealScreen } from './note-screen-fixture.mjs';
 
 const ME = { actorKind: 'human', actorId: 'human' };
-const rows = (fx, owner) =>
-  fx.db.db
-    .prepare('SELECT * FROM view_overrides WHERE owner_id = ? AND deleted_at IS NULL ORDER BY rowid')
-    .all(owner)
-    .map((row) => ({ ...row, deltas: JSON.parse(row.deltas_json) }));
-const text = (fx) =>
-  fx
-    .all()
-    .map((el) => el.textContent ?? '')
-    .join('|');
 
 async function start(t, more = {}) {
   const fx = await openRealScreen(t, 'garden', { area: true, width: 1440, ...more });
@@ -37,24 +26,8 @@ async function start(t, more = {}) {
   fx.repo.createNode({ id: 'plan', role: 'container', kind: 'note', title: 'plan', topic: 'garden' }, ME);
   fx.repo.createPlacement({ parent_id: 'plan', child_id: 'diary', order_idx: 0 }, ME);
   await fx.ws.load();
-  const press = async (key) => {
-    assert.ok(fx.byKey(key), `there is a button ${key}`);
-    await fx.press(key);
-    await untilQuiet();
-  };
-  fx.ws.inner().openNote('plan');
-  await untilQuiet();
-  const choose = async (kind) => {
-    await press('view-add');
-    await press('view-data-from');
-    await press(`from-kind-${kind}`);
-  };
-  const shown = () =>
-    placesShown(fx.ws.inner().local, 'plan')
-      .map((p) => p.child_id)
-      .sort();
   const content = (id) => JSON.parse(fx.repo.getNode(id).content_json);
-  return Object.assign(fx, { pressKeyed: press, choose, shown, content, ctx: fx.ws.inner() });
+  return Object.assign(fx, { content });
 }
 
 test('the facts of a record are those of the record types, with the same choices, and none is money', () => {
@@ -106,120 +79,6 @@ test('a word that is no usual choice is one too, so it can be filtered by and is
   assert.equal(new Set(fields.map((one) => one.id)).size, fields.length);
 });
 
-test('choosing a kind of records makes a view with all of them, and money is not offered', async (t) => {
-  const fx = await start(t);
-  await fx.pressKeyed('view-add');
-  await fx.pressKeyed('view-data-from');
-  assert.equal(fx.byKey('from-kind-spend_ongoing'), undefined);
-  await fx.pressKeyed('from-kind-risks');
-  const [view] = rows(fx, 'app:view');
-  assert.deepEqual([view.target_container_id, view.deltas.from, view.name], ['plan', '*live:risks', 'Risks']);
-  assert.deepEqual(fx.shown(), ['frost', 'slugs']);
-  assert.match(text(fx), /Data from: Risks/);
-  assert.match(text(fx), /Severity/);
-  assert.equal(fx.db.db.prepare("SELECT COUNT(*) FROM placements WHERE parent_id = 'plan'").pluck().get(), 1);
-  await fx.pressKeyed('view-first');
-  assert.ok(!fx.ctx.local.fields.some((one) => one.id.startsWith('*fact:')), 'facts are only there in such a view');
-});
-
-test('it can look in one topic only', async (t) => {
-  const fx = await start(t);
-  await fx.choose('risks');
-  await fx.pressKeyed('data-from');
-  await fx.pressKeyed('data-from-topic');
-  assert.deepEqual(fx.shown(), ['frost']);
-  assert.equal(rows(fx, 'app:draft')[0].deltas.from, '*live:risks@garden');
-});
-
-test('a change in such a view is made in the record itself, and one Undo takes it back', async (t) => {
-  const fx = await start(t);
-  await fx.choose('risks');
-  const { noteOf, saveField } = await import('../web/note-fields-data.js');
-  const field = (id) => fx.ctx.local.fields.find((one) => one.id === id);
-  await saveField(fx.ctx, 'frost', field('*fact:severity'), 'critical');
-  await untilQuiet();
-  assert.equal(fx.content('frost').severity, 'critical');
-  assert.equal(fx.content('frost').likelihood, 'low', 'the rest of it stays');
-  assert.equal(JSON.parse(fx.repo.getNode('frost').properties_json)['*fact:severity'], undefined);
-  const { undoThis } = await import('../web/note-screen-undo.js');
-  await undoThis(fx.ctx)();
-  await untilQuiet();
-  assert.equal(fx.content('frost').severity, 'high');
-  assert.ok(noteOf(fx.ctx, 'frost'));
-  await saveField(fx.ctx, 'frost', field('*fact:owner'), '');
-  assert.equal('owner' in fx.content('frost'), false);
-});
-
-test('the filter, the order and the groups go by what records say', async (t) => {
-  const fx = await start(t);
-  await fx.choose('risks');
-  const { setOptions, groupsIn } = await import('../web/note-options.js');
-  await setOptions(fx.ctx, 'plan', () => ({ group: { field: '*fact:severity', part: null } }));
-  await untilQuiet();
-  assert.deepEqual(
-    groupsIn(fx.ctx, 'plan').map((one) => [one.key, one.nodes.map((n) => n.id)]),
-    [
-      ['low', ['slugs']],
-      ['high', ['frost']],
-    ],
-  );
-  const rules = [{ id: 'r', field: '*fact:status', op: 'is', value: ['open'] }];
-  await setOptions(fx.ctx, 'plan', () => ({ filter: { any: false, rules } }));
-  await untilQuiet();
-  assert.equal(rows(fx, 'app:draft')[0].deltas.filter.rules[0].field, '*fact:status');
-});
-
-test('a new row in such a view is a record of that kind, and it has no place in the note', async (t) => {
-  const fx = await start(t);
-  await fx.choose('risks');
-  await fx.pressKeyed('new-row');
-  const box = fx.byKey('box-new-row');
-  box.value = 'Hail';
-  box.oninput();
-  box.onkeydown({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
-  await untilQuiet();
-  await new Promise((go) => setTimeout(go, 100));
-  await untilQuiet();
-  assert.deepEqual(
-    [...fx.ctx.local.unsaved.values()].map((one) => one.why),
-    [],
-  );
-  const made = fx.db.db.prepare("SELECT * FROM nodes WHERE title = 'Hail'").get();
-  assert.deepEqual([made.kind, made.topic, JSON.parse(made.content_json).title], ['risks', 'garden', 'Hail']);
-  assert.equal(JSON.parse(made.properties_json)._mission_store, 'risks');
-  assert.ok(fx.shown().includes(made.id));
-  assert.equal(fx.db.db.prepare('SELECT COUNT(*) FROM placements WHERE child_id = ?').pluck().get(made.id), 0);
-});
-
-test('a record that had to wait goes in the topic that it was typed in', async (t) => {
-  const fx = await start(t);
-  const other = { role: 'container', topic: 'money', kind: 'note' };
-  const isTopic = { properties_json: { _legacy_collection: 'topics', _legacy_id: 'money' } };
-  fx.repo.createNode({ ...other, id: 'money', title: 'money', ...isTopic }, ME);
-  fx.repo.createNode({ ...other, id: 'bills', title: 'bills' }, ME);
-  await fx.ws.load();
-  await fx.choose('risks');
-  await fx.pressKeyed('new-row');
-  const box = fx.byKey('box-new-row');
-  box.value = 'Hail';
-  box.oninput();
-  fx.before = () => {
-    throw new Error('Failed to fetch');
-  };
-  box.onkeydown({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
-  await untilQuiet();
-  const waits = () => [...fx.ctx.local.unsaved.values()];
-  assert.equal(waits().length, 1);
-  fx.before = null;
-  fx.ctx.openNote('bills');
-  await untilQuiet();
-  for (const one of waits()) await one.again();
-  await untilQuiet();
-  assert.equal(waits().length, 0);
-  const topic = fx.db.db.prepare("SELECT topic FROM nodes WHERE title = 'Hail'").pluck().all();
-  assert.deepEqual(topic, ['garden']);
-});
-
 test('the server takes no search that it does not know, and no fact that a record does not have', async (t) => {
   const fx = await start(t);
   const view = (from) =>
@@ -244,40 +103,4 @@ test('the server takes no search that it does not know, and no fact that a recor
   await assert.rejects(set('frost', { '*fact:severity': 'dreadful' }), /not one of the choices/);
   await set('harvest', { '*fact:progress': '55%' });
   assert.equal(fx.content('harvest').progress, 55);
-});
-
-test('a view that looked in a topic goes for good when the topic does', async (t) => {
-  const fx = await start(t);
-  const { dropSourced } = await import('../src/core-view-source.mjs');
-  await fx.choose('risks');
-  await fx.pressKeyed('data-from');
-  await fx.pressKeyed('data-from-topic');
-  const { saveView } = await import('../web/note-view-jobs.js');
-  await saveView(fx.ctx);
-  assert.equal(rows(fx, 'app:view')[0].deltas.from, '*live:risks@garden');
-  dropSourced(fx.db.db, ['garden']);
-  assert.equal(rows(fx, 'app:view').length, 0);
-});
-
-test('beside a list of records, a record and a blank note can both be added, and each is what it says', async (t) => {
-  const fx = await start(t);
-  const placed = () =>
-    fx.db.db
-      .prepare("SELECT n.kind FROM placements p JOIN nodes n ON n.id = p.child_id WHERE p.parent_id = 'plan'")
-      .pluck()
-      .all();
-  const at = placed().length;
-  await fx.choose('risks');
-  await fx.pressKeyed('add');
-  await fx.pressKeyed('add-blank');
-  assert.equal(placed().length, at + 1, 'the note is in the open one');
-  const risks = () => fx.db.db.prepare("SELECT COUNT(*) FROM nodes WHERE kind = 'risks'").pluck().get();
-  assert.equal(risks(), 2);
-  fx.ctx.openNote('plan');
-  await untilQuiet();
-  const before = placed().length;
-  await fx.pressKeyed('add');
-  await fx.pressKeyed('add-record-risks');
-  assert.equal(risks(), 3);
-  assert.equal(placed().length, before);
 });

@@ -12,7 +12,7 @@ import { canHoldItems } from './note-page.js';
 import { barButton, menuHeading, menuRow, panelButton } from './note-screen-menus.js';
 import { both, say } from './note-screen-words.js';
 import { bindSwipes } from './note-swipes.js';
-import { canChangeViews, showsRows } from './note-views.js';
+import { canHaveViews, showsRows } from './note-views.js';
 
 export function bindPhone(ctx, screen) {
   bindNavigate(ctx, screen);
@@ -75,7 +75,7 @@ export function drawTools(ctx, screen, view) {
     );
   else if (isOfRows) body.append(row('p-layout', say('layout'), opens('layout'), layoutName(view.eff.layout_mode)));
   const isDrawing = Boolean(ctx.inkController?.getState().drawMode);
-  const canHold = screen.canAddHere();
+  const canHold = screen.canHoldHere();
   const { activeContainerId: id } = ctx.local;
   const draw = closing(() => ctx.toggleDraw(undefined, { picks: true }));
   body.append(
@@ -91,7 +91,7 @@ export function drawTools(ctx, screen, view) {
           row('p-add', say('addOther'), opens('add'), say('addHas')),
         ]
       : []),
-    ...(canChangeViews(ctx, id) ? [row('p-view', say('newView'), opens('add-view'))] : []),
+    ...(ctx.userApi() && canHaveViews(ctx, id) ? [row('p-view', say('newView'), opens('add-view'))] : []),
     menuHeading(doc, say('thisNote')),
   );
 }

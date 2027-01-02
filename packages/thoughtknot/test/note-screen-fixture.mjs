@@ -76,16 +76,7 @@ export function makeVault(t, { area = false } = {}) {
 export async function openRealScreen(
   t,
   at = 'garden',
-  {
-    assistant = false,
-    bridge = false,
-    area = false,
-    from = null,
-    beside = null,
-    scope = null,
-    width = null,
-    start = null,
-  } = {},
+  { assistant = false, bridge = false, area = false, from = null, beside = null, scope = null, width = null } = {},
 ) {
   // `from` is another screen: its vault and browser, opened again. `beside` is a private vault, and what the app gives for it.
   const { db, repo, dir } = from ?? makeVault(t, { area });
@@ -170,7 +161,6 @@ export async function openRealScreen(
       userApi: () => (assistant ? null : serve(true)),
       checkUrl: (id) => `http://127.0.0.1:1/app?note=${id}`,
       onChecked: async () => refreshed.push(1),
-      ...(start ? { startsWith: () => start } : {}),
       ...(beside ? { privateNotes: beside.host } : {}),
     },
   });
@@ -202,7 +192,7 @@ export async function openRealScreen(
     };
   }
   await ws.load();
-  if (at) await ws.focusContainer(at);
+  await ws.focusContainer(at);
   const all = (el = hostEl) => el.children.flatMap((c) => [c, ...all(c)]);
   const words = (el) => [el, ...all(el)].map((x) => x._text).join(' ');
   const byKey = (key) => all().find((el) => el.dataset.k === key);

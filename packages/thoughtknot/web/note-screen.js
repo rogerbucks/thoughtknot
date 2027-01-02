@@ -7,7 +7,6 @@ import { drawWhatIsOn } from './note-options-on.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
 import { everythingButton } from './less-on-screen.js';
 import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
-import { isScreen } from './app-screens.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { newNoteButton } from './note-new-button.js';
 import { openList } from './note-screen-bin.js';
@@ -163,11 +162,9 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   // What is added beside the rows of a table would not show.
   const canHoldHere = () => {
     const note = screen.lastView?.activeNode;
-    return !isScreen(note?.id) && !showsRows(ctx, note) && (canHoldItems(note) || canTakeItems(ctx, note));
+    return !showsRows(ctx, note) && (canHoldItems(note) || canTakeItems(ctx, note));
   };
-  // One of the app's own screens holds nothing, and a new record shows in it by itself.
-  const canAddHere = () => canHoldHere() || isScreen(screen.lastView?.activeNode?.id);
-  Object.assign(screen, { panels, body, run, moreButton, canHoldHere, canAddHere, nameParts });
+  Object.assign(screen, { panels, body, run, moreButton, canHoldHere, nameParts });
   // A table asks for this here, because it can't import what draws the note that it is in.
   ctx.toggleRow = (node) => toggleInTable(ctx, node);
   screen.zoom = createZoom(ctx, screen);
@@ -284,7 +281,7 @@ function renderTopBar(ctx, screen, view) {
         : []),
     panelButton(screen, doc, 'more', 'more', { label: say('more'), iconName: 'more' }),
     everythingButton(doc, 'everything'),
-    ...(screen.canAddHere() ? [addButton(screen, doc, 'add')] : []),
+    ...(screen.canHoldHere() ? [addButton(screen, doc, 'add')] : []),
   );
   ui.toolbar.append(where, ctx.saveSign, noteLinkButton(ctx, view.activeNode), helpButton(doc), right);
   if (host.onClose) {
@@ -313,7 +310,7 @@ function renderFloats(ctx, screen) {
   ui.floats.textContent = '';
   ui.floats.append(
     barButton(doc, { key: 'pen', cls: 'tk-nb-round', ...pen }),
-    ...(screen.canAddHere() ? [newNoteButton(ctx, screen)] : []),
+    ...(screen.canHoldHere() ? [newNoteButton(ctx, screen)] : []),
     searchButton(ctx, screen),
   );
   drawPenBar(ctx);

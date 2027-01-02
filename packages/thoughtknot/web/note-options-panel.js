@@ -26,7 +26,6 @@ import { PLACE, directions, isPlaced } from './note-sort.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
 import { placesShown } from './note-views.js';
-import { isFact } from './record-facts.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteOptionsPanel', {
@@ -336,7 +335,7 @@ export function openColumn(ctx, { note, nodes, col, button, widthNow }) {
   const fill = () => {
     body.textContent = '';
     body.append(menuHeading(doc, col.name));
-    if (!col.isFixed && !isFact(col) && col !== NAME) {
+    if (!col.isFixed && col !== NAME) {
       const rename = () => {
         openFieldPanel(ctx, screen, { column: { noteId: note.id, nodes }, fieldId: col.id, button });
         screen.body.field.querySelector?.('[data-k="field-name"]')?.select?.();

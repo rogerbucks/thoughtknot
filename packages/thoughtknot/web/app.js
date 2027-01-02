@@ -3228,8 +3228,6 @@ const stage2Workspace = el.stage2Wrap
         saving: keeping.saving,
         kept: keeping.kept,
         isPanelTaken: () => Boolean(state.isRecordPage),
-        // After the page was read again by itself, such as when private notes closed, the user stays where they were.
-        startsWith: (zone) => (zone === 'private' || next.isInNotes === undefined ? 'all' : null),
         onNewTopic: () => el.btnNewTopic.click(),
         // Settings, Help and Sign out stand at the foot of it.
         onSide: (width) => {
