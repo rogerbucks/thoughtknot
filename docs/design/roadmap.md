@@ -39,7 +39,7 @@ old numbers.**
 | 2 | 2, 3, 4, 5, and the parts of 6 and 8 that were finished | Since Fri 1 Jan |
 | 3 | The rest of 6, then 7 and 9. What is left of 8 is paused | Since Fri 1 Jan, and in PROD |
 | 4 | 10 and 11 | Since Fri 1 Jan, and in PROD |
-| 5 | New: what was finished after Ship 4 (#3851, #3841, #3962) | Sat 2 Jan |
+| 5 | New: what was finished after Ship 4 (#3851, #3841, #3962), and Strategy with the other main screens (#3930) | Sat 2 Jan |
 | No number | 12, the website | No date. Roger moved the website later on 1 January |
 
 ## What each ship holds
