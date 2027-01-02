@@ -36,9 +36,16 @@ export function isRisky(paths) {
 }
 
 export const AUTH_ERROR_RE =
-  /(?:authentication_error|authentication_failed|failed\s+to\s+authenticate|invalid[_\s-]?(?:token|api[_\s-]?key)|api[_\s-]?key[_\s-]?(?:invalid|expired|missing)|missing[_\s-]?api[_\s-]?key|token[_\s-]?(?:expired|revoked)|permission[_\s-]?denied|unauthenticated|unauthorized|\b401\b|\b403\b)/i;
+  /(?:authentication_error|authentication_failed|failed\s+to\s+authenticate|invalid[_\s-]?(?:token|api[_\s-]?key)|api[_\s-]?key[_\s-]?(?:invalid|expired|missing)|missing[_\s-]?api[_\s-]?key|token[_\s-]?(?:expired|revoked)|permission[_\s-]?denied|unauthenticated|unauthorized|(?:http(?:\s+status)?|status(?:\s+code)?|code)[:=\s]*(?:401|403)\b|\((?:401|403)\))/i;
 export const QUOTA_ERROR_RE =
   /(?:resource[_\s-]?exhausted|rate[_\s-]?limit|usage[_\s-]?limit|out\s+of\s+extra\s+usage|quota[_\s-]?exceeded|insufficient_quota|credit\s+balance\s+is\s+too\s+low|billing_error|plan\s+limit|session\s+limit|weekly\s+limit|\b429\b|hit\s+your\s+limit)/i;
+export const NON_QUOTA_ERROR_CODES = new Set([
+  'GH_CLI_ERROR',
+  'MISSING_CONTEXT',
+  'MISSING_API_KEY',
+  'RISKY_DIFF_TRUNCATED',
+  'DIFF_TOO_LARGE',
+]);
 
 /**
  * Parses either a Gemini review status object (`{ type: 'gemini_review', ok, status, errorCode, message }`) or
@@ -55,9 +62,16 @@ export function isQuotaExhausted(rawJson) {
     if (parsed.ok !== false) return false;
     const status = Number(parsed.status ?? 0);
     if (status === 400 || status === 401 || status === 403) return false;
-    const errorText = [parsed.errorCode, parsed.message].filter((v) => typeof v === 'string').join('\n');
+    if (typeof parsed.errorCode === 'string' && NON_QUOTA_ERROR_CODES.has(parsed.errorCode)) return false;
+    const reasons = Array.isArray(parsed.reasons) ? parsed.reasons.filter((v) => typeof v === 'string') : [];
+    const errorText = [parsed.errorCode, ...reasons, parsed.message].filter((v) => typeof v === 'string').join('\n');
     if (AUTH_ERROR_RE.test(errorText)) return false;
-    return status === 429 || QUOTA_ERROR_RE.test(errorText);
+    return (
+      status === 429 ||
+      parsed.quotaExhausted === true ||
+      reasons.includes('RESOURCE_EXHAUSTED') ||
+      QUOTA_ERROR_RE.test(errorText)
+    );
   }
   if (!Array.isArray(parsed)) return false;
   const messages = parsed;
@@ -277,7 +291,9 @@ async function runCli() {
   if (command === 'scope') {
     console.log(isRisky(readFileSync(0, 'utf8').split('\n').filter(Boolean)));
   } else if (command === 'verdict') {
-    const { ok, summary, annotations } = readVerdict(process.env.REVIEW ?? '');
+    const reviewOut = process.env.REVIEW_OUT ?? '';
+    const rawReview = process.env.REVIEW || (reviewOut && existsSync(reviewOut) ? readFileSync(reviewOut, 'utf8') : '');
+    const { ok, summary, annotations } = readVerdict(rawReview);
     for (const line of annotations) console.log(line);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
     if (!ok) process.exitCode = 1;

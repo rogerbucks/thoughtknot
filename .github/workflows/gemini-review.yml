@@ -75,7 +75,7 @@ jobs:
     outputs:
       quota_fallback: ${{ steps.verdict.outputs.quota_fallback }}
     steps:
-      # main's own copy decides; while main lacks ci-wait or gemini-review.mjs, fall back to the PR's copies
+      # main's own copy decides; fail closed if main lacks ci-wait, gemini-review.mjs, or review-gate.mjs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -87,13 +87,11 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ -f from-main/scripts/review-gate.mjs ] && grep -q "command === 'ci-wait'" from-main/scripts/review-gate.mjs; then
-            node from-main/scripts/review-gate.mjs ci-wait
-          else
-            mkdir -p /tmp/pr-review-scripts
-            gh api "repos/${REPO}/contents/scripts/review-gate.mjs?ref=${HEAD}" -H "Accept: application/vnd.github.raw+json" > /tmp/pr-review-scripts/review-gate.mjs
-            node /tmp/pr-review-scripts/review-gate.mjs ci-wait
+          if [ ! -f from-main/scripts/review-gate.mjs ] || ! grep -q "command === 'ci-wait'" from-main/scripts/review-gate.mjs; then
+            echo "::error::Trusted main checkout lacks scripts/review-gate.mjs (ci-wait); refusing to run PR-HEAD scripts."
+            exit 1
           fi
+          node from-main/scripts/review-gate.mjs ci-wait
       - id: gemini
         name: Run Gemini automated PR review
         continue-on-error: true
@@ -107,14 +105,11 @@ jobs:
           REVIEW_OUT: ${{ runner.temp }}/gemini-review.json
           EXECUTION_FILE: ${{ runner.temp }}/gemini-execution.json
         run: |
-          if [ -f from-main/scripts/gemini-review.mjs ]; then
-            node from-main/scripts/gemini-review.mjs
-          else
-            mkdir -p /tmp/pr-review-scripts
-            gh api "repos/${REPO}/contents/scripts/review-gate.mjs?ref=${HEAD}" -H "Accept: application/vnd.github.raw+json" > /tmp/pr-review-scripts/review-gate.mjs
-            gh api "repos/${REPO}/contents/scripts/gemini-review.mjs?ref=${HEAD}" -H "Accept: application/vnd.github.raw+json" > /tmp/pr-review-scripts/gemini-review.mjs
-            node /tmp/pr-review-scripts/gemini-review.mjs
+          if [ ! -f from-main/scripts/gemini-review.mjs ]; then
+            echo "::error::Trusted main checkout lacks scripts/gemini-review.mjs; refusing to run PR-HEAD scripts."
+            exit 1
           fi
+          node from-main/scripts/gemini-review.mjs
       - id: verdict
         name: Show the review, and fail on a serious finding or no review
         env:
@@ -123,14 +118,12 @@ jobs:
           EXECUTION_FILE: ${{ runner.temp }}/gemini-execution.json
         run: |
           echo "quota_fallback=false" >> "$GITHUB_OUTPUT"
-          REVIEW=""
-          if [ -f "$REVIEW_OUT" ]; then
-            REVIEW="$(cat "$REVIEW_OUT")"
-          fi
-          export REVIEW
-          # main's own copy decides; the temporary PR copy is used only while main has none
+          # main's own copy decides; never fall back to PR-HEAD scripts
           gate=from-main/scripts/review-gate.mjs
-          [ -f "$gate" ] || gate=/tmp/pr-review-scripts/review-gate.mjs
+          if [ ! -f "$gate" ] || ! grep -q "gemini_review" "$gate" || ! grep -q "command === 'quota'" "$gate" || ! grep -q "REVIEW_OUT" "$gate"; then
+            echo "::error::Trusted main checkout lacks scripts/review-gate.mjs (gemini_review/quota/REVIEW_OUT); refusing to run PR-HEAD scripts."
+            exit 1
+          fi
           if node "$gate" verdict; then
             if [ "$GEMINI_OUTCOME" = "success" ]; then
               exit 0
@@ -138,25 +131,20 @@ jobs:
             echo "::error::Gemini review step exited with outcome '${GEMINI_OUTCOME}', so the result does not count."
             exit 1
           fi
-          # Only when REVIEW produced no valid structured verdict (never on a serious finding!) and the gate supports
-          # Gemini `quota` detection (using the temporary PR copy only while main lacks `gemini_review`), check whether
-          # Gemini hit rate or quota limits.
-          has_structured=$(python3 -I -c 'import json, os; r = json.loads(os.environ.get("REVIEW") or "null"); print("true" if isinstance(r, dict) and isinstance(r.get("summary"), str) and isinstance(r.get("findings"), list) else "false")' 2>/dev/null || echo "false")
-          quota_gate=from-main/scripts/review-gate.mjs
-          if [ ! -f "$quota_gate" ] || ! grep -q "gemini_review" "$quota_gate" 2>/dev/null; then
-            quota_gate=/tmp/pr-review-scripts/review-gate.mjs
-          fi
-          if [ "$has_structured" != "true" ] && [ -f "$quota_gate" ] && grep -q "command === 'quota'" "$quota_gate" 2>/dev/null; then
-            is_quota=$(node "$quota_gate" quota || echo "false")
+          # Only when REVIEW_OUT produced no valid structured verdict (never on a serious finding!), check whether
+          # Gemini hit rate or quota limits without loading large reviews into environment variables.
+          has_structured=$(node -e 'const fs = require("node:fs"); const p = process.env.REVIEW_OUT; try { const r = p && fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : null; console.log(r && typeof r === "object" && typeof r.summary === "string" && Array.isArray(r.findings) ? "true" : "false"); } catch { console.log("false"); }' 2>/dev/null || echo "false")
+          if [ "$has_structured" != "true" ]; then
+            is_quota=$(node "$gate" quota || echo "false")
             if [ "$is_quota" = "true" ]; then
               echo "quota_fallback=true" >> "$GITHUB_OUTPUT"
               echo "::error title=Gemini quota exhausted::Gemini hit a rate or quota limit before producing a review. Flagging review-quota-fallback for SHA-matched backup review."
             fi
           fi
           exit 1
-      - name: Clean up temporary review checkouts and scripts
+      - name: Clean up temporary review checkout
         if: always()
-        run: rm -rf from-main /tmp/pr-review-scripts
+        run: rm -rf from-main
 
   flag-quota:
     needs: [scope, review]

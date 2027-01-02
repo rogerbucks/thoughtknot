@@ -157,6 +157,37 @@ test('quota exhaustion handles Gemini status objects strictly for quota vs auth/
     isQuotaExhausted(statusJson({ ok: false, status: 500, errorCode: 'UNAUTHENTICATED', message: 'quota exceeded' })),
     false,
   );
+  for (const errorCode of ['GH_CLI_ERROR', 'MISSING_CONTEXT', 'MISSING_API_KEY', 'RISKY_DIFF_TRUNCATED']) {
+    assert.equal(
+      isQuotaExhausted(statusJson({ ok: false, status: 502, errorCode, message: 'HTTP 429 rate limit' })),
+      false,
+      `${errorCode} must never count as Gemini quota exhaustion`,
+    );
+  }
+  assert.equal(
+    isQuotaExhausted(
+      statusJson({
+        ok: false,
+        status: 429,
+        errorCode: 'RESOURCE_EXHAUSTED',
+        message: 'Quota exceeded for https://generativelanguage.googleapis.com/projects/401/request/403',
+      }),
+    ),
+    true,
+    'bare 401/403 numbers in URLs or IDs must not suppress real 429 quota detection',
+  );
+  assert.equal(
+    isQuotaExhausted(
+      statusJson({
+        ok: false,
+        status: 500,
+        errorCode: 'INTERNAL',
+        message: 'Upstream returned HTTP 401 during quota check',
+      }),
+    ),
+    false,
+    'explicit HTTP 401 text must still block quota detection',
+  );
 });
 
 test('the command prints scope, verdict, and quota results', () => {
@@ -171,6 +202,14 @@ test('the command prints scope, verdict, and quota results', () => {
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-review-gate-'));
   try {
+    const reviewFile = path.join(tmpDir, 'review.json');
+    fs.writeFileSync(reviewFile, review(finding('minor')));
+    const envWithoutReview = { ...env };
+    delete envWithoutReview.REVIEW;
+    assert.equal(run('verdict', { env: { ...envWithoutReview, REVIEW_OUT: reviewFile } }).status, 0);
+    fs.writeFileSync(reviewFile, review(finding('serious')));
+    assert.equal(run('verdict', { env: { ...envWithoutReview, REVIEW_OUT: reviewFile } }).status, 1);
+
     const logFile = path.join(tmpDir, 'exec.json');
     fs.writeFileSync(
       logFile,

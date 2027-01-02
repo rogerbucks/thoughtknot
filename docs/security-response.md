@@ -22,7 +22,7 @@ watches users live. We find problems three ways: GitHub's scans, our own reviews
 | Dependency review | A pull request that adds a risky package | Each pull request | `.github/workflows/dependency-review.yml` |
 | Package signatures | A package that was tampered with | Each pull request | `.github/workflows/ci.yml` |
 | Secret scanning | A password or key in the code. A push that holds one is blocked | Each push | GitHub's own setup |
-| Claude's review | Ship releases, workflows, and guards (plus pull requests labelled `claude-review`). Waits until CI and the review pass | Each gated pull request | `.github/workflows/claude-review.yml` |
+| Gemini's review | Ship releases, workflows, and guards (plus pull requests labelled `gemini-review`). Waits until CI and the review pass | Each gated pull request | `.github/workflows/gemini-review.yml` |
 | Ship reviews | Private notes that could leak, and lost data | Before each ship goes to TEST | [Shipping standard](agents/SHIPPING.md) |
 | Private report | Anyone who finds a problem | Any time | [Report a vulnerability](https://github.com/rogerbucks/thoughtknot/security/advisories/new) |
 
