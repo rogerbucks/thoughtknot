@@ -47,6 +47,21 @@ test('a settings folder of its own never leads to the notes in the home of the u
   assert.ok(fs.existsSync(other));
 });
 
+test('the settings folder of the app, when it is named, keeps the usual vault', (t) => {
+  const { home, run } = start(t);
+  const folder = path.join(home, '.config', 'thoughtknot');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'thoughtknot.json'), '{"theme":"dark"}');
+  run('propose-note', '--id', 'usual', '--name', 'Usual');
+  for (const named of [
+    ['--config-dir', folder],
+    ['--config', path.join(folder, 'thoughtknot.json')],
+  ]) {
+    assert.deepEqual(run('list', 'items', ...named).data.records.map(({ id }) => id), ['usual']); // prettier-ignore
+  }
+  assert.equal(fs.existsSync(path.join(folder, 'vault')), false);
+});
+
 test('no flag makes it Antigravity, or chooses where notes are sent', () => {
   assert.throws(() => parseTkCliArgs(['list', 'items', '--plugin']), /--plugin/);
   assert.throws(() => parseTkCliArgs(['list', 'items', '--plugin', 'yes']), /Unknown CLI flag/);

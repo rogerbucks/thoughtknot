@@ -193,6 +193,10 @@ test('tk-cli routes spaces, --plugin --in <workspace-code>, Finance exclusion, a
   );
   assert.equal(proposed.toolName, 'thoughtknot_propose_note_in');
   assert.equal(proposed.result.trust_status, 'not checked');
+  // Where the note went is a notice, and the answer itself is not.
+  assert.equal(proposed.notices[0], 'Saved in Work.');
+  assert.doesNotMatch(proposed.notices.join(' '), /Space Two Note/);
+  assert.match(proposed.textOutput, /^[^\n]*Space Two Note[^]*\nSaved in Work\./);
 
   const projectedList = await executeTkCli(
     ['list', 'items', '--config-dir', configDir, '--in', secondCode, '--fields', 'id,name,trust_status'],
