@@ -99,7 +99,7 @@ function partFacts(node, set) {
     return [fact.key, fact.value];
   });
   const was = factsOfRecord(content);
-  const isNew = ([key, value]) => (was[key] ?? null) !== value;
+  const isNew = ([key, value]) => JSON.stringify(was[key] ?? null) !== JSON.stringify(value);
   return {
     rest: Object.fromEntries(rest),
     isOnlyFacts: rest.length === 0 && kept.length > 0,

@@ -64,14 +64,24 @@ function whyOf(ctx, { node, helps }, part) {
 
 /** Steps that could be added and are not there yet. A step has the name of what it is for, so none for what no assistant gets. */
 function stepsOf(ctx, plan) {
-  const isKept = ctx.coreBase().endsWith('/private') ? () => false : keptBackIn(ctx.local);
+  const isPrivate = ctx.coreBase().endsWith('/private');
+  const isKept = isPrivate ? () => false : keptBackIn(ctx.local);
   const had = new Set(
     ctx.local.nodes
       .filter((node) => !node.deleted_at)
       .map((node) => objectOf(node.content_json).proposal_id)
       .filter(Boolean),
   );
-  return plan.proposals.filter((one) => !had.has(one.id) && !isKept(noteOf(ctx, one.target_id)));
+  return plan.proposals
+    .filter((one) => !had.has(one.id) && !isKept(noteOf(ctx, one.target_id)))
+    .map((one) => (isPrivate ? one : withoutKept(ctx, one, isKept)));
+}
+
+/** A step names its goals, and its day comes from them. So it says neither where a goal could be left out for an assistant. */
+function withoutKept(ctx, step, isKept) {
+  const { topic } = noteOf(ctx, step.target_id);
+  const open = step.goal_ids.filter((id) => noteOf(ctx, id)?.topic === topic && !isKept(noteOf(ctx, id)));
+  return open.length === step.goal_ids.length ? step : { ...step, goal_ids: open, due: '' };
 }
 
 function addStep(ctx, step, title) {
