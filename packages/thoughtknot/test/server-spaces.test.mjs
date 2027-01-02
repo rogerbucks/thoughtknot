@@ -601,7 +601,7 @@ test('the page and the server agree on what belongs to a workspace, and no scree
   assert.equal(read('app.js').match(/(?:\bfetch|new EventSource)\(space\.at\(/g).length, 2);
 });
 
-test("a new workspace doesn't see the mail settings of the first one", async (t) => {
+test('a new workspace uses the mail settings of the app, and its tools are not told the names in them', async (t) => {
   const { app, page, first, appSettings } = await start(t);
   appSettings.updateSettings({ fastmailMailbox: 'Mango mail', watcherAllowedEmails: ['me@example.com'] });
   const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
@@ -617,7 +617,7 @@ test("a new workspace doesn't see the mail settings of the first one", async (t)
   assert.match((await a.at('/api/zones/research/watchers')).text, /Mango feed/);
   assert.doesNotMatch((await (await page(first)).at('/api/zones/research/watchers')).text, /Mango feed/);
   const run = await a.at('/api/zones/research/watchers/feed/run', { method: 'POST' });
-  assert.match(run.text, /token/i, 'it has no key of its own yet, and never uses the one of the first');
+  assert.match(run.text, /token/i, 'no key is set in Settings');
 });
 
 test('a problem at the start that passes does not need a new start of the app', async (t) => {
