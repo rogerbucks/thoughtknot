@@ -54,7 +54,7 @@ commits as Roger (`--trailer "Signed-off-by: Roger Bucks <264575592+rogerbucks@u
 AI, and never add `Co-Authored-By:` AI trailers. Link the Project issue (`Requirements: #N` and `Closes #N` or
 `Part of #N`), add your `agent:` label, and mark the PR ready when done — Auto-merge merges it once CI is green, so never
 merge directly. A gated PR (touching release, workflow, or guard paths in `scripts/review-gate.mjs`, or carrying the
-`claude-review` label) also waits for Claude's review to pass.
+`gemini-review` or legacy `claude-review` label) also waits for automated Gemini review (`gemini-review.yml`) to pass.
 
 No `claude.ai/code/session_` link or `Claude-Session:` trailer anywhere in a commit or PR body.
 

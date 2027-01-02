@@ -8,9 +8,9 @@ name: Auto-merge
 # the pull request. Pattern: GitHub's "Automate Dependabot with Actions" guide.
 # The owner's own pull requests, once out of draft, get the same: the merge
 # commit then names the bot, not a person, and a red check still waits for a person.
-# One that touches a gated area (scripts/review-gate.mjs: ships.json, workflows, guards) or carries the `claude-review`
-# label is labelled awaiting-review instead, and claude-review.yml turns its auto-merge on once the review of its
-# newest commit has passed (#3294, #4011).
+# One that touches a gated area (scripts/review-gate.mjs: ships.json, workflows, guards) or carries the `gemini-review`
+# (or legacy `claude-review`) label is labelled awaiting-review instead, and gemini-review.yml turns its auto-merge on
+# once the review of its newest commit has passed (#3294, #4011, #4038).
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review, labeled]
@@ -18,18 +18,18 @@ on:
 permissions:
   contents: read
 
-# a newer push (or claude-review label) cancels an older run on the PR; unrelated label events use a separate
-# non-cancelling group so they never cancel an active Auto-merge run before the job condition skips them
+# a newer push (or gemini-review / legacy claude-review label) cancels an older run on the PR; unrelated label events
+# use a separate non-cancelling group so they never cancel an active Auto-merge run before the job condition skips them
 concurrency:
-  group: dependabot-merge-${{ (github.event.action == 'labeled' && github.event.label.name != 'claude-review') && format('label-{0}-{1}', github.event.pull_request.number, github.run_id) || (github.event.pull_request.number || github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && !(github.event.action == 'labeled' && github.event.label.name != 'claude-review') }}
+  group: dependabot-merge-${{ (github.event.action == 'labeled' && github.event.label.name != 'gemini-review' && github.event.label.name != 'claude-review') && format('label-{0}-{1}', github.event.pull_request.number, github.run_id) || (github.event.pull_request.number || github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !(github.event.action == 'labeled' && github.event.label.name != 'gemini-review' && github.event.label.name != 'claude-review') }}
 
 jobs:
   merge:
     if: >-
       github.repository == 'rogerbucks/thoughtknot' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action != 'labeled' || github.event.label.name == 'claude-review') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'gemini-review' || github.event.label.name == 'claude-review') &&
       (github.event.pull_request.user.login == 'dependabot[bot]' ||
       (github.event.pull_request.user.login == github.repository_owner && !github.event.pull_request.draft))
     runs-on: ubuntu-latest
@@ -54,6 +54,7 @@ jobs:
             echo "::error::auto-merge is still on; turn it off by hand"
             exit 1
           fi
+          gh api -X DELETE "repos/$REPO/issues/$N/labels/review-quota-fallback" --silent || echo "no review-quota-fallback label"
           gh api -X DELETE "repos/$REPO/issues/$N/labels/claude-quota-fallback" --silent || echo "no claude-quota-fallback label"
       # main's own copy of the gated list, so no code from the pull request runs with this job's token
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,10 +78,10 @@ jobs:
             if [ -f scripts/review-gate.mjs ]; then
               risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
             fi
-            labelled=$(gh api "repos/$REPO/issues/$N/labels" --jq 'any(.[]; .name == "claude-review")')
+            labelled=$(gh api "repos/$REPO/issues/$N/labels" --jq 'any(.[]; .name == "gemini-review" or .name == "claude-review")')
             if [ "$risky" = true ] || [ "$labelled" = true ]; then
               gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=awaiting-review' --silent
-              echo "this pull request waits for Claude review (risky=$risky, claude-review=$labelled)"
+              echo "this pull request waits for Gemini review (risky=$risky, labelled=$labelled)"
               exit 0
             fi
             gh api -X DELETE "repos/$REPO/issues/$N/labels/awaiting-review" --silent || echo "no awaiting-review label"

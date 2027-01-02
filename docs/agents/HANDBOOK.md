@@ -111,17 +111,17 @@ On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`
   - Only one open PR at a time may add a file to `src/migrations/`. Say so in its title.
   - Put new screen code in a new file, and the app bundle finds it by its imports.
 - **Gated areas wait for the review.** A pull request that touches `ships.json` release cuts, `.github/` workflows, or
-  guard scripts (`scripts/review-gate.mjs`), or carries the `claude-review` label, is labelled `awaiting-review` and
-  merges only after deterministic CI and Claude's review of its newest commit pass. Use `npm run push:ready` locally to
-  run deterministic pre-push checks plus a read-only `agy -p` diff review before pushing and marking ready. Fix a serious
-  finding with a push, or answer it in a comment and run the failed job again. If Claude hits plan or rate quota,
-  `claude-review.yml` flags `claude-quota-fallback` while keeping `awaiting-review` set. To unblock a
-  `claude-quota-fallback` PR:
-  - **Backup review & recording:** The pull request owner or coordinator session runs a SHA-matched backup review against
-    that exact `HEAD` commit (`npm run push:ready -- --dry-run`, `agy -p`, or a Codex diff check) and records the exact
+  guard scripts (`scripts/review-gate.mjs`), or carries the `gemini-review` (or legacy `claude-review`) label, is labelled
+  `awaiting-review` and merges only after deterministic CI and automated Gemini review (`gemini-review.yml`, using
+  `GEMINI_API_KEY`) of its newest commit pass. Use `npm run push:ready` locally to run deterministic pre-push checks plus
+  a read-only `agy -p` diff review before pushing and marking ready. Fix a serious finding with a push, or answer it in a
+  comment and run the failed job again. If Gemini hits rate or quota limits, `gemini-review.yml` flags
+  `review-quota-fallback` while keeping `awaiting-review` set. To unblock a `review-quota-fallback` PR:
+  - **Backup review & recording:** The pull request owner or coordinator session runs a SHA-matched local Antigravity
+    backup review against that exact `HEAD` commit (`npm run push:ready -- --dry-run` or `agy -p`) and records the exact
     `HEAD` SHA, verdict, and findings summary on the linked GitHub issue (or PR comment if unlocked, or session handoff).
-  - **Merging:** Either re-run `Claude review` once quota resets (`gh run rerun <id> --failed`), or **Roger** reviews
-    and accepts the SHA-matched backup review, clears `awaiting-review` and `claude-quota-fallback`, and merges. Sessions
+  - **Merging:** Either re-run `Gemini review` once quota resets (`gh run rerun <id> --failed`), or **Roger** reviews
+    and accepts the SHA-matched backup review, clears `awaiting-review` and `review-quota-fallback`, and merges. Sessions
     never merge directly or bypass failing checks.
 - **If auto-merge stays off** after you mark it ready, turn it back to a draft, wait 30 seconds, and mark it ready again.
 

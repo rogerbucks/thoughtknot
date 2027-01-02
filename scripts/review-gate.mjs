@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // no-report
-// Which pull requests wait for Claude's review before they merge, and what that review said (#3294, #4011).
-// Automatic GitHub Claude review is scoped to ship/release cuts, workflows, and repository guards (plus pull requests
-// labelled `claude-review`). Routine pull requests rely on deterministic CI, CodeQL, local pre-ready review, and the
-// ten-reviewer shipping gate in docs/agents/SHIPPING.md.
+// Which pull requests wait for automated review before they merge, and what that review said (#3294, #4011, #4038).
+// Automatic GitHub Gemini review is scoped to ship/release cuts, workflows, and repository guards (plus pull requests
+// labelled `gemini-review` or legacy `claude-review`). Routine pull requests rely on deterministic CI, CodeQL, local
+// pre-ready review, and the ten-reviewer shipping gate in docs/agents/SHIPPING.md.
 //
 // Usage: node scripts/review-gate.mjs scope    changed paths on stdin; prints true or false
 //        node scripts/review-gate.mjs verdict  review JSON in $REVIEW; annotates the pull request, and fails on a
 //                                              serious finding or when there is no review to read
 //        node scripts/review-gate.mjs quota    execution log path in $EXECUTION_FILE (or JSON on stdin); prints true
-//                                              when Claude failed due to plan/rate quota (never on auth errors)
+//                                              when review failed due to plan/rate quota (never on auth errors)
 //        node scripts/review-gate.mjs ci-wait  waits for ci.yml on $REPO/$HEAD to pass (60s grace on cancellation)
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -18,34 +18,49 @@ import { fileURLToPath } from 'node:url';
 /** The gated areas. An entry that ends in `/` or `*` matches what starts with it; any other entry is one exact file. */
 export const RISKY = {
   'ship releases': ['ships.json', 'scripts/ships.mjs', 'scripts/plugin-release.mjs'],
-  'workflows and guards': ['.github/', 'scripts/review-gate.mjs', 'scripts/check-*', 'scripts/code-scan.mjs'],
+  'workflows and guards': [
+    '.github/',
+    'scripts/review-gate.mjs',
+    'scripts/gemini-review.mjs',
+    'scripts/check-*',
+    'scripts/code-scan.mjs',
+  ],
 };
 
 const matches = (path, entry) => (/[/*]$/.test(entry) ? path.startsWith(entry.replace(/\*$/, '')) : path === entry);
 
-/** Automatic path-based gating ignores Markdown-only changes; adding the `claude-review` label still runs claude-review.yml. */
+/** Automatic path-based gating ignores Markdown-only changes; `gemini-review` (or legacy `claude-review`) still runs it. */
 export function isRisky(paths) {
   const entries = Object.values(RISKY).flat();
   return paths.some((path) => !path.endsWith('.md') && entries.some((entry) => matches(path, entry)));
 }
 
-const AUTH_ERROR_RE =
-  /(?:authentication_error|authentication_failed|failed\s+to\s+authenticate|invalid[_\s-]?(?:token|api[_\s-]?key)|token[_\s-]?(?:expired|revoked)|unauthorized|\b401\b)/i;
-const QUOTA_ERROR_RE =
-  /(?:rate[_\s-]?limit|usage[_\s-]?limit|out\s+of\s+extra\s+usage|quota[_\s-]?exceeded|insufficient_quota|credit\s+balance\s+is\s+too\s+low|billing_error|plan\s+limit|session\s+limit|weekly\s+limit|\b429\b|hit\s+your\s+limit)/i;
+export const AUTH_ERROR_RE =
+  /(?:authentication_error|authentication_failed|failed\s+to\s+authenticate|invalid[_\s-]?(?:token|api[_\s-]?key)|api[_\s-]?key[_\s-]?(?:invalid|expired|missing)|missing[_\s-]?api[_\s-]?key|token[_\s-]?(?:expired|revoked)|permission[_\s-]?denied|unauthenticated|unauthorized|\b401\b|\b403\b)/i;
+export const QUOTA_ERROR_RE =
+  /(?:resource[_\s-]?exhausted|rate[_\s-]?limit|usage[_\s-]?limit|out\s+of\s+extra\s+usage|quota[_\s-]?exceeded|insufficient_quota|credit\s+balance\s+is\s+too\s+low|billing_error|plan\s+limit|session\s+limit|weekly\s+limit|\b429\b|hit\s+your\s+limit)/i;
 
 /**
- * Parses claude-code-action's JSON execution log (`SDKMessage[]`) and checks only trusted SDK error fields on the
- * terminal `result` record (plus top-level `assistant`/`system` error codes) — never untrusted `user` tool outputs.
+ * Parses either a Gemini review status object (`{ type: 'gemini_review', ok, status, errorCode, message }`) or
+ * claude-code-action's `SDKMessage[]` execution log — checking only trusted error fields, never untrusted PR diffs.
  */
 export function isQuotaExhausted(rawJson) {
-  let messages;
+  let parsed;
   try {
-    messages = JSON.parse(String(rawJson ?? ''));
+    parsed = JSON.parse(String(rawJson ?? ''));
   } catch {
     return false;
   }
-  if (!Array.isArray(messages)) return false;
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.type === 'gemini_review') {
+    if (parsed.ok !== false) return false;
+    const status = Number(parsed.status ?? 0);
+    if (status === 400 || status === 401 || status === 403) return false;
+    const errorText = [parsed.errorCode, parsed.message].filter((v) => typeof v === 'string').join('\n');
+    if (AUTH_ERROR_RE.test(errorText)) return false;
+    return status === 429 || QUOTA_ERROR_RE.test(errorText);
+  }
+  if (!Array.isArray(parsed)) return false;
+  const messages = parsed;
   const lastIndex = messages.findLastIndex((m) => m && typeof m === 'object' && m.type === 'result');
   if (lastIndex === -1) return false;
   const last = messages[lastIndex];
@@ -83,7 +98,12 @@ export function readVerdict(raw) {
   }
   if (typeof review?.summary !== 'string' || !Array.isArray(review.findings)) {
     const text = 'The review left no result, so it does not count. Run this job again.';
-    return { ok: false, missing: true, summary: `### Claude review\n\n${text}\n`, annotations: [`::error::${text}`] };
+    return {
+      ok: false,
+      missing: true,
+      summary: `### Automated review\n\n${text}\n`,
+      annotations: [`::error::${text}`],
+    };
   }
   const serious = review.findings.filter((f) => f.severity === 'serious').length;
   const annotations = review.findings.map((f) => {
@@ -92,7 +112,7 @@ export function readVerdict(raw) {
     return `::${level} file=${escapeProperty(f.path)}${line}::${escapeData(f.text)}`;
   });
   const list = review.findings.map((f) => `- **${f.severity}** \`${f.path}:${f.line}\` ${f.text}`).join('\n');
-  const summary = `### Claude review: ${serious} serious, ${review.findings.length - serious} minor\n\n${review.summary}\n\n${list}\n`;
+  const summary = `### Automated review: ${serious} serious, ${review.findings.length - serious} minor\n\n${review.summary}\n\n${list}\n`;
   return { ok: serious === 0, missing: false, summary, annotations };
 }
 
@@ -139,7 +159,7 @@ export function evaluateCiWaitRun(run, jobsData, head = '') {
       state: 'fail',
       runId: run.id,
       title: 'Deterministic CI failed',
-      message: `Fix ${details} before spending Claude review turns.`,
+      message: `Fix ${details} before spending automated review quota.`,
     };
   }
 

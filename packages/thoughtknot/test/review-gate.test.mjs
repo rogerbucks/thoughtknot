@@ -31,6 +31,7 @@ test('only ship releases, workflows, and guards wait automatically, and every en
   assert.equal(isRisky(['.github/workflows/ci.yml']), true, 'workflows wait for review');
   assert.equal(isRisky(['scripts/check-data-guard.mjs']), true, 'guards wait for review');
   assert.equal(isRisky(['scripts/code-scan.mjs']), true, 'code-scan gate waits for review');
+  assert.equal(isRisky(['scripts/gemini-review.mjs']), true, 'Gemini reviewer waits for review');
   assert.equal(isRisky(['scripts/review-gate.mjs']), true, 'the list is on the list');
   for (const entry of Object.values(RISKY).flat()) {
     const dir = path.join(ROOT, entry.endsWith('/') ? entry : path.dirname(entry));
@@ -46,6 +47,7 @@ test('a serious finding or a missing review fails; minor findings pass and are s
   const clean = readVerdict(review());
   assert.equal(clean.ok, true);
   assert.equal(clean.missing, false);
+  assert.match(clean.summary, /^### Automated review: 0 serious, 0 minor\n/);
   const minor = readVerdict(review(finding('minor')));
   assert.equal(minor.ok, true);
   assert.deepEqual(minor.annotations, ['::warning file=a.mjs,line=3::Breaks: a, b%0Aand c']);
@@ -56,6 +58,7 @@ test('a serious finding or a missing review fails; minor findings pass and are s
     const res = readVerdict(none);
     assert.equal(res.ok, false);
     assert.equal(res.missing, true);
+    assert.match(res.summary, /^### Automated review\n/);
   }
 });
 
@@ -116,6 +119,46 @@ test('quota exhaustion inspects only SDK result error fields and ignores untrust
   );
 });
 
+test('quota exhaustion handles Gemini status objects strictly for quota vs auth/invalid-key errors', () => {
+  const statusJson = (obj) => JSON.stringify({ type: 'gemini_review', ...obj });
+  assert.equal(isQuotaExhausted(statusJson({ ok: true, model: 'gemini-2.5-pro' })), false);
+  assert.equal(
+    isQuotaExhausted(
+      statusJson({
+        ok: false,
+        status: 429,
+        errorCode: 'RESOURCE_EXHAUSTED',
+        message: 'Quota exceeded for quota metric',
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    isQuotaExhausted(
+      statusJson({ ok: false, status: 503, errorCode: 'RESOURCE_EXHAUSTED', message: 'Rate limit reached' }),
+    ),
+    true,
+  );
+  assert.equal(
+    isQuotaExhausted(statusJson({ ok: false, status: 400, errorCode: 'API_KEY_INVALID', message: 'quota 429 spoof' })),
+    false,
+  );
+  assert.equal(
+    isQuotaExhausted(statusJson({ ok: false, status: 401, errorCode: 'MISSING_API_KEY', message: 'not configured' })),
+    false,
+  );
+  assert.equal(
+    isQuotaExhausted(
+      statusJson({ ok: false, status: 403, errorCode: 'PERMISSION_DENIED', message: 'RESOURCE_EXHAUSTED spoof' }),
+    ),
+    false,
+  );
+  assert.equal(
+    isQuotaExhausted(statusJson({ ok: false, status: 500, errorCode: 'UNAUTHENTICATED', message: 'quota exceeded' })),
+    false,
+  );
+});
+
 test('the command prints scope, verdict, and quota results', () => {
   const run = (arg, opts) =>
     spawnSync(process.execPath, [path.join(ROOT, 'scripts/review-gate.mjs'), arg], { encoding: 'utf8', ...opts });
@@ -137,6 +180,28 @@ test('the command prints scope, verdict, and quota results', () => {
     fs.writeFileSync(
       logFile,
       sdkLog({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['authentication_error'] }),
+    );
+    assert.equal(run('quota', { env: { ...env, EXECUTION_FILE: logFile } }).stdout.trim(), 'false');
+    fs.writeFileSync(
+      logFile,
+      JSON.stringify({
+        type: 'gemini_review',
+        ok: false,
+        status: 429,
+        errorCode: 'RESOURCE_EXHAUSTED',
+        message: 'Too many requests',
+      }),
+    );
+    assert.equal(run('quota', { env: { ...env, EXECUTION_FILE: logFile } }).stdout.trim(), 'true');
+    fs.writeFileSync(
+      logFile,
+      JSON.stringify({
+        type: 'gemini_review',
+        ok: false,
+        status: 401,
+        errorCode: 'MISSING_API_KEY',
+        message: 'GEMINI_API_KEY secret is not configured',
+      }),
     );
     assert.equal(run('quota', { env: { ...env, EXECUTION_FILE: logFile } }).stdout.trim(), 'false');
     const badWait = run('ci-wait', { env: { ...env, REPO: '', HEAD: '' } });
@@ -197,6 +262,7 @@ test('selectNewestCiRun and evaluateCiWaitRun classify pass, fail, cancelled-job
   );
   assert.equal(mixed.state, 'fail');
   assert.match(mixed.message, /test=timed_out/);
+  assert.match(mixed.message, /before spending automated review quota\./);
 
   const incomplete = evaluateCiWaitRun(
     { id: 25, status: 'completed', conclusion: 'failure' },
