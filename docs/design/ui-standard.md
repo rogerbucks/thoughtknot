@@ -47,8 +47,8 @@ offline or locked, uses the saving sign, which has a fixed place.
 - **Use a shared part, or extend it for everyone** (sections 2g and 3). A check refuses a home-made button, menu or window in
   a new screen file. A green check does not say that a part is pleasant to use, so a reviewer still looks.
 - **The door and the rules both check, on purpose.** Never merge the two, and never take one away because the other is there.
-- **Don't rename or move many files at once.** `scripts/review-gate.mjs` picks risky files by name, so a renamed one could miss
-  its review.
+- **Don't rename or move many files at once.** Large renames bury real changes in diffs and risk breaking import or test
+  paths.
 
 ### Efficiency
 
@@ -347,7 +347,7 @@ Use these before you make a new one. Older screens move over when they are next 
 
 `test/shared-parts.test.mjs` checks each **new** file in `web/`. It may not make a button, menu or window of its own, and not be
 longer than 385 lines. Files from before are not checked, so a fix there always passes. When a part falls short, extend it.
-A part that is really new gets a line in this table, and one under "shared parts" in `scripts/review-gate.mjs`. An exception
+A part that is really new gets a line in this table. An exception
 needs Roger's yes, and goes in the test with the number of its issue.
 
 **What each colour means.** It is the same on every screen, and never the only sign.
