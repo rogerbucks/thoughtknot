@@ -211,9 +211,10 @@ export const readPictures = (raw) => ({
   measures: readMeasures(raw.measures),
 });
 
-/** What a note keeps about them: the item in the middle, if any, how many steps to go, and whether the rest is hidden. */
+/** What a note keeps about them: the item in the middle, if any, how many steps to go, and whether the rest or the lines are hidden. */
 export const readLinked = (raw) => ({
   centre: typeof raw?.centre === 'string' && raw.centre !== '' ? raw.centre : null,
   far: raw?.far === 1 || raw?.far === 2 ? raw.far : 0,
   isHidden: raw?.isHidden === true,
+  ...(raw?.noLines === true ? { noLines: true } : {}),
 });

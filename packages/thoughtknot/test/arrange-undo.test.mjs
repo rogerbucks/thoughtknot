@@ -68,6 +68,7 @@ const ALSO = Object.freeze({
   // A box drawn on empty space selects. Shift and Space on an item does the same.
   'note-screen-band.js': ["key(' ', { shiftKey: true })"],
   'note-column.js': ["'col-wider'"],
+  'note-tab-drag.js': ["press('view-left')"],
   'note-screen-lines.js': ["'line-down'", "'line-automatic'"],
   // The playhead, a moment, an effect and a dot.
   'note-timeline-drag.js': [

@@ -1,10 +1,11 @@
 // How much room there is between the items of a note (#3398). It is one of the note's own options.
 
 import { isShownInWords } from './note-embed-line.js';
-import { holdBlocks } from './item-place.js';
-import { SIZED, keepSizes } from './item-size.js';
+import { canvasOf, holdBlocks } from './item-place.js';
+import { SIZED, keepSizes, placeAgain } from './item-size.js';
 import { followItems } from './kept-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { showsOthers } from './note-views.js';
 import { SPACE, optionsOf, setOptions } from './note-options.js';
 import { isMap, mapFor, spaceMap } from './note-screen-map.js';
 import { blocksOn } from './note-screen-map-ink.js';
@@ -29,7 +30,21 @@ const CHOICES = Object.freeze([
   [2.5, 'wide'],
 ]);
 
-const show = (body, space) => body.style.setProperty?.('--tk-space', String(space));
+/** Setting it makes the browser style everything in the note again, so only where it is another one (#3942). */
+const show = (body, space) => {
+  if (body.style.getPropertyValue?.('--tk-space') !== String(space))
+    body.style.setProperty?.('--tk-space', String(space));
+};
+
+/** Puts what moved on the open canvas in its place. Everything keeps its size and its space (#3962). */
+export function showMoved(ctx, { inks }) {
+  const root = frameOf(ctx.ui);
+  // Which items are under one drawing changes only with that.
+  if (inks.length > 0) holdBlocks(root, blocksOn(ctx, root));
+  // This draws what goes along with them too.
+  placeAgain(canvasOf(root));
+  ctx.screen?.zoom?.again();
+}
 
 /** Gives every note on the screen its own space, and every item its size. */
 export function showSizes(ctx) {
@@ -82,7 +97,7 @@ export function spaceRow(ctx, body, { note, key, button }) {
   );
   if (!frame || !SIZED.some((mode) => frame.classList.contains(`layout-${mode}`))) return;
   // On a map the places of the items change, and those are for the user to change.
-  if (frame.classList.contains('layout-spatial') && !ctx.userApi()) return;
+  if (frame.classList.contains('layout-spatial') && (!ctx.userApi() || showsOthers(ctx.local, note.id))) return;
   const { space } = optionsOf(ctx, note.id);
   const known = CHOICES.find(([value]) => value === space);
   const hint = known ? say(known[1]).toLowerCase() : `${Math.round(space * 100)}%`;

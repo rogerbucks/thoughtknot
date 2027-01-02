@@ -16,7 +16,6 @@
 }
 
 .tk-stage2-bar,
-.tk-override-bar,
 .tk-ink-controls {
   display: flex;
   flex-wrap: wrap;
@@ -26,17 +25,6 @@
   border-radius: 8px;
   background: rgba(30, 41, 59, 0.75);
   border: 1px solid rgba(148, 163, 184, 0.2);
-}
-
-.tk-override-bar.is-calm {
-  border-color: rgba(56, 189, 248, 0.5);
-  background: rgba(15, 23, 42, 0.9);
-}
-
-.tk-override-actions {
-  margin-inline-start: auto;
-  display: flex;
-  gap: 6px;
 }
 
 .tk-stage2-body {
@@ -339,8 +327,9 @@
   max-height: max(420px, var(--tk-slot-h, 110px));
 }
 
-/* Nothing opens under an item that is being dragged. */
-.is-dragging .layout-body-spatial > .tk-slot:not(.has-height, .is-fit):is(:hover, :focus-within) {
+/* Nothing opens under an item that is being dragged. Only what is under it is named, because a class on the whole screen
+   would style every item again (#3538). */
+.layout-body-spatial > .tk-slot.stays-shut:not(.has-height, .is-fit):is(:hover, :focus-within) {
   max-height: var(--tk-slot-h, 110px);
 }
 

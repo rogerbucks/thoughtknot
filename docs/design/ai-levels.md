@@ -88,7 +88,7 @@ As built with workspaces (#3553, step 6), for an AI that works through a connect
   history and exports. Each answer has the same fixed line, "Finance isn't included", whether or not something was left out. A
   finance record asked for by its id gets the answer for one that isn't there.
 - **It is done in the database, not in each tool.** The tools of such an AI get a connection of their own, where every table is
-  hidden behind a view without those rows (`src/leave-out-views.mjs`). A new table is empty there until it has a line in `ROWS`.
+  hidden behind a view without those rows (`src/leave-out-views.mjs`). A new table is empty there until it has a line in `ROWS` (`src/leave-out-rows.mjs`).
   What hangs on a finance record goes with it: comments, versions, drawings, links, parts that are in nothing else, and frozen
   copies that hold it.
 - **A change can't touch one.** The database refuses it on that connection. If the answer would still tell something of

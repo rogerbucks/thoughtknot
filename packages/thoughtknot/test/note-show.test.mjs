@@ -53,7 +53,7 @@ async function withMoments(t) {
 test('the note itself is not among what is hidden while it is presented', async (t) => {
   const fx = await withMoments(t);
   let at = fx.ws.inner().ui.scroll;
-  while (at.parentNode !== fx.hostEl) at = at.parentNode;
+  while (at.parentNode !== fx.ws.inner().hostEl) at = at.parentNode;
   const css = fs.readFileSync(new URL('../web/note-show.css', import.meta.url), 'utf8');
   const [, kept] = /\.tk-note-screen\.is-show\s*> :not\(([^)]*)\)/.exec(css);
   const names = kept.split(',').map((one) => one.trim().slice(1));
@@ -80,7 +80,7 @@ test('Moments shows the whole note, then plays from one moment to the next, by k
   assert.equal(fx.at(), '1 of 5');
   await fx.key('Escape');
   assert.equal(fx.ws.inner().show.isOn(), false);
-  assert.equal(fx.hostEl.classList.contains('is-show'), false);
+  assert.equal(fx.ws.inner().hostEl.classList.contains('is-show'), false);
   assert.equal(fx.all().filter((el) => el.classList.contains('is-show-dim')).length, 0);
 });
 

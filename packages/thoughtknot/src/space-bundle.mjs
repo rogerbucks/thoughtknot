@@ -17,7 +17,7 @@ const tools = (words) => new Set(words.split(' ').map((word) => `thoughtknot_${w
 export const NEW_SPACE_TOOLS = tools(
   'app_delete app_language app_restore app_save app_snapshot capture_reference cite_reference compose_page core_query core_request get get_derived ' +
     'link list list_action list_types make_table propose_container propose_note propose_page propose_placements ' +
-    'propose_record change_fastmail_key list_watchers run_watcher save_watcher search test_connection workback_plan workback_propose_steps',
+    'propose_record list_watchers run_watcher save_watcher search test_connection workback_plan workback_propose_steps',
 ).add('open_thoughtknot');
 /** These use the first workspace's files or backups, or belong to the whole app. */
 export const NOT_IN_NEW_SPACES = tools(

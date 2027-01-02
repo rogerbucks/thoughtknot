@@ -126,6 +126,9 @@ const say = wordsFor('layouts', {
   network: 'Network',
   networkHint: 'how all of it links',
   networkWords: 'graph connections relations relationships web links',
+  overview: 'Overview',
+  overviewHint: 'small pictures, from further away',
+  overviewWords: 'zoom out birds eye map thumbnails all at once',
   overlap: 'Overlap',
   overlapHint: 'what tags have in common',
   overlapWords: 'venn diagram circles common both shared tags',
@@ -155,6 +158,8 @@ const PICTURES = Object.freeze({
   calendar:
     '2,2,60,5,2,10,11,10,14,10,11,10,26,10,11,10,38,10,11,10,51,10,11,10,2,22,11,10,14,22,11,10,26,22,11,10,38,22,11,10,51,22,11,10,2,34,11,8,14,34,11,8',
   schedule: '2,4,24,7,14,14,20,7,24,24,26,7,40,34,20,7',
+  overview:
+    '2,2,36,18,6,6,8,10,16,6,8,10,26,6,8,10,42,2,20,18,46,6,12,10,2,24,60,18,6,28,10,10,20,28,10,10,34,28,10,10',
   spatial: '3,4,22,12,38,2,22,12,18,26,24,14,25,10,13,2,30,14,2,12',
   compare:
     '2,2,14,6,18,2,21,6,41,2,21,6,2,11,14,8,18,11,21,8,41,11,21,8,2,22,14,8,18,22,21,8,41,22,21,8,2,33,14,8,18,33,21,8,41,33,21,8',
@@ -175,8 +180,9 @@ const PICTURES = Object.freeze({
 /** The words of a layout are its name, what it looks like, and other words for it. One from a newer app shows as a list. */
 export const layoutName = (mode) => say(LAYOUTS.includes(mode) ? mode : 'flow');
 
-function picture(doc, id) {
-  const boxes = PICTURES[id].split(',');
+/** A small drawing of a layout. One from a newer app has that of a list. */
+export function layoutPicture(doc, id) {
+  const boxes = (PICTURES[id] ?? PICTURES.flow).split(',');
   const svg = doc.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'tk-lay-pic');
   svg.setAttribute('viewBox', '0 0 64 44');
@@ -269,7 +275,8 @@ const pickers = new WeakMap();
  * Fills the picker, and returns the place under it for what else belongs to the layout. `nodes` are the items of the
  * open note, and `choose` shows a layout.
  */
-export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
+/** `only` names the layouts to choose from, where not all of them fit. */
+export function renderLayoutPicker(ctx, body, { mode, nodes, choose, only = null }) {
   const { doc } = ctx;
   if (!pickers.has(body)) pickers.set(body, build(ctx, body));
   const picker = pickers.get(body);
@@ -282,7 +289,7 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
       const hint = whyOf(id) ?? say(`${id}Hint`);
       const tile = menuRow(doc, { key: `${key}-${id}`, label: say(id), hint, checked: mode === id, run });
       tile.classList.add('tk-lay-one');
-      tile.append(picture(doc, id));
+      tile.append(layoutPicture(doc, id));
       picker.first ??= run;
       box.append(tile);
     }
@@ -302,7 +309,8 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
       picker.kinds.append(menuRow(doc, { key: `kind-${kind ?? 'all'}`, label: say(kind ?? 'all'), checked, run }));
     }
     picker.list.textContent = '';
-    const suits = query || picker.kind ? [] : suggest(ctx, nodes);
+    picker.kinds.hidden = Boolean(only);
+    const suits = query || picker.kind || only ? [] : suggest(ctx, nodes);
     if (suits.length > 0) {
       const why = new Map(suits);
       picker.list.append(
@@ -313,7 +321,12 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
     const far = (one) => farFrom(one, query);
     const found = Object.entries(LAYOUT_KINDS)
       .filter(([kind]) => !picker.kind || picker.kind === kind)
-      .map(([kind, all]) => [kind, all.filter((one) => !query || fits(one, query)).sort((a, b) => far(a) - far(b))])
+      .map(([kind, all]) => [
+        kind,
+        all
+          .filter((one) => (!only || only.includes(one)) && (!query || fits(one, query)))
+          .sort((a, b) => far(a) - far(b)),
+      ])
       .filter(([, left]) => left.length > 0)
       .sort(([, [a]], [, [b]]) => far(a) - far(b));
     for (const [kind, left] of found) {

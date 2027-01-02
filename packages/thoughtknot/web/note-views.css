@@ -1,0 +1,238 @@
+/* The tabs of a note, one for each of its views (#3851). On a phone they are at the foot, above the bar. */
+.tk-views {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-bottom: 1px solid var(--tk-border);
+  background: var(--tk-card);
+}
+
+.tk-views[hidden],
+.tk-view[hidden],
+.tk-view-said[hidden],
+.tk-hidden-items[hidden],
+.tk-note-screen .tk-view-more[hidden],
+.is-show .tk-views {
+  display: none;
+}
+
+.tk-view-row {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 12px;
+  overflow: hidden;
+}
+
+.tk-view {
+  flex: none;
+  display: flex;
+  align-items: center;
+  max-width: min(300px, 70%);
+  border-bottom: 3px solid transparent;
+  touch-action: none;
+}
+
+.tk-view.is-open {
+  border-bottom-color: var(--tk-brand);
+}
+
+.tk-note-screen .tk-view-tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 10px;
+  color: var(--tk-muted);
+}
+
+.tk-view-tab .tk-nb-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tk-note-screen .is-open > .tk-view-tab {
+  background: none;
+  color: var(--tk-ink);
+  font-weight: 600;
+}
+
+.tk-view .tk-lay-pic,
+.tk-view-line .tk-lay-pic {
+  order: 0;
+  flex: none;
+  width: 22px;
+  height: 16px;
+}
+
+.tk-view.is-open .tk-lay-pic {
+  fill: var(--tk-brand);
+}
+
+.tk-view-emoji {
+  flex: none;
+  min-width: 22px;
+  font-size: 17px;
+  line-height: 1;
+  text-align: center;
+}
+
+/* The view was changed and not saved. A screen reader hears it in the name of the tab. */
+.tk-view-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tk-warn);
+}
+
+.tk-view-name {
+  width: 200px;
+  min-width: 0;
+  min-height: 36px;
+  margin-inline: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--tk-line);
+  border-radius: 8px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.tk-note-screen .tk-view-more,
+.tk-note-screen .tk-view-add {
+  flex: none;
+  color: var(--tk-muted);
+}
+
+.tk-view-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 20px;
+  border-top: 1px solid var(--tk-border);
+  font-size: 14px;
+}
+
+.tk-view-told {
+  margin-inline-end: 8px;
+}
+
+.tk-note-screen .tk-view-said .tk-nb {
+  min-height: 36px;
+  font-size: 14px;
+}
+
+.tk-view.is-dragged,
+.tk-view-line.is-dragged {
+  position: relative;
+  z-index: 5;
+  border-radius: 10px;
+  background: var(--tk-card);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.25);
+}
+
+.tk-view-line {
+  display: flex;
+  align-items: center;
+}
+
+.tk-view-grip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--tk-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.tk-view-signs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 2px;
+  padding: 4px;
+}
+
+.tk-note-screen .tk-view-signs .tk-nb {
+  padding: 0;
+  font-size: 20px;
+}
+
+.tk-view-other {
+  display: flex;
+  align-items: center;
+}
+
+.tk-view-other .tk-nm-input {
+  flex: 1;
+}
+
+.tk-hidden-items {
+  position: relative;
+  max-width: 900px;
+  margin: 8px 20px 24px;
+  border-top: 1px solid var(--tk-border);
+  background: var(--tk-base);
+}
+
+@container note-screen (min-width: 701px) {
+  /* A message stands under the tabs, and not over them. */
+  .tk-views:not([hidden]) ~ .tk-undo-toast {
+    top: calc(var(--note-bar, 60px) + 62px);
+  }
+}
+
+@container note-screen (max-width: 700px) {
+  .tk-views {
+    order: 8;
+    border-top: 1px solid var(--tk-border);
+    border-bottom: 0;
+  }
+
+  .tk-view-row {
+    padding: 0 6px;
+  }
+
+  .tk-view {
+    border-top: 3px solid transparent;
+    border-bottom: 0;
+  }
+
+  .tk-view.is-open {
+    border-top-color: var(--tk-brand);
+  }
+
+  /* The line is above the tabs, so that they stay where the thumb is. */
+  .tk-view-said {
+    order: -1;
+    padding: 4px 12px;
+    border-top: 0;
+    border-bottom: 1px solid var(--tk-border);
+  }
+
+  .tk-note-screen .tk-view-said .tk-nb {
+    min-height: 44px;
+  }
+
+  .tk-note-phone {
+    border-top: 0;
+  }
+
+  .has-item .tk-views,
+  .has-mark .tk-views,
+  .has-pens .tk-views {
+    display: none;
+  }
+}
+
+/* A swipe up on the bar, or down on the top of a panel, moves nothing else (#3851). */
+@media (pointer: coarse) {
+  .tk-note-phone,
+  .tk-nm-top {
+    touch-action: pinch-zoom;
+  }
+}

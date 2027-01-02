@@ -5,7 +5,7 @@ import { setOptions } from './note-options.js';
 import { sortRules } from './note-options-panel.js';
 import { menuHeading } from './note-screen-menus.js';
 import { openPanel } from './data-table-filter.js';
-import { MOST_SORTS, waysOf } from './data-table-model.js';
+import { MOST_SORTS, waysIn, waysOf } from './data-table-model.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataOrder', {
@@ -16,8 +16,8 @@ const say = wordsFor('dataOrder', {
 export const orderKey = ({ model, nth }) => `data-order-${model.id}|${nth}`;
 
 const changeSort = ({ ctx, model }, fn) =>
-  setOptions(ctx, model.id, () => ({
-    sort: fn(waysOf(ctx, model).sort).map(({ field, part, down }) => ({
+  setOptions(ctx, model.id, (kept) => ({
+    sort: fn(waysIn(model, kept).sort).map(({ field, part, down }) => ({
       ...{ field: field.id, part: part ?? null, down: down === true },
     })),
   }));
@@ -43,8 +43,13 @@ export function openOrder(view, button) {
     const change = (fn) => void changeSort(view, fn);
     body.append(
       ...sortRules(ctx, { rules: sort, fields, change, none: say('none'), most: MOST_SORTS }),
-      menuHeading(ctx.doc, say('group')),
-      ...groupRules(ctx, { now: group, fields, set: (next) => void setGroup(view, next) }),
+      // A board has its lanes in place of these.
+      ...(view.as
+        ? []
+        : [
+            menuHeading(ctx.doc, say('group')),
+            ...groupRules(ctx, { now: group, fields, set: (next) => void setGroup(view, next) }),
+          ]),
     );
   };
   openPanel(view, 'data-order', button, fill);

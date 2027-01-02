@@ -4,12 +4,10 @@
 // open note, `w` is how wide that was, and `layout` is the layout that a page had. When `free` is set it can change shape.
 
 import { openEdges } from './ink-edges.js';
-import { addLineTo } from './ink-line.js';
-import { stacked } from './ink-order.js';
 import { shiftOf, startOf } from './ink-on-items.js';
+import { changePicture, picture } from './ink-picture.js';
 import { canvasOf, reachOnMap, roomBefore, scaleOn, whenPlaced } from './item-place.js';
 
-const SVG = 'http://www.w3.org/2000/svg';
 const { min, max, hypot } = Math;
 /** Words smaller than this, in pixels, can't be read. What would make them smaller scrolls sideways instead. */
 const READABLE = 12;
@@ -57,7 +55,11 @@ function under(points, items) {
     const [x, y] = [(left + right) / 2, (top + bottom) / 2];
     return x > size.left && x < size.right && y > size.top && y < size.bottom;
   };
+  // Most items are nowhere near it, and a line can have hundreds of points.
+  const isNear = ({ left, right, top, bottom }) =>
+    left < size.right && right > size.left && top < size.bottom && bottom > size.top;
   return items
+    .filter(({ at }) => isNear(at))
     .map((item) => ({ item, long: lengthIn(points, item.at), isRound: isRound(item.at) }))
     .filter(({ long, isRound: is }) => is || long >= SLIP);
 }
@@ -147,25 +149,6 @@ function leastOf(el) {
 const held = new WeakMap();
 let watcher = null;
 
-const pointsOf = (points, by, left, top) =>
-  points.map(([x, y]) => `${(x * by.width - left).toFixed(1)},${(y * by.height - top).toFixed(1)}`).join(' ');
-
-/** The lines of all drawings on `el`, in its own pixels. */
-function picture(el, drawings, { left, top, size: now, shifts }) {
-  const doc = el.ownerDocument;
-  const svg = doc.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'tk-kept-ink');
-  svg.setAttribute('aria-hidden', 'true');
-  for (const { i, line: own, nth } of stacked(drawings)) {
-    const { id: part, points, size, place: _place, ...looks } = own;
-    const { id, isFree } = drawings[i];
-    const [dx, dy] = shifts[i];
-    const line = addLineTo(svg, { ...looks, points: pointsOf(points, isFree ? now : size, left - dx, top - dy) });
-    Object.assign(line.dataset, { drawing: id, line: part, ...(nth === undefined ? {} : { nth }) });
-  }
-  return svg;
-}
-
 /** What is wider than its room scrolls, which cuts off what is below it. So it is as high as its lowest line. */
 function showWhole({ el, w, room, least, drawings }, shifts) {
   const slot = el.parentElement;
@@ -210,13 +193,13 @@ function measure(one) {
 }
 
 /** Whether a line goes over the edge of what it is on, and not only by the width of the pen. */
-const goesOver = ({ one: { el, drawings }, left, top, size, shifts }) =>
+const goesOver = ({ one: { drawings }, left, top, size, shifts }) =>
   drawings.some(({ lines, isFree }, i) =>
     lines.some(({ points, size: own }) => {
       const at = around(points);
       const by = isFree ? size : own;
       const [x, y] = [shifts[i][0] - left, shifts[i][1] - top];
-      const [w, h] = [el.offsetWidth, el.offsetHeight];
+      const { width: w, height: h } = size;
       return at.left * by.width + x < -2 || at.right * by.width + x > w || at.top * by.height + y < -2 || at.bottom * by.height + y > h; // prettier-ignore
     }),
   );
@@ -227,13 +210,13 @@ const goesOver = ({ one: { el, drawings }, left, top, size, shifts }) =>
  */
 function cutWhenShut({ one: { el, drawings, svg }, top, size, shifts }) {
   const isShut = el.classList.contains('is-folded') || Boolean(el.parentElement?.classList.contains('is-mini'));
-  const isFar = drawings.some(({ lines, isFree }, i) =>
+  // With the height from before the drawing was added, or the page would be laid out again for it.
+  const isFar = ({ lines, isFree }, i) =>
     lines.some(
       ({ points, size: own }) =>
-        around(points).bottom * (isFree ? size : own).height + shifts[i][1] - top > el.offsetHeight + ROUND,
-    ),
-  );
-  svg?.classList.toggle('is-cut', isShut && isFar);
+        around(points).bottom * (isFree ? size : own).height + shifts[i][1] - top > size.height + ROUND,
+    );
+  svg?.classList.toggle('is-cut', isShut && drawings.some(isFar));
 }
 
 /** A canvas has no edge for drawings either. True when it had to move for one on the left of its start or above it. */
@@ -294,10 +277,13 @@ function draw(all) {
     // Its room can be another one while the drawing itself stays the same.
     if (one.w && (!isSame || moved.some((other) => other.one === one))) showWhole(one, at.shifts);
     if (isSame) continue;
+    one.key = key;
+    one.times = (one.times ?? 0) + 1;
+    if (one.svg && changePicture(one.svg, one.drawings, at)) continue;
     const next = picture(one.el, one.drawings, at);
     one.svg?.remove();
     one.el.append(next);
-    Object.assign(one, { key, svg: next });
+    one.svg = next;
   }
   for (const at of measured) cutWhenShut(at);
   openEdges(measured.map((at) => ({ one: at.one, isOver: goesOver(at) })));
@@ -305,9 +291,9 @@ function draw(all) {
 
 /** Draws them again, and says so where something changed. */
 function redraw(all) {
-  const was = all.map(({ svg }) => svg);
+  const was = all.map(({ times }) => times);
   draw(all);
-  all.forEach((one, i) => one.svg !== was[i] && one.again?.());
+  all.forEach((one, i) => one.times !== was[i] && one.again?.());
 }
 
 /**
@@ -330,8 +316,10 @@ export function drawKeptInk(all, again = null) {
   for (const one of its) one.again = again;
   // What is in an item can get higher while the item doesn't. Then it scrolls, and has to cut off again.
   for (const one of its)
-    for (const type of one.el.classList.contains('is-root') ? [] : GROWS)
-      one.el.addEventListener?.(type, () => one.opened?.length > 0 && redraw([one]), true);
+    if (!one.el.classList.contains('is-root')) {
+      one.grew = () => one.opened?.length > 0 && redraw([one]);
+      for (const type of GROWS) one.el.addEventListener?.(type, one.grew, true);
+    }
   for (const one of its) {
     // What it is in says how much room there is, and the item itself how high it is.
     const watched = one.w ? one.el.parentElement : one.el;
@@ -344,6 +332,32 @@ export function drawKeptInk(all, again = null) {
       // On a map one can grow, and push others away, while the note keeps its size.
       whenPlaced(one.el, () => redraw([one]));
     }
+  }
+}
+
+/**
+ * Takes over what is stored now of these drawings on a canvas, which are drawn there once its items have their places.
+ * False when the canvas does not show all of them yet, and then they have to be drawn from the start.
+ */
+export function changeKept(el, drawings) {
+  const one = held.get(el);
+  const isIn = ({ id, on }) => one.drawings.some((was) => was.id === id && Boolean(was.on) === Boolean(on));
+  if (one?.el !== el || !one.svg || one.w || !canvasOf(el) || !drawings.every(isIn)) return false;
+  one.drawings = one.drawings.map((was) => drawings.find(({ id }) => id === was.id) ?? was);
+  // They can be as far from their start as they were.
+  one.key = null;
+  return true;
+}
+
+/** Takes away what is drawn on one element, to draw it from what is stored now. */
+export function dropKept(el) {
+  for (const key of [el, el.parentElement]) {
+    const one = held.get(key);
+    if (one?.el !== el) continue;
+    openEdges([{ one, isOver: false }]);
+    one.svg?.remove();
+    if (one.grew) for (const type of GROWS) el.removeEventListener?.(type, one.grew, true);
+    held.delete(key);
   }
 }
 

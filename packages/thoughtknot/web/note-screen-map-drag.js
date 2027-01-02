@@ -2,11 +2,14 @@
 // shows what they lined up with. With Ctrl or Command held there are no magnets.
 
 import { boxAt, freeSpots, pullTo } from './item-map.js';
-import { leftOutOn, spotOf } from './item-place.js';
+import { isOnItsWay, leftOutOn, showAt, showBack, spotOf } from './item-place.js';
 import { turnedAround } from './item-turn.js';
 import { optionsOf } from './note-options.js';
+import { showsOthers } from './note-views.js';
 import { bodyOf, boxOn, idIn, isMap, keyOf, moveOnMap, movingOn } from './note-screen-map.js';
 import { alongWith } from './note-screen-map-ink.js';
+import { showWaiting } from './note-screen-hold.js';
+import { linesAlong } from './note-screen-lines.js';
 import { mk } from './note-screen-menus.js';
 import { dropOn } from './note-screen-move.js';
 import { canTakeItems } from './note-screen-used.js';
@@ -23,6 +26,14 @@ export const NEAR = 6;
 /** Where several items go that were not on a map before: each a little further than the last. */
 const STAGGER = 28;
 const { max, min, round } = Math;
+
+/** After the next picture on the screen, or a little later in a window that is not seen. Saving takes longer than that. */
+const painted = () =>
+  new Promise((go) => {
+    if (!globalThis.requestAnimationFrame) return void go();
+    setTimeout(go, 50);
+    requestAnimationFrame(() => setTimeout(go, 0));
+  });
 
 /** The map under the pointer that an item can be put on. What is under it can be one of the items there. */
 function mapUnder(ctx, what, under) {
@@ -41,7 +52,7 @@ function mapUnder(ctx, what, under) {
     else if (found && ids.includes(nodeId)) return null;
   }
   const note = found && ctx.local.nodes.find((n) => n.id === found.dataset.nodeId);
-  const body = note && !turnedAround(found) && bodyOf(found);
+  const body = note && !showsOthers(ctx.local, note.id) && !turnedAround(found) && bodyOf(found);
   return body && (note.id === what.from || canTakeItems(ctx, note)) ? { note, body } : null;
 }
 
@@ -60,7 +71,10 @@ function startOf(ctx, what, { note, body }, el) {
   const lead = found.moving.find((slot) => slot.contains(el));
   // The magnets don't pull to what a filter leaves out, because nobody can see why.
   const seen = found.others.filter((box) => !box.isLeftOut);
-  return lead ? { ...found, seen, boxes: found.moving.map(spotOf), lead: spotOf(lead), key: keyOf(lead) } : null;
+  const isLate = found.moving.some(isOnItsWay);
+  return lead
+    ? { ...found, isOnItsWay: isLate, seen, boxes: found.moving.map(spotOf), lead: spotOf(lead), key: keyOf(lead) }
+    : null;
 }
 
 /** What letting go on a map does, with the lines to show and where the item would be on the screen. */
@@ -96,10 +110,31 @@ export function dropOnMap(ctx, what, drag, under) {
     what.nodes.map((n) => n.id),
     known.moving.map(idIn),
   );
+  // One that was still on its way from here to another place when it was picked up has to be saved here again.
+  const stays = isSame && dx === 0 && dy === 0 && !known.isOnItsWay;
   const choice = isSame
     ? {
         say: words(also ? 'moveHereAlso' : 'moveHere', { also }),
-        run: () => moveOnMap(ctx, what, spotsNow),
+        run: async () => {
+          try {
+            await painted();
+            // The drop before this one can have been saved while this one was held, and then the items have other versions.
+            showWaiting(ctx);
+            await moveOnMap(ctx, what, spotsNow);
+          } finally {
+            showBack(known.moving);
+            ctx.ui.itemBar.style.visibility = '';
+            linesAlong(ctx, null);
+          }
+        },
+        /** It is there at once, and not only when it is saved and read again. */
+        show() {
+          const to = spotsNow(known.moving, others);
+          known.moving.forEach((slot, i) => showAt(slot, { l: round(to[i].l), t: round(to[i].t) }));
+          // Its bar comes back when it has been placed.
+          ctx.ui.itemBar.style.visibility = 'hidden';
+          return new Map(known.moving.map((slot, i) => [idIn(slot), to[i]]));
+        },
       }
     : dropOn(ctx, what, note, drag.alt, () => ({
         at: Object.fromEntries(
@@ -110,9 +145,10 @@ export function dropOnMap(ctx, what, drag, under) {
   const moved = isSame ? new Map(known.moving.map((slot, i) => [idIn(slot), wanted[i]])) : null;
   const shown = [at.left + (lead.l + dx) * zoom, at.top + (lead.t + dy) * zoom];
   return {
-    choice: isSame && dx === 0 && dy === 0 ? { ...choice, run: () => {} } : choice,
+    // Back in its own place nothing is saved or drawn again, so nothing may be shown as on its way either.
+    choice: stays ? { say: choice.say, run: () => {} } : choice,
     lines,
-    body,
+    at,
     shown,
     zoom,
     moved,
@@ -120,7 +156,7 @@ export function dropOnMap(ctx, what, drag, under) {
 }
 
 /** Shows the lines of the magnets over a map, or takes them away. */
-export function drawLines({ doc, hostEl }, drop) {
+export function drawLines({ doc, hostEl }, drop, host = hostEl.getBoundingClientRect()) {
   let box = hostEl.querySelector('.tk-map-lines');
   if (!drop?.lines.length) return void box?.remove();
   if (!box) {
@@ -128,8 +164,7 @@ export function drawLines({ doc, hostEl }, drop) {
     box.setAttribute('aria-hidden', 'true');
     hostEl.append(box);
   }
-  const [host, at] = [hostEl, drop.body].map((el) => el.getBoundingClientRect());
-  const { zoom } = drop;
+  const { zoom, at = drop.body.getBoundingClientRect() } = drop;
   box.textContent = '';
   for (const { from, to, kind } of drop.lines) {
     const line = mk(doc, 'span', `is-${kind}${from[1] === to[1] ? ' is-flat' : ''}`);

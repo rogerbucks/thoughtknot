@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { inOrder, moved } from '../web/note-options.js';
 import { NAME } from '../web/note-rules.js';
-import { openTable, settle } from './note-table-fixture.mjs';
+import { draftIn, openTable, settle } from './note-table-fixture.mjs';
 
 const heads = (fx) =>
   fx
@@ -37,7 +37,8 @@ test('a column is moved, hidden and brought back, and the settings stay beside t
   assert.ok(fx.isOpen('options'));
   await press(fx, `col-on-${fx.ids.Due}`);
   assert.deepEqual(heads(fx), ['Name', 'Cost', 'Owner', 'Checked', 'Due']);
-  assert.equal(stored(fx).length, 1);
+  assert.equal(stored(fx).length, 0, 'what is saved stays as it was');
+  assert.equal(draftIn(fx).columns.length, 4);
   assert.equal(fx.repo.getNode('jobs').rev, rev, 'the note itself is not changed');
   await fx.pressKey('z');
   await settle();
@@ -55,7 +56,8 @@ test('options that another window saved first are changed, and not hidden or ref
   assert.equal(more.length, 0);
   const now = JSON.parse(row.deltas_json);
   assert.deepEqual([now.zoom, now.widths], [deltas.zoom, deltas.widths]);
-  assert.equal(now.sort[0].field, fx.ids.Cost);
+  assert.equal(now.sort, undefined);
+  assert.equal(draftIn(fx).sort[0].field, fx.ids.Cost);
 });
 
 test('renaming a field breaks neither its column nor its sort', async (t) => {
@@ -102,10 +104,10 @@ test('items are sorted from the heading, turned round, and put back in their own
   await press(fx, 'sort-way-0');
   assert.deepEqual(rows(fx), ['gate', 'seeds']);
   await press(fx, `sort-by-${fx.ids.Cost}`);
-  assert.equal(JSON.parse(stored(fx)[0].deltas_json).sort.length, 2);
+  assert.equal(draftIn(fx).sort.length, 2);
   await press(fx, 'sort-off-0');
   await press(fx, 'sort-off-0');
-  assert.deepEqual(JSON.parse(stored(fx)[0].deltas_json).sort, []);
+  assert.equal(draftIn(fx), null, 'as it was saved, so there is no change left to keep');
 });
 
 test('a column is made wider from its panel and by its edge', async (t) => {
@@ -178,15 +180,15 @@ test('what a newer app keeps in the settings stays, and what can not be read is 
   const fx = await openTable(t);
   await fx.click(head(fx, 'name'));
   await press(fx, 'col-sort-0');
-  const [{ id }] = stored(fx);
+  const { id } = draftIn(fx);
   const put = (deltas) =>
     fx.db.db.prepare('UPDATE view_overrides SET deltas_json = ? WHERE id = ?').run(JSON.stringify(deltas), id);
-  put({ v: 9, later: 1, columns: 'x', widths: { name: 'wide' }, sort: [null, { field: 'gone' }] });
+  put({ v: 9, of: 'first', later: 1, columns: 'x', widths: { name: 'wide' }, sort: [null, { field: 'gone' }] });
   await fx.ws.load();
   await settle();
   assert.deepEqual(heads(fx), ['Name', 'Cost', 'Due', 'Owner', 'Checked']);
   await press(fx, 'col-sort-0');
-  const { v, later, sort } = JSON.parse(stored(fx)[0].deltas_json);
+  const { v, later, sort } = draftIn(fx);
   assert.deepEqual([v, later, sort.map((one) => one.field)], [9, 1, ['name']]);
 });
 
@@ -268,7 +270,7 @@ test('turning one sort off from its heading leaves the others', async (t) => {
   await press(fx, `sort-by-${fx.ids.Cost}`);
   await fx.click(head(fx, 'Cost'));
   await press(fx, 'col-sort-0');
-  const { sort } = JSON.parse(stored(fx)[0].deltas_json);
+  const { sort } = draftIn(fx);
   assert.deepEqual(
     sort.map((one) => one.field),
     [fx.ids.Due],

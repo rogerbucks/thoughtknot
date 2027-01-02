@@ -10,12 +10,15 @@ import { canMove, moveRows } from './note-screen-move.js';
 import { barButton, isMac, keepFocus, mk, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
 import { nameNewNote } from './note-new-button.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
-import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
+import { drawPicked, holderOf, placeOf, startPicking } from './note-screen-pick.js';
+import { isSaving } from './save-this.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices, ungroups } from './note-screen-remove.js';
 import { litPicked } from './note-links.js';
+import { litOverview } from './note-overview.js';
 import { followSizer, showSizer } from './note-screen-sizer.js';
-import { isGroup, markUsed } from './note-screen-used.js';
+import { isGroup } from './note-screen-used.js';
+import { markUsed } from './note-used-list.js';
 import { editRow } from './note-table.js';
 import { styleButtons } from './note-theme-panel.js';
 import { wordsFor } from './words.js';
@@ -62,11 +65,11 @@ function placeBar(ctx, el) {
  * Draws the bar of the selected item. The focus goes back to the button that had it. When that is gone, as after the
  * item is deleted, it goes to the item that is in its place now.
  */
-export function placeItemBar(ctx, screen) {
+export function placeItemBar(ctx, screen, { onlyMoved = false } = {}) {
   const { doc, ui, local } = ctx;
   const at = doc.activeElement;
   if (at && ui.itemBar.contains?.(at)) local.barKey = at.dataset?.k || '';
-  drawBar(ctx, screen);
+  drawBar(ctx, screen, onlyMoved);
   nameNewNote(ctx);
   // A long note is drawn in several steps, and the item may not be there yet.
   if (local.barKey === undefined || local.renderer?._queue?.length > 0) return;
@@ -100,12 +103,13 @@ function moveButton(ctx, screen, { node, place, from, inWords, el }) {
 }
 
 /** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
-function drawBar(ctx, screen) {
+function drawBar(ctx, screen, onlyMoved) {
   const { doc, ui, local, hostEl } = ctx;
-  ctx.drawMarks?.();
-  markUsed(ctx);
+  ctx.drawMarks?.({ onlyMoved });
+  if (!onlyMoved) markUsed(ctx);
   litPicked(ctx);
-  arrangeStops(ctx);
+  litOverview(ctx);
+  arrangeStops(ctx, { onlyMoved });
   const view = screen.lastView;
   const naming = local.nameNext;
   local.nameNext = null;
@@ -120,20 +124,23 @@ function drawBar(ctx, screen) {
   const el = node ? findShown(ctx, id) : null;
   ui.itemBar.textContent = '';
   ui.itemBar.hidden = !el;
+  ui.itemBar.style.visibility = '';
   hostEl.classList?.toggle('has-item', Boolean(el));
   if (!el || !view) return;
   el.classList.add('is-selected');
   // What is shown in the words of a note has no place among its items, also when it is one of those as well.
   const inWords = isShownInWords(el);
-  const placeIn = (note) =>
-    inWords ? null : local.placements.find((p) => !p.deleted_at && p.parent_id === note && p.child_id === id);
+  const placeIn = (note) => (inWords ? null : placeOf(local, note, id));
   // An item shown inside another note or a group is taken out of that one, not out of the open note.
   const holder = local.nodes.find((n) => n.id === holderOf(el) && n.id !== local.activeContainerId);
   const placement = holder ? null : placeIn(local.activeContainerId);
   const place = holder ? placeIn(holder.id) : placement;
   const pick = ctx.userApi() && place ? () => startPicking(ctx, place.parent_id, id) : null;
   const panel = { node, placement, place, from: holder, pick, eff: view.eff, run: screen.run, inWords };
-  screen.fill.item = () => keepFocus(doc, screen.body.item, () => renderItemPanel(ctx, screen.body.item, panel));
+  // What is typed to save the item under stays when the notes are read again.
+  screen.fill.item = () =>
+    isSaving(ctx, screen.body.item, id) ||
+    keepFocus(doc, screen.body.item, () => renderItemPanel(ctx, screen.body.item, panel));
   screen.fill.item();
   const choices = removeChoices(ctx, node, place);
   const word = deleteWord(local, node);

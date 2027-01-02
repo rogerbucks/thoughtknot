@@ -167,7 +167,7 @@ test('no number is kept, only what to work out', async (t) => {
   const fx = await openPivot(t);
   await fx.choose('how', 'average');
   await fx.press('Ana');
-  const rows = fx.db.db.prepare("SELECT * FROM view_overrides WHERE owner_id = 'app:options'").all();
+  const rows = fx.db.db.prepare("SELECT * FROM view_overrides WHERE owner_id = 'app:draft'").all();
   assert.equal(rows.length, 1);
   const kept = rows[0].deltas_json;
   assert.match(kept, /average/);

@@ -76,7 +76,7 @@ export function makeVault(t, { area = false } = {}) {
 export async function openRealScreen(
   t,
   at = 'garden',
-  { assistant = false, bridge = false, area = false, from = null, beside = null } = {},
+  { assistant = false, bridge = false, area = false, from = null, beside = null, scope = null, width = null } = {},
 ) {
   // `from` is another screen: its vault and browser, opened again. `beside` is a private vault, and what the app gives for it.
   const { db, repo, dir } = from ?? makeVault(t, { area });
@@ -86,7 +86,7 @@ export async function openRealScreen(
   const refreshed = [];
   /** `before` runs before each request, and throwing in it is a server that can't be reached. */
   /** `afterChange` runs once, after the next edit is saved and before the screen hears of it. */
-  const fx = { device: null, before: null, afterChange: null, after: null, zone: 'research' };
+  const fx = { device: null, before: null, afterChange: null, after: null, zone: 'research', scope };
   busy = new Set();
   /** The real routes, as the user or as an assistant. */
   const serve = (user) => {
@@ -116,7 +116,10 @@ export async function openRealScreen(
       // Throwing in it is an answer that gets lost on the way back.
       await fx.after?.(method);
       const answer = JSON.parse(text || '{}');
-      if (status >= 400) throw new Error(answer.error?.message || answer.message || String(answer.error));
+      if (status >= 400) {
+        const err = new Error(answer.error?.message || answer.message || String(answer.error));
+        throw Object.assign(err, { status, code: answer.code ?? answer.error?.code });
+      }
       return url.pathname.endsWith('/bin') ? { ...answer, backups: ['~/copies'] } : answer;
     };
     return async (...given) => {
@@ -142,6 +145,7 @@ export async function openRealScreen(
   // The window hears of a key before anything on the page does.
   Object.assign(doc.defaultView, { addEventListener: (type, fn) => (first.add(fn), (heard[type] ??= []).unshift(fn)) });
   const hostEl = doc.createElement('div');
+  if (width) hostEl.getBoundingClientRect = () => ({ left: 0, top: 0, width, height: 800 });
   hostEl.getClientRects = () => [{}];
   const inspectorEl = doc.createElement('div');
   const ws = createStage2Workspace({
@@ -149,6 +153,7 @@ export async function openRealScreen(
     hostEl,
     inspectorEl,
     getZone: () => fx.zone,
+    ...(scope === null ? {} : { getTopic: () => fx.scope, onAreaChange: (next) => ((fx.scope = next), ws.load()) }),
     // On the Antigravity app's own local page the ordinary door is the assistant's, and the user has one beside it.
     api: serve(!assistant && !bridge),
     host: {
@@ -167,9 +172,21 @@ export async function openRealScreen(
     await pause();
     await drawn();
   };
+  // The bar beside the notes is in the host too, and the notes have a part of it.
+  ws.inner().hostEl.getClientRects = () => hostEl.getClientRects();
+  if (width) ws.inner().hostEl.getBoundingClientRect = () => hostEl.getBoundingClientRect();
+  Object.defineProperty(ws.inner().hostEl, 'clientWidth', {
+    configurable: true,
+    get: () => hostEl.clientWidth,
+    set: (width) => {
+      hostEl.clientWidth = width;
+    },
+  });
   for (const name of ['load', 'focusContainer']) {
     const run = ws[name];
     ws[name] = async (...given) => {
+      // What a test changes in the vault itself shows, as after Show. With `fx.isOther` another window did it.
+      ws.inner().local.takesAll = !fx.isOther;
       await run(...given);
       await drawn();
     };

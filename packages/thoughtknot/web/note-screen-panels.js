@@ -1,6 +1,7 @@
 // What is inside the Layout, Options, More and item panels of the note screen (#3352).
 
 import { embedRows } from './note-embed-menu.js';
+import { TABLE_LAYOUTS } from './layout-list.js';
 import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { copyRow } from './note-copy.js';
@@ -28,12 +29,13 @@ import { researchRow } from './note-research.js';
 import { reviewRow } from './note-review.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { undoListRow } from './note-screen-undo-list.js';
-import { usedRow } from './note-screen-used.js';
+import { usedRow } from './note-used-list.js';
 import { openTimeline } from './note-timeline.js';
 import { groundRow } from './note-ground.js';
 import { themeRow } from './note-theme-panel.js';
 import { wayRows } from './note-way.js';
 import { isAllAreas } from './research-scope.js';
+import { saveRow } from './save-this.js';
 import { isOthers } from './other-records.js';
 import { createThing } from './note-screen-add.js';
 import { laneRows } from './note-lane-rows.js';
@@ -51,6 +53,7 @@ import { linesSwitch } from './note-screen-line-panel.js';
 import { tidyMap, tidyWays } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { quoted } from './common-words.js';
+import { placesShown, showsRows } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenPanels', {
@@ -105,15 +108,16 @@ export { layoutName };
 
 export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   const { doc, local } = ctx;
-  const inside = new Set(
-    local.placements.filter((p) => p.parent_id === activeNode.id && !p.deleted_at).map((p) => p.child_id),
-  );
+  const inside = new Set(placesShown(local, activeNode.id).map((p) => p.child_id));
   const more = renderLayoutPicker(ctx, body, {
     mode: eff.layout_mode,
+    only: showsRows(ctx, activeNode) ? TABLE_LAYOUTS : null,
     nodes: local.nodes.filter((node) => inside.has(node.id)),
     choose: (mode) => pickLayout(ctx, mode),
   });
   more.textContent = '';
+  // What a table shows is chosen above its rows.
+  if (showsRows(ctx, activeNode)) return;
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
   if (isMeasured(eff.layout_mode)) measureRows(ctx, more, activeNode, eff.layout_mode);
   if (eff.layout_mode === 'compare') compareRows(ctx, more, activeNode);
@@ -153,7 +157,7 @@ export function renderLookSection(ctx, body, { eff }) {
           key: `look-${value}`,
           label,
           checked: eff[field] === value,
-          run: () => ctx.applyTemporaryOverride({ [field]: value }),
+          run: () => void ctx.changeLook({ [field]: value }),
         }),
       );
     }
@@ -217,6 +221,7 @@ function historyRows(ctx, body, { node, target, run }) {
 
 export function renderMoreTop(ctx, body, view) {
   const { doc, local } = ctx;
+  ctx.screen.isMoreOld = false;
   const { run, activeNode, nav, commands } = view;
   body.textContent = '';
   const toggle = (key, label, checked, fn, hint = null) =>
@@ -353,10 +358,8 @@ export function renderItemPanel(
       }),
     );
   }
-  if (pick) {
-    const hint = say('thenPressOthers');
-    body.appendChild(menuRow(doc, { key: 'item-pick', label: say('select'), hint, run: () => run(pick) }));
-  }
+  const others = { label: say('select'), hint: say('thenPressOthers'), run: () => run(pick) };
+  if (pick) body.append(menuRow(doc, { key: 'item-pick', ...others }));
   reasonRow(ctx, body, { node, key: 'item-reason' });
   const remarks = commentsRow(ctx, node, 'item-comments');
   if (remarks) body.appendChild(menuRow(doc, remarks));
@@ -364,6 +367,7 @@ export function renderItemPanel(
   shapeRow(ctx, body, { node, as: 'card', key: 'item-shape', run });
   remindRow(ctx, body, { node, key: 'item-remind', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
+  saveRow(ctx, body, { node, from: ctx.local.activeContainerId });
   linkRow(ctx, body, { node, key: 'item-link', run });
   // A frozen place saves what it shows.
   const kept = inWords ? ctx.ui.treeHost.querySelector?.('.is-selected')?.parentElement?.dataset.embedKept : null;

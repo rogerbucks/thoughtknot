@@ -17,7 +17,8 @@ import { compactRevisions, logRevision } from '../src/core-revisions.mjs';
 import { listDrafts, putDraft } from '../src/kept-drafts.mjs';
 import { addReminder, listReminders } from '../src/reminders.mjs';
 import { answerWithout } from '../src/leave-out.mjs';
-import { ROWS, guardChanges, hideBehindViews } from '../src/leave-out-views.mjs';
+import { ROWS } from '../src/leave-out-rows.mjs';
+import { guardChanges, hideBehindViews } from '../src/leave-out-views.mjs';
 import { needsWithoutTables } from '../src/only-for-user.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { resolveMcpScope } from '../src/mcp-scope.mjs';
@@ -581,4 +582,25 @@ test('where a change is does not name what is left out', () => {
   assert.equal(placeToTell(db, path), 'deltas_json.links.past');
   assert.equal(placeToTell(db, 'links.lease.v1.at.lease.v1'), 'links');
   assert.equal(placeToTell(db, 'deltas_json.zoom'), 'deltas_json.zoom');
+});
+
+test('settings sent as a text with spaces in it are checked like any other', async (t) => {
+  const { repo, researchDb, call } = start(t);
+  repo.createNode({ id: 'page', role: 'container', kind: 'items', title: 'Page', topic: 'garden' });
+  const made = { target_container_id: 'page', owner_id: 'app:options', deltas_json: { zoom: 1 } };
+  const { id } = repo.createViewOverride(made, HUMAN);
+  const texts = [
+    '{"unwanted":["lease"]}',
+    '{ "unwanted": [ "lease" ] }',
+    '  {"unwanted":["lease"]}',
+    '{ "links": { "past": { "lease|page": [[1, 2]] } } }',
+    '{"content_json":["lease"]}',
+  ];
+  for (const deltas_json of texts) {
+    const body = { expected_rev: 1, patch: { deltas_json } };
+    const { text } = await call('thoughtknot_core_request', { method: 'PATCH', path: `/view-overrides/${id}`, body });
+    assert.match(text, /nothing here that you can change/, deltas_json);
+  }
+  const saved = researchDb.db.prepare('SELECT deltas_json FROM view_overrides WHERE id = ?').pluck().get(id);
+  assert.deepEqual(JSON.parse(saved), { zoom: 1 });
 });

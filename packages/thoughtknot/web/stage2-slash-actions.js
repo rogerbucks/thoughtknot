@@ -4,7 +4,8 @@ import { placeAll, viewKeptFor } from './all-notes.js';
 import { pickLayout } from './note-layout-keep.js';
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
-import { addOthers, areaOfOthers, recordKind } from './other-records.js';
+import { showsOthers, showsRows } from './note-views.js';
+import { addOthers, areaOfOthers, isOthers, recordKind } from './other-records.js';
 import { ALL_AREAS, hasNoArea, isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { allResearch, newTitle } from './common-words.js';
@@ -139,8 +140,13 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
   if (local.pendingFocusContainerId) {
     const targetId = local.pendingFocusContainerId;
     local.pendingFocusContainerId = null;
+    const own = local.pendingStart;
+    local.pendingStart = null;
     const target = local.nodes.find((x) => x && x.id === targetId && !x.deleted_at);
-    local.cannotOpen = !target;
+    // The list of the other records of a topic is no note that is stored.
+    const isList = isOthers(targetId) && local.nodes.some((x) => x.id === areaOfOthers(targetId) && !x.deleted_at);
+    local.cannotOpen = !target && !isList;
+    if (isList) local.activeContainerId = targetId;
     if (target) {
       local.activeContainerId = target.id;
       local.activeOverride = null;
@@ -150,6 +156,8 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
       const underArea = target.kind !== 'grouping' && (isAllAreas(local.rootNodeId) || isMirroredTopicNode(root));
       if ((!hasParentPlc && !underArea) || !local.rootNodeId) local.rootNodeId = target.id;
     }
+    // Back to a note of another topic returns to the same place in it, with the view that was tried there.
+    if (own && !local.cannotOpen) Object.assign(local, { returnTop: own.top, activeOverride: own.view });
   }
 }
 
@@ -274,15 +282,20 @@ export function buildScopedMaps(local, nodesById, placementsByParent) {
 }
 
 function findRealPlacement(local, parentId, childId) {
-  if (!parentId || !childId) return null;
+  if (!parentId || !childId || showsOthers(local, parentId)) return null;
   return (
     (local.placements || []).find((p) => !p.deleted_at && p.parent_id === parentId && p.child_id === childId) || null
   );
 }
 
-/** The note that something new goes in: the open one, or `into`. */
-export function whereToAdd(local, into = null) {
-  const opened = into || local.activeContainerId || local.rootNodeId;
+/** The note that something new goes in: the open one, or `into`. With `isSet` that was worked out before, and it stays. */
+export function whereToAdd(local, into = null, isSet = false) {
+  // A view that shows the items of another note takes a new one in there (#3841).
+  const { activeContainerId: open } = local;
+  const wanted = into || open || local.rootNodeId;
+  // The rows of a data table take no items, so there it goes in the note itself.
+  const isElsewhere = !isSet && wanted === open && showsOthers(local, wanted) && !showsRows({ local }, { id: wanted });
+  const opened = isElsewhere ? local.dataFrom.id : wanted;
   const openId = areaOfOthers(opened) ?? opened;
   // All research holds nothing itself, so what is added there goes in General.
   const general = (n) => !n.deleted_at && isMirroredTopicNode(n) && isWorkspaceMainTopic(n);
@@ -295,7 +308,7 @@ export function whereToAdd(local, into = null) {
  */
 async function createSlashNode(ctx, action, role, { title = null, tabOrder = false } = {}) {
   const { local, api, coreBase, setStatus, loadStage } = ctx;
-  const activeContainer = whereToAdd(local, action.into);
+  const activeContainer = whereToAdd(local, action.into, action.isSet);
   const activeContainerId = activeContainer?.id;
   const kind = String(action.kind || 'note');
   const nodeTitle = title || newTitle(kind);
@@ -356,7 +369,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
 
 /** Builds the full action handler map for Stage 2 slash commands. */
 export function createSlashHandlers(ctx, applyAutoLayout) {
-  const { local, api, coreBase, setStatus, loadStage, renderStage, applyTemporaryOverride, toggleCalmMode } = ctx;
+  const { local, api, coreBase, setStatus, loadStage, renderStage, toggleCalmMode } = ctx;
   const activeNode = () => local.nodes.find((n) => n.id === (local.selectedNodeId || local.activeContainerId));
   // Some jobs are the user's alone, and an assistant's window has no way to ask for them.
   const asUser = (url, opts) => {
@@ -366,8 +379,8 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
   };
   return {
     set_layout: (a) => pickLayout(ctx, a.layout_mode),
-    set_chrome: (a) => applyTemporaryOverride({ chrome: a.chrome }),
-    set_nesting: (a) => applyTemporaryOverride({ nesting_style: a.nesting_style }),
+    set_chrome: (a) => ctx.changeLook({ chrome: a.chrome }),
+    set_nesting: (a) => ctx.changeLook({ nesting_style: a.nesting_style }),
     auto_layout: (a) => applyAutoLayout(ctx, a.kind),
     toggle_calm: () => toggleCalmMode(),
     toggle_ink: () => {

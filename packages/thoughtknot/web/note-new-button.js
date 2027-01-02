@@ -5,6 +5,7 @@ import { createThing } from './note-screen-add.js';
 import { barButton } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { canTakeItems } from './note-screen-used.js';
+import { showsOthers } from './note-views.js';
 import { quoted } from './common-words.js';
 import { findBy } from './list-index.js';
 import { whereToAdd } from './stage2-slash-actions.js';
@@ -51,25 +52,31 @@ function laneIn(ctx, note) {
   return group && setLane(ctx, note, group, BLANK)?.run ? group : null;
 }
 
+/** The note whose lanes a new note can go in: the open one, where that shows the items of this one. */
+const shownIn = ({ local }, { id }) =>
+  local.dataFrom?.id === id && showsOthers(local, local.activeContainerId) ? local.activeContainerId : id;
+
 const setLane = (ctx, note, group, node) => dropInLane(ctx, { from: note, nodes: [node], lane: '' }, { group }, true);
 
 const labelOf = (ctx) => {
   const place = newNotePlace(ctx);
   if (!place) return say('newNote');
-  const lane = laneIn(ctx, place.id);
+  const lane = laneIn(ctx, shownIn(ctx, place));
   return lane ? say('newInLane', { note: quoted(place), lane: lane.name }) : say('newIn', { note: quoted(place) });
 };
 
 async function makeNote(ctx) {
-  const into = newNotePlace(ctx)?.id;
-  const lane = into ? laneIn(ctx, into) : null;
+  const place = newNotePlace(ctx);
+  const into = place?.id;
+  const board = place ? shownIn(ctx, place) : null;
+  const lane = board ? laneIn(ctx, board) : null;
   let made = null;
   await createThing(ctx, 'create_element', { kind: 'note', into }, (id) => (made = id));
   if (!made) return;
   try {
     const node = lane && findBy(ctx.local.nodes, 'id', made)[0];
     if (node) {
-      await setLane(ctx, into, lane, node).run();
+      await setLane(ctx, board, lane, node).run();
       const { doc, hostEl } = ctx;
       showUndoToast({ doc, hostEl, message: say('addedInLane', { lane: lane.name }), onUndo: undoThis(ctx) });
     }
@@ -80,13 +87,15 @@ async function makeNote(ctx) {
   }
 }
 
+export const makeNewNote = (ctx, screen) => screen.run(() => makeNote(ctx));
+
 export const newNoteButton = (ctx, screen) =>
   barButton(ctx.doc, {
     key: 'new-note',
     label: labelOf(ctx),
     iconName: 'add',
     cls: 'tk-nb-round tk-nb-new',
-    run: () => void screen.run(() => makeNote(ctx)),
+    run: () => void makeNewNote(ctx, screen),
   });
 
 /** Another item or lane is chosen, so a new note can go somewhere else. */

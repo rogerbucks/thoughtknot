@@ -12,7 +12,7 @@ const BARE = /\btk:(?!hidden\b)([a-z]+(?:\/|%2f)[^)\s"\\<]*)/gi;
 const CUT = /\[Shown here: [a-z]*(?:\](?:\((?:t(?:k(?::[^)\s"\\…]*)?)?)?)?)?(?:…|\.\.\.|(?=\\*"))/g;
 
 const isReadable = (target, scope, store) => {
-  const [, id] = /^note\/([A-Za-z0-9_.:-]+)(?:\?as=[a-z]+)?$/.exec(target) ?? [];
+  const [, id] = /^note\/([A-Za-z0-9_.:-]+)(?:\?as=[a-z]+(?:&n=\d{1,3})?)?$/.exec(target) ?? [];
   return Boolean(id && lookupNodeMeta(store, id) && nodeRefInScope(id, scope, store));
 };
 

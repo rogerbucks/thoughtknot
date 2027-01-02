@@ -9,14 +9,14 @@ import path from 'node:path';
 import test from 'node:test';
 import { computeConfirmDigest, sha256Canonical } from '../src/core-repo-helpers.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
-import { listViewOverrides } from '../src/core-repo-crud.mjs';
+import { listViewOverrides } from '../src/user-views.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
 import { EnvKeyProvider, deriveSubkeys } from '../src/key-ring.mjs';
 import { applyMigrations, getLatestSchemaVersion, openEncryptedSqlite, openResearchDb } from '../src/sqlite-engine.mjs';
 import { listMigrations } from '../src/sqlite-migrations.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
-import { buildSaveMyViewPayload, buildUpdateDefaultPatch, resolveEffectiveView } from '../web/view-overrides.js';
+import { resolveEffectiveView } from '../web/view-overrides.js';
 import { DAY, dumpVault, fillVault, withFutureUpgrades } from './full-vault-fixture.mjs';
 
 const KNOWN = getLatestSchemaVersion();
@@ -222,13 +222,6 @@ test('layout settings from a newer app are not offered as a saved view, and stay
   assert.deepEqual(ids({ ownerId: 'app:layout-3' }), ['later-3']);
   // The note itself opens in its own layout, whatever rows exist.
   assert.equal(resolveEffectiveView(repo.getNode('everything')).layout_mode, 'grid');
-});
-
-test('saving a view or a default layout keeps settings and layout names this app does not know', () => {
-  const later = { id: 'v', name: 'Mine', layout_mode: 'mindmap', deltas_json: '{"centre":"plain","deep":{"a":[1]}}' };
-  assert.deepEqual(buildSaveMyViewPayload('c', later).deltas_json, { centre: 'plain', deep: { a: [1] } });
-  assert.equal(buildSaveMyViewPayload('c', later).layout_mode, 'mindmap');
-  assert.equal(buildUpdateDefaultPatch({ default_layout: 'mindmap' }, null).default_layout, 'mindmap');
 });
 
 test('saving a record keeps what this app does not know about, wherever it is stored', (t) => {

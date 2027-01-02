@@ -238,11 +238,11 @@ html[data-tk-access] .tk-ql-close {
   opacity: 1;
 }
 
-.stage2-wrap.is-focus-filtered {
+.tk-note-screen.is-focus-filtered {
   box-shadow: inset 0 0 0 3px rgba(245, 158, 11, 0.65);
 }
 
-.stage2-wrap.is-focus-peeking {
+.tk-note-screen.is-focus-peeking {
   box-shadow: inset 0 0 0 3px rgba(56, 189, 248, 0.65);
 }
 

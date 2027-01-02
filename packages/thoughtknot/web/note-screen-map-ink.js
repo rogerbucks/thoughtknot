@@ -1,8 +1,8 @@
 // Items that belong together because a drawing goes over all of them, such as a ring round two (#3398, #3436). They move
 // together in the layout they were drawn on, and the drawing with them, unless the user lets the items move freely.
 
-import { heldOf, itemsIn, shiftOf } from './ink-on-items.js';
-import { spotOf } from './item-place.js';
+import { canvasIn, heldOf, itemsIn, shiftOf } from './ink-on-items.js';
+import { canvasOf, spotOf } from './item-place.js';
 import { placeFor } from './item-size.js';
 import { onItems } from './kept-ink.js';
 import { frameOf, picturesOf } from './note-screen-pictures.js';
@@ -19,16 +19,41 @@ const say = wordsFor('noteScreenMapInk', {
 /** The points of a line that is stored as a part of what it was drawn on, in pixels. */
 const pointsOf = ({ points, size }, [dx, dy]) => points.map(([x, y]) => [x * size.width + dx, y * size.height + dy]);
 
-/** The drawings over two items or more of a note, each with those items. It looks at every line of every one of them. */
-export function ringsOn({ local, ui }, frame, layout) {
+/**
+ * The drawings over two items or more of a note, each with those items. For one that does not remember its items it looks
+ * at every line, so who needs only those that do says `remembered`.
+ */
+export function ringsOn(ctx, frame, layout, { remembered = false } = {}) {
+  const { edges, nodes, inkStrokes } = ctx.local;
+  const canvas = layout === 'spatial' ? canvasIn(frame) : null;
+  // Lists that were read again are others. Where a move changes rows in them, `takeMoved` lets go of all of this.
+  const of = [edges, nodes, inkStrokes, frame === frameOf(ctx.ui)];
+  const was = canvas?.found.get(remembered);
+  if (was && of.every((one, i) => one === was.of[i])) return was.rings;
+  const rings = findRings(ctx, frame, layout, remembered, canvas?.items);
+  canvas?.found.set(remembered, { of, rings });
+  return rings;
+}
+
+/** Works that out while nothing else happens, so that an item can be picked up at once. */
+export function readyRings(ctx) {
+  const wait = globalThis.requestIdleCallback ?? globalThis.window?.setTimeout;
+  wait?.(() => {
+    const frame = frameOf(ctx.ui);
+    if (frame?.isConnected && canvasOf(frame)) ringsOn(ctx, frame, 'spatial');
+  });
+}
+
+function findRings({ local, ui }, frame, layout, remembered, known) {
   const pictures = picturesOf(local, frame.dataset.nodeId).filter(({ kept }) => {
     if (kept.as !== 'page' || kept.layout !== layout || kept.free) return false;
+    if (remembered && !kept.on) return false;
     // It shows only on the open note. One from before it remembered its items goes along on a map alone, because only
     // there it can be moved with them.
     return frame === frameOf(ui) && (Boolean(kept.on) || layout === 'spatial');
   });
   if (pictures.length === 0) return { items: [], rings: [] };
-  const items = itemsIn(frame);
+  const items = known ?? itemsIn(frame);
   const rings = pictures
     .map(({ id, kept }) => {
       if (kept.on) return { id, isBehind: false, on: heldOf(kept.on, items) };
@@ -72,7 +97,7 @@ export function behindOn({ local, ui }, frame, restOf) {
   );
   // Inside another note the canvas starts at another height than they were drawn at, so what they are over is not known.
   if (older.length === 0 || frame !== frameOf(ui)) return [];
-  const items = itemsIn(frame).map((item) => {
+  const items = (canvasIn(frame)?.items ?? itemsIn(frame)).map((item) => {
     const [now, was] = [spotOf(item.slot), restOf(item.slot)];
     if (!now) return item;
     const [left, top] = [item.at.left + was.l - now.l, item.at.top + was.t - now.t];
@@ -88,7 +113,7 @@ export function behindOn({ local, ui }, frame, restOf) {
 
 /** The boxes on a map that make way together, because a drawing that remembers them goes over them. */
 export const blocksOn = (ctx, frame) =>
-  ringsOn(ctx, frame, 'spatial').rings.flatMap(({ isBehind, on }) => (isBehind ? [] : [on.map(({ slot }) => slot)]));
+  ringsOn(ctx, frame, 'spatial', { remembered: true }).rings.map(({ on }) => on.map(({ slot }) => slot));
 
 /** A sentence that says which other items go along, or none, because a drawing goes over all of them. */
 export function alongWith(ids, moving) {

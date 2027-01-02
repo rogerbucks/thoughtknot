@@ -25,6 +25,10 @@ import { markPictures } from './markdown-body.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { measuresOf } from './note-measures.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
+import { layoutHere, viewHere } from './note-embed-view.js';
+import { nameOf as viewName } from './note-view-jobs.js';
+import { goTo } from './side-bar-way.js';
+import { deltasOf, lookingLike } from './note-views.js';
 import { drawInk } from './note-embed-ink.js';
 import { renderPivot } from './note-pivot.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
@@ -83,6 +87,8 @@ const say = wordsFor('embed', {
   waiting: 'This is how it was on {when}. Later changes wait for you in the note itself.',
   waitingInside: 'This is how it was before newer changes. They wait for you in the notes themselves.',
   unseen: 'An assistant made this note. It shows here after you check it, in Review.',
+  ofView: '{title}: {view}',
+  openToChange: 'This is a saved view. Open it to change something.',
   noCopy: 'The dated copy that was shown here is gone. Its menu can show the note as it is now.',
 });
 
@@ -101,15 +107,16 @@ function drawLink(ctx, node) {
 
 const note = (ctx, text) => mk(ctx.doc, 'p', 'tk-embed-say', text);
 
-function drawCard(job) {
-  const { ctx, node, places, nodesById, callbacks, isLoaded } = job;
-  const { doc, local } = ctx;
-  if (node.kind === 'external_ref') return [renderExternalRefCard({ doc, node, callbacks })];
-  const { edges, inkStrokes } = local;
-  const body = renderUnifiedMultimediaBody({
-    ...{ doc, node, nodesById, edges, inkStrokes, callbacks },
+const drawWords = ({ ctx, node, nodesById, callbacks }) =>
+  renderUnifiedMultimediaBody({
+    ...{ doc: ctx.doc, node, nodesById, edges: ctx.local.edges, inkStrokes: ctx.local.inkStrokes, callbacks },
     activeZone: ctx.getZone(),
   });
+
+function drawCard(job) {
+  const { ctx, node, places, callbacks, isLoaded } = job;
+  if (node.kind === 'external_ref') return [renderExternalRefCard({ doc: ctx.doc, node, callbacks })];
+  const body = drawWords(job);
   if (!isLoaded) return [body, note(ctx, say('cut'))];
   return places.length > 0 ? [body, note(ctx, say('held', { count: places.length }))] : [body];
 }
@@ -226,6 +233,9 @@ const drawRowsAs =
     renderDataView(ctx, node, { as, nth: `in-${nth}`, isFixed, kept: got?.kept ?? null, drawChart }),
   ];
 
+/** An open data table in another layout than its own. */
+export const renderRowsAs = (ctx, node, as) => renderDataView(ctx, node, { as, drawChart });
+
 const DATA = { name: 'asData', iconName: 'table', draw: drawData };
 /** How a place shows a data table: itself, unless the line names one of the other views. */
 const dataAs = (as) => (DATA_VIEWS.includes(as) ? { ...VIEWS[as], draw: drawRowsAs(as) } : DATA);
@@ -243,14 +253,17 @@ function drawDate(ctx, el, node, { frozen_at: at, is_newer: isNewer, stays }) {
   return parts;
 }
 
-function drawHead(ctx, node, { iconName, left }) {
+function drawHead(ctx, node, { iconName, left, saved, run }) {
   const { doc } = ctx;
   const title = nameOf(node);
   const head = mk(doc, 'div', 'tk-embed-head tk-element-head');
   const open = { key: `embed-open-${node.id}`, label: say('open', { title }), iconName: 'open' };
-  head.append(icon(doc, iconName), mk(doc, 'span', 'tk-embed-title', title));
+  head.append(
+    icon(doc, iconName),
+    mk(doc, 'span', 'tk-embed-title', saved ? say('ofView', { title, view: viewName(saved) }) : title),
+  );
   if (left && left.left < left.all) head.append(mk(doc, 'span', 'tk-embed-left', say('left', left)));
-  head.append(barButton(doc, { ...open, run: () => ctx.openNote(node.id) }));
+  head.append(barButton(doc, { ...open, run }));
   return head;
 }
 
@@ -266,9 +279,12 @@ function colour(ctx, node, box, nodesById) {
 }
 
 /** The original in one view, as an item of its own, so it is chosen, changed and gone to like any other. */
-function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
-  const isFixed = Boolean(got) && !isLive(got);
+function drawOriginal(real, given, { el, as: asked, nth, nodesById: now, got, saved = null, hasWords = false }) {
+  const isFixed = Boolean(saved) || (Boolean(got) && !isLive(got));
   const ctx = isFixed ? screenOf(real, got) : real;
+  if (saved) ctx.local.noteOptions = lookingLike(real, given.id, deltasOf(real, given.id, { ...saved, draft: null }));
+  const as = saved ? layoutHere(saved.look.layout, got.items.length > 0) : asked;
+  const open = () => (saved ? goTo(real, given.id, { view: saved.id }) : ctx.openNote(given.id));
   const { doc, local } = ctx;
   const nodesById = isFixed ? new Map(local.nodes.map((n) => [n.id, n])) : now;
   const node = isFixed ? nodesById.get(given.id) : given;
@@ -288,8 +304,11 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
   const callbacks = makeTreeCallbacks(ctx, nodesById, node);
   ctx.selectItem = selectItem;
   if (isFixed) Object.assign(callbacks, { onSelect: selectItem, onPick: selectItem, onJumpToNode: selectItem });
-  const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded, isFixed, got });
-  const head = drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) });
+  const job = { ctx, node, places, nodesById, callbacks, nth, isLoaded, isFixed, got };
+  const shown = view.draw(job);
+  const words = hasWords && !own && view !== VIEWS.card ? drawWords(job) : null;
+  if (words?.children.length > 0) shown.unshift(words);
+  const head = drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id), saved, run: open });
   if (got?.state === 'frozen') head.lastChild.before(...drawDate(real, el, node, got));
   box.append(head, ...shown);
   colour(ctx, node, box, nodesById);
@@ -301,6 +320,7 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
     box.querySelector('[data-k="dates-add"]')?.remove();
     const since = got.baseline_at ? say('waiting', { when: dayOf(got.baseline_at) }) : say('waitingInside');
     if (got.is_waiting) box.append(note(ctx, since));
+    if (saved) box.append(note(ctx, say('openToChange')));
   }
   // A table and a pivot say it themselves.
   if (view !== VIEWS.table && view !== VIEWS.pivot && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
@@ -316,7 +336,7 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
   };
   box.ondblclick = (ev) => {
     ev.stopPropagation();
-    if (!ev.target?.closest?.('a, button, input, textarea, select')) ctx.openNote(node.id);
+    if (!ev.target?.closest?.('a, button, input, textarea, select')) open();
   };
   return box;
 }
@@ -372,7 +392,8 @@ function put(el, ...parts) {
 }
 
 /** What came after the rest of the screen gets its looks and sizes too. Those that come together are done at once. */
-function finishLate(ctx) {
+function finishLate({ wholeScreen, ...own }) {
+  const ctx = wholeScreen ?? own;
   const { local } = ctx;
   local.lateInWords ??= Promise.resolve().then(() => {
     local.lateInWords = null;
@@ -389,7 +410,8 @@ function finishLate(ctx) {
 function fill(run, el, nth) {
   const { ctx, within } = run;
   const { local } = ctx;
-  const { embedId: id, embedAs: as, embedKept: kept = null } = el.dataset;
+  const { embedId: id, embedAs: as, embedN: n, embedKept: kept = null } = el.dataset;
+  const noteId = el.closest('[data-words]')?.closest(ITEM)?.dataset.nodeId ?? within;
   run.nodesById ??= new Map(local.nodes.filter((n) => !n.deleted_at).map((n) => [n.id, n]));
   const { nodesById } = run;
   const show = (node, got = null) => {
@@ -397,7 +419,8 @@ function fill(run, el, nth) {
     const isLine = isInFixed(el) || around(el, within).has(id) || deepOf(el) >= MOST_DEEP || run.count >= MOST;
     if (isLine) return put(el, drawLink(ctx, node));
     run.count += 1;
-    put(el, drawOriginal(ctx, node, { el, as, nth, nodesById, got }));
+    const saved = got && noteId ? viewHere(ctx, { noteId, id, n: n ? Number(n) : 0 }) : null;
+    put(el, drawOriginal(ctx, node, { el, as, nth, nodesById, got, saved, hasWords: run.wordsIn === el }));
     for (const [i, inner] of el.querySelectorAll(PLACE).entries()) fill(run, inner, nth * 100 + i + 1);
   };
   /** Runs `take` with the answer, now when it is known and otherwise when it comes. */
@@ -477,9 +500,12 @@ export function drawInNotes(ctx) {
   showDocument(ctx);
 }
 
-/** The place for one line, filled, or null when the line is ordinary text. `within` is the note whose words they are. */
-export function drawEmbed(ctx, line, { within, nth = 90 } = {}) {
+/**
+ * The place for one line, filled, or null when the line is ordinary text. `within` is the note whose words they are.
+ * With `hasWords` the words of the note stand above its items, where a place has only the items.
+ */
+export function drawEmbed(ctx, line, { within, nth = 90, hasWords = false } = {}) {
   const el = embedPlace(ctx.doc, line);
-  if (el) fill({ ctx, within, count: 0 }, el, nth);
+  if (el) fill({ ctx, within, count: 0, wordsIn: hasWords ? el : null }, el, nth);
   return el;
 }

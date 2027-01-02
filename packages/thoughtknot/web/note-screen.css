@@ -139,7 +139,7 @@
 }
 
 /* Buttons */
-.tk-note-screen .tk-nb {
+:is(.tk-note-screen, .tk-side-frame) .tk-nb {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -157,9 +157,9 @@
   cursor: pointer;
 }
 
-.tk-note-screen .tk-nb:hover,
-.tk-note-screen .tk-nb[aria-expanded='true'],
-.tk-note-screen .tk-nb[aria-pressed='true'] {
+:is(.tk-note-screen, .tk-side-frame) .tk-nb:hover,
+:is(.tk-note-screen, .tk-side-frame) .tk-nb[aria-expanded='true'],
+:is(.tk-note-screen, .tk-side-frame) .tk-nb[aria-pressed='true'] {
   background: var(--tk-well);
 }
 
@@ -482,9 +482,10 @@
 }
 
 /* An item that is being dragged onto a note (#3369) */
-/* A hand says that the selected item can be moved. On its words the pointer still selects text. */
-.tk-note-screen.can-move:not(.is-dragging) .is-selected,
-.tk-note-screen.can-move:not(.is-dragging) .is-selected > :is(.tk-container-head, .tk-element-head) {
+/* A hand says that the selected item can be moved. On its words the pointer still selects text. While one is dragged the
+   screen itself has the pointer, so this need not say that. It would style the head of every item again (#3962). */
+.tk-note-screen.can-move .is-selected,
+.tk-note-screen.can-move .is-selected > :is(.tk-container-head, .tk-element-head) {
   cursor: grab;
 }
 
@@ -493,10 +494,14 @@
   touch-action: none;
 }
 
+/* The screen itself has the pointer then. What is in it must not take this over, or picking up one item styles all of
+   them again (#3538). That words are not selected meanwhile is seen to in note-screen-drag.js, for the same reason. */
 .tk-note-screen.is-dragging {
   cursor: grabbing;
-  user-select: none;
-  -webkit-user-select: none;
+}
+
+:where(.tk-note-screen > *) {
+  cursor: auto;
 }
 
 .is-dragging .tk-note-item {
@@ -1088,19 +1093,6 @@
   color: var(--tk-brand);
 }
 
-.tk-note-screen .tk-note-phone [data-k='p-pen'] .tk-i {
-  box-sizing: border-box;
-  width: 28px;
-  height: 28px;
-  margin-block: -3px;
-  padding: 2px;
-  border: 3px solid transparent;
-  border-radius: 50%;
-  background:
-    linear-gradient(var(--tk-card), var(--tk-card)) padding-box,
-    var(--tk-pen-ring) border-box;
-}
-
 .tk-note-screen .tk-nb-round[data-k='pen'][aria-pressed='true'] {
   background:
     linear-gradient(var(--tk-brand), var(--tk-brand)) padding-box,
@@ -1222,7 +1214,7 @@
   color: var(--tk-muted);
 }
 
-.tk-note-screen .tk-nm-row {
+:is(.tk-note-screen, .tk-side-frame) .tk-nm-row {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1239,16 +1231,16 @@
   cursor: pointer;
 }
 
-.tk-note-screen .tk-nm-row:hover:not(:disabled) {
+:is(.tk-note-screen, .tk-side-frame) .tk-nm-row:hover:not(:disabled) {
   background: var(--tk-well);
 }
 
-.tk-note-screen .tk-nm-row:disabled {
+:is(.tk-note-screen, .tk-side-frame) .tk-nm-row:disabled {
   opacity: 0.6;
   cursor: default;
 }
 
-.tk-note-screen .tk-nm-row.is-on {
+:is(.tk-note-screen, .tk-side-frame) .tk-nm-row.is-on {
   color: var(--tk-brand);
   font-weight: 600;
 }
@@ -1308,7 +1300,7 @@
   height: 16px;
 }
 
-.tk-note-screen .tk-nm-input {
+:is(.tk-note-screen, .tk-side-frame) .tk-nm-input {
   width: calc(100% - 8px);
   min-height: 44px;
   margin: 4px;
@@ -1321,8 +1313,8 @@
   font-size: 16px;
 }
 
-/* The filter, search, groupings and saved views keep their own controls. Inside a panel they lose their boxes. */
-.tk-nm :is(.tk-focus-ribbon, .tk-search-bar, .tk-groupings-bar, .tk-override-bar) {
+/* The filter, search and groupings keep their own controls. Inside a panel they lose their boxes. */
+.tk-nm :is(.tk-focus-ribbon, .tk-search-bar, .tk-groupings-bar) {
   position: static;
   margin: 0;
   padding: 4px;
@@ -1362,7 +1354,7 @@
   color: var(--tk-brand);
 }
 
-.tk-nm :is(.tk-focus-pill, .tk-focus-pill.is-filtered, .tk-search-count, .tk-pill-label, .tk-override-label) {
+.tk-nm :is(.tk-focus-pill, .tk-focus-pill.is-filtered, .tk-search-count, .tk-pill-label) {
   margin: 0;
   padding: 0;
   border: 0;
@@ -1431,11 +1423,11 @@
   }
 
   .tk-note-tools,
-  /* The buttons only show while there is a zoom to end. The others are in Tools. */
-  .tk-note-screen:not(.is-note-zoomed) .tk-note-zoom,
+  /* The buttons only show while there is a zoom to end, and in Overview. The others are in Tools. */
+  .tk-note-screen:not(.is-note-zoomed, .is-overview) .tk-note-zoom,
   .tk-note-zoom .tk-cnav-fs,
   .tk-note-zoom .tk-cnav-info,
-  .tk-note-floats,
+  .tk-note-floats > [data-k='search'],
   .tk-note-path,
   .tk-only-wide,
   .tk-minimap-host {
@@ -1454,9 +1446,19 @@
     margin-inline-start: auto;
   }
 
-  .tk-note-zoom {
-    inset-inline-start: 10px;
-    bottom: 84px;
+  /* It stands right above whatever is at the foot, as the pen and the + do. */
+  .tk-note-screen > .tk-note-zoom {
+    position: relative;
+    inset: auto;
+    order: 1;
+    display: flex;
+    flex: none;
+    align-self: flex-start;
+    align-items: flex-end;
+    height: 0;
+    margin: 0;
+    margin-inline-start: 10px;
+    bottom: 12px;
   }
 
   .tk-note-zoom .tk-cnav-btn {
@@ -1506,9 +1508,49 @@
     bottom: calc(var(--note-mark-bar, 74px) + 10px);
   }
 
-  .has-item .tk-note-phone,
-  .has-mark .tk-note-phone {
+  /* The pen and the + stand right above whatever is at the foot, and take no room themselves. */
+  .tk-note-screen > .tk-note-floats {
+    position: relative;
+    inset: auto;
+    order: 1;
+    flex: none;
+    align-self: flex-end;
+    align-items: flex-end;
+    height: 0;
+    margin: 0;
+    margin-inline-end: 12px;
+    bottom: 12px;
+  }
+
+  .tk-note-screen > .tk-timeline-host {
+    order: 2;
+  }
+
+  /* The foot is for one thing at a time: an item, a highlight, the pens or the words that are typed. */
+  :is(.has-item, .has-mark, .has-pens) > .tk-note-phone,
+  :is(.has-item, .has-mark) > .tk-note-floats,
+  .tk-note-screen:has(.tk-edit) > :is(.tk-note-phone, .tk-views, .tk-note-floats) {
     display: none;
+  }
+
+  .tk-nav-here {
+    margin: 0;
+    padding: 10px 14px;
+    font-weight: 650;
+  }
+
+  .tk-nav-here > small {
+    display: block;
+    color: var(--tk-muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .tk-nav-line {
+    width: 100%;
+    margin: 6px 0;
+    border: 0;
+    border-top: 1px solid var(--tk-border);
   }
 
   .tk-note-item {
@@ -1935,9 +1977,9 @@
   display: flex;
 }
 
-/* The areas stay where they are on the other screens, so that nothing at the top moves. */
+/* The side bar of the notes (#3851) stands where the list of topics is on the other screens, so that nothing at the top moves. */
 .is-note-screen .sidebar {
-  flex: 0 0 240px;
+  display: none;
 }
 
 .is-note-screen .stage {
@@ -1963,14 +2005,6 @@
   .is-note-screen {
     height: 100dvh;
     overflow: hidden;
-  }
-
-  .is-note-screen .sidebar {
-    display: none;
-  }
-
-  .is-note-screen .sidebar {
-    max-height: none;
   }
 
   .is-note-screen.is-note-details .inspector {

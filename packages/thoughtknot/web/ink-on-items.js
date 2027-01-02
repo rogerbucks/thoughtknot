@@ -1,7 +1,7 @@
 // A drawing over the items of a note remembers which items it is on and where they were (#3436). When those go somewhere
 // else, in any layout, the drawing goes along. What is stored of its lines stays as it was drawn.
 
-import { canvasOf, insetOf, roomBefore, spotOf } from './item-place.js';
+import { canvasOf, insetOf, roomBefore, spotOf, versionOf } from './item-place.js';
 import { placeFor } from './item-size.js';
 
 const ITEM = '[data-node-id]';
@@ -58,6 +58,48 @@ export const itemsIn = (root) =>
     const { x, y, w, h, corner } = at;
     return [{ ...named(el), at: { left: x, right: x + w, top: y, bottom: y + h, corner } }];
   });
+
+const known = new WeakMap();
+let times = 0;
+
+/** For when rows that were read are changed in place, because what was worked out from them can't tell. */
+export const forgetCanvases = () => void (times += 1);
+
+/** The same items where they are now, without looking for them again. Null when one of them is gone. */
+function movedOn(body, items) {
+  if (!items.every(({ el, slot }) => slot.parentElement === body && slot.contains?.(el) !== false && spotOf(slot)))
+    return null;
+  return items.map((item) => {
+    const spot = spotOf(item.slot);
+    if (spot === item.spot) return item;
+    const [left, top] = [item.at.left + spot.l - item.spot.l, item.at.top + spot.t - item.spot.t];
+    const [dx, dy] = insetOf(spot);
+    const [right, bottom] = [left + spot.r - spot.l, top + spot.b - spot.t];
+    return { ...item, spot, at: { left, right, top, bottom, corner: [left + dx, top + dy] } };
+  });
+}
+
+/**
+ * The items of a canvas as `itemsIn` gives them, and what else was worked out from them, in `found`. Both are kept until
+ * something got another place (#3962). Null where the page has to be measured, because not all items are on the canvas.
+ */
+export function canvasIn(root) {
+  const body = canvasOf(root);
+  if (!body) return null;
+  const now = [body, root.querySelectorAll(ITEM).length, ...startOf(root), ...roomBefore(body)];
+  const was = known.get(root);
+  const version = versionOf(body);
+  const isThere = was && now.every((n, i) => n === was.now[i]);
+  if (isThere && was.version === version && was.times === times) return was.canvas;
+  let items = isThere && was.canvas ? movedOn(body, was.canvas.items) : null;
+  if (!items) {
+    const isWhole = elementsIn(root).every((el) => spotOf(boxOn(el)));
+    items = isWhole ? itemsIn(root).map((item) => ({ ...item, spot: spotOf(item.slot) })) : null;
+  }
+  const canvas = items && { items, found: new Map() };
+  known.set(root, { now, version, times, canvas });
+  return canvas;
+}
 
 /** The item that was remembered: in the same place, or else the same item. */
 const matchOf = ({ id, place }, items) =>
@@ -125,7 +167,7 @@ function shiftOnCanvas(root, at) {
  */
 export function shiftOf(root, anchors, size, { now = size, isLoose = false, start = null } = {}) {
   if (!Array.isArray(anchors) || anchors.length === 0) return shiftOnCanvas(root, start);
-  const all = elementsIn(root).map(named);
+  const all = canvasIn(root)?.items ?? elementsIn(root).map(named);
   const inner = ({ id }) => {
     const el = [...root.querySelectorAll(ITEM)].find((one) => one.dataset.nodeId === id && one.tagName !== 'TR');
     return el && named(el);
@@ -134,7 +176,7 @@ export function shiftOf(root, anchors, size, { now = size, isLoose = false, star
   for (const find of [(anchor) => matchOf(anchor, all), inner]) {
     const found = anchors.flatMap((anchor) => {
       const one = find(anchor);
-      const at = one && placeIn(root, one.el);
+      const at = one && (one.at ? { corner: one.at.corner } : placeIn(root, one.el));
       return at
         ? [{ at: at.corner, was: [(anchor.x * now.width) / size.width, (anchor.y * now.height) / size.height] }]
         : [];

@@ -57,4 +57,9 @@ export function versionCard(doc) {
 
 export const versionWords = () => ({ label: say('title'), keywords: say('keywords') });
 
-if (globalThis.window) globalThis.window.__TK_VERSION__ = { card: versionCard, words: versionWords };
+if (globalThis.window)
+  globalThis.window.__TK_VERSION__ = {
+    card: versionCard,
+    words: versionWords,
+    isTest: () => now?.mode === 'test',
+  };

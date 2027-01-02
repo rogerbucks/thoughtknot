@@ -226,8 +226,6 @@ const CALLS = {
   ],
   // Not tested with omlx, which would look for a real server on this machine.
   thoughtknot_test_connection: [{ connector: 'fastmail' }, { connector: 'sqlcipher' }, { connector: 'nothing' }],
-  // Opens a window on a Mac. It takes no arguments and reads no notes; secret-prompt.test.mjs covers it.
-  thoughtknot_change_fastmail_key: [],
   thoughtknot_problem: [{ action: 'copy' }, { action: 'note', crash: {} }, { action: 'check' }, { action: 'nothing' }],
   thoughtknot_propose_container: [
     { id: 'shed', title: 'Shed', topic: 'garden' },
@@ -1667,9 +1665,19 @@ test('an assistant learns only that something is hidden where a text shows a not
   const app = openApp(t, { fill: fillPrivate });
   // A dated copy stays hidden, also of a note that it may read now, because the copy can hold what was private then.
   const copy = writeEmbed({ id: 'tulips', as: 'table', kept: 'kept-1' });
-  const note = ['Before', shown('tulips', 'card'), shown('only-private'), shown('never-there'), copy, 'After'].join(
-    '\n\n',
-  );
+  // The second place of a note has a number. Which view it shows stands nowhere in the words.
+  const second = writeEmbed({ id: 'tulips', as: 'card', n: 2 });
+  const hidden = writeEmbed({ id: 'only-private', as: 'table', n: 1 });
+  const note = [
+    'Before',
+    shown('tulips', 'card'),
+    second,
+    hidden,
+    shown('only-private'),
+    shown('never-there'),
+    copy,
+    'After',
+  ].join('\n\n');
   put(app.store, 'research', 'items', { id: 'report', kind: 'note', name: 'Report', note });
   const isClean = (answer, what) => {
     const text = JSON.stringify(answer);
@@ -1687,7 +1695,7 @@ test('an assistant learns only that something is hidden where a text shows a not
   for (const [name, args] of reads) isClean(await app.call(name, args), name);
   assert.match(isClean(await app.call(...reads[4])), /tulips/);
   const got = isClean(await app.call('thoughtknot_get', { collection: 'items', id: 'report' }));
-  assert.ok(got.includes(shown('tulips', 'card')), 'what it can read stays as it is');
+  assert.ok(got.includes(shown('tulips', 'card')) && got.includes(second), 'what it can read stays as it is');
   assert.equal(got.split(HIDDEN).length > 3, true, 'each of the others says only that something is hidden');
   assert.doesNotMatch(got, /Plant in May/, 'and nothing of the note itself is put in');
 

@@ -42,21 +42,15 @@ async function changeWords(ctx, id, partOf, change, message, { place = null, isN
   await ctx.loadStage();
   await ctx.onChecked().catch(() => {});
   const isUnchecked = node.trust_status === 'official' && out.node.trust_status !== 'official';
-  showUndoToast({
-    doc: ctx.doc,
-    hostEl: ctx.hostEl,
-    message: isUnchecked ? say('recheck', { message }) : message,
-    onUndo: undoThis(ctx),
-    durationMs: SHOWN_MS,
-  });
+  toast(ctx, isUnchecked ? say('recheck', { message }) : message);
 }
 
 const titleOf = ({ local }, id) => local.nodes.find((n) => n.id === id)?.title || say('untitled');
 
 /** Shows something after the last words of a note, and goes there. A new table is there to be filled in, so it follows. */
-export async function addEmbed(ctx, noteId, { id, as, title = titleOf(ctx, id), isNew = false }) {
+export async function addEmbed(ctx, noteId, { id, as, n = null, title = titleOf(ctx, id), isNew = false }) {
   const kept = isNew ? null : await startsOn(ctx, noteId, id);
-  const line = writeEmbed({ id, as, kept });
+  const line = writeEmbed({ id, as, n, kept });
   const add = (words) => (words.trim() ? `${words.trimEnd()}\n\n${line}` : line);
   const message = say('added', { title });
   await changeWords(ctx, noteId, firstWords, add, message, { place: { id, kept }, isNew: true });
@@ -65,19 +59,25 @@ export async function addEmbed(ctx, noteId, { id, as, title = titleOf(ctx, id), 
 /** Which line of which words an element stands for, or null when those can't be changed here. */
 export function lineOf(ctx, el) {
   const place = el?.parentElement;
-  const { embedId: id, embedAs: as, embedKept: kept = null, embedAt: at } = place?.dataset ?? {};
+  const { embedId: id, embedAs: as, embedN: n = null, embedKept: kept = null, embedAt: at } = place?.dataset ?? {};
   const words = place?.closest('[data-words]');
   const noteId = words?.closest(ITEM)?.dataset.nodeId;
   const note = ctx.local.nodes.find((n) => n.id === noteId && !n.deleted_at);
   if (!id || at === undefined || !ctx.canEditWords(note)) return null;
-  return { id, as, kept, at: Number(at), noteId, part: words.dataset.words };
+  return { id, as, n: n === null ? null : Number(n), kept, at: Number(at), noteId, part: words.dataset.words };
 }
 
 /** The words with another line in the place of one, or without it. Null when that line is no longer there. */
-export function withLine(words, { at, id, as, kept = null }, next) {
+export function withLine(words, { at, id, as, n = null, kept = null }, next) {
   const end = words.indexOf('\n', at) < 0 ? words.length : words.indexOf('\n', at);
   const found = readEmbed(words.slice(at, end));
-  if (found?.id !== id || found.as !== as || (found.kept ?? null) !== kept || (at > 0 && words[at - 1] !== '\n'))
+  if (
+    found?.id !== id ||
+    found.as !== as ||
+    (found.n ?? null) !== n ||
+    (found.kept ?? null) !== kept ||
+    (at > 0 && words[at - 1] !== '\n')
+  )
     return null;
   if (next) return words.slice(0, at) + next + words.slice(end);
   const [before, after] = [words.slice(0, at), words.slice(end)];
@@ -86,7 +86,7 @@ export function withLine(words, { at, id, as, kept = null }, next) {
   return before.trim() ? `${before.trimEnd()}\n\n${after.replace(/^\n+/, '')}` : after.replace(/^\n+/, '');
 }
 
-const changeLine = (ctx, line, change, message) =>
+export const changeLine = (ctx, line, change, message = say('changed')) =>
   changeWords(
     ctx,
     line.noteId,
@@ -96,7 +96,12 @@ const changeLine = (ctx, line, change, message) =>
     { place: { ...line, ...change } },
   );
 
-export const showAs = (ctx, line, as) => changeLine(ctx, line, { as }, say('changed'));
+export const showAs = (ctx, line, as) => changeLine(ctx, line, { as });
+
+const toast = (ctx, message) =>
+  showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
+/** Says that a place shows something another way, where no word of the note changed for it. */
+export const sayShown = (ctx) => toast(ctx, say('changed'));
 
 /** Keeps a place at what it shows now. On one that is frozen already, that is an update. */
 export const freezePlace = async (ctx, line, seen = null) =>

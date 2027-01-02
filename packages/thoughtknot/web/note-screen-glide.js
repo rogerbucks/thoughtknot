@@ -1,7 +1,7 @@
 // Items glide to where they go when their order changes, and back when that is undone (#3398). With reduced motion on,
 // they are simply there.
 
-import { canvasOf, roomBefore } from './item-place.js';
+import { canvasOf, roomBefore, spotOf } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
 import { turnOfBox, turnedStep } from './item-turn.js';
 
@@ -9,6 +9,21 @@ const ITEM = '[data-node-id]';
 const GLIDE_MS = 220;
 const keyOf = (el) => `${el.parentElement.closest(ITEM)?.dataset.nodeId}>${el.dataset.nodeId}`;
 const isStill = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches !== false;
+
+/**
+ * Says of an item of the canvas that it is well outside the view, without measuring it. What is inside it is not far by
+ * this, but that is near only when it is. One that is open for reading can be higher than its place.
+ */
+function farFrom(ui, canvas, zoom, view) {
+  if (!canvas) return () => false;
+  const { top } = canvas.getBoundingClientRect();
+  const slack = view.height + 600;
+  return (el) => {
+    const slot = el.parentElement;
+    const spot = slot?.parentElement === canvas ? spotOf(slot) : null;
+    return Boolean(spot) && (top + spot.b * zoom < view.top - slack || top + spot.t * zoom > view.bottom + slack);
+  };
+}
 
 /** Where the items are now, measured in the note, so that scrolling does not count. */
 function placesNow({ ui }) {
@@ -19,7 +34,9 @@ function placesNow({ ui }) {
   const zoom = Number(ui.treeHost.style.zoom) || 1;
   const [dx, dy] = canvas ? roomBefore(canvas).map((n) => n * zoom) : [0, 0];
   const at = new Map();
+  const isFar = farFrom(ui, canvas, zoom, view);
   for (const el of ui.treeHost.querySelectorAll(ITEM)) {
+    if (isFar(el)) continue;
     const { left, top, bottom, height } = boxOf(el);
     const isNear = bottom > view.top - view.height && top < view.bottom + view.height;
     if (isNear && height > 0 && el.tagName !== 'TR')

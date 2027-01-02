@@ -134,7 +134,7 @@
 }
 
 /* Where every item has a date, the tray is there only to take one off. */
-.tk-tray.is-empty:not(.is-dragging *) {
+.tk-tray.is-empty:not(.is-dragging :where(.is-empty)) {
   display: none;
 }
 
@@ -147,7 +147,7 @@
 
   /* The other days are there while something is dragged, to drop it on. */
   .tk-cal-weekday,
-  .tk-cal-day.is-empty:not(.is-today, .is-dragging *) {
+  .tk-cal-day.is-empty:not(.is-today, .is-dragging :where(.is-empty)) {
     display: none;
   }
 

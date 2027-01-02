@@ -52,9 +52,12 @@ export function createStage2LocalState() {
     selectedNodeId: null,
     lastPreferredTopic: '',
     pendingFocusContainerId: null,
+    pendingStart: null,
     /** The spot that an opened link names, until the note is drawn. */
     wantSpot: null,
     activeOverride: null,
+    // The level that zooming out came to, and where from: `{ id, from: { id, zoomed } }`.
+    zoomed: null,
     activeTabByContainer: new Map(),
     collapsedIds: new Set(),
     unrolledMirrorPaths: new Set(),
@@ -74,6 +77,14 @@ export function createStage2LocalState() {
     asking: null,
     blankFields: new Map(),
     noteOptions: [],
+    views: [],
+    viewDrafts: [],
+    firstTabs: [],
+    pins: [],
+    savedHere: [],
+    lastViews: null,
+    openViews: new Map(),
+    goneFields: new Map(),
     columnFind: '',
     ruleDraft: null,
     newItems: new Set(),
@@ -119,7 +130,7 @@ export function isStage2UnavailableError(err) {
 }
 
 export function setStage2ChromeHidden(ui, hidden) {
-  const keys = ['toolbar', 'subline', 'timelineHost', 'zoomHost', 'floats', 'phoneBar', 'itemBar', 'pressHost'];
+  const keys = ['toolbar', 'tabs', 'subline', 'timelineHost', 'zoomHost', 'floats', 'phoneBar', 'itemBar', 'pressHost'];
   for (const k of keys) {
     if (ui[k]) ui[k].hidden = hidden;
   }

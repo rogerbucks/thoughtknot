@@ -29,7 +29,8 @@ export async function free(ctx, job = null) {
   }
 }
 
-function showWaiting(ctx) {
+/** Shows what came in while something was held, if anything did. */
+export function showWaiting(ctx) {
   if (ctx.local.ink.isOwed) ctx.renderStage();
 }
 

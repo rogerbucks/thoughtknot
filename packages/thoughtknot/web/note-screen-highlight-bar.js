@@ -293,11 +293,11 @@ function makeHandle(ctx, side) {
 }
 
 /** Draws the highlights, and the bar for the one that is picked. */
-function draw(ctx, done) {
+function draw(ctx, done, onlyMoved) {
   const { doc, local, ui, hostEl } = ctx;
   const { hl } = local;
   offerTicks(ctx);
-  showWays(ctx);
+  if (!onlyMoved) showWays(ctx);
   drawPins(ctx);
   ctx.drawReasons();
   drawAllMarks(ctx, done, (el, id, part) => drawInkOn(ctx, el, inkIn(local, id, part)));
@@ -330,7 +330,9 @@ function draw(ctx, done) {
   );
   hostEl.classList?.toggle('has-mark', buttons.length > 0);
   // On a phone a message goes above the bar, however many rows that has.
-  hostEl.style.setProperty?.('--note-mark-bar', `${ui.markBar.offsetHeight || 74}px`);
+  // A hidden one has no height, and asking for it would make the browser lay out the whole note (#3942).
+  const high = (!ui.markBar.hidden && ui.markBar.offsetHeight) || 74;
+  hostEl.style.setProperty?.('--note-mark-bar', `${high}px`);
   for (const handle of Object.values(ui.markEnds)) handle.hidden = true;
   follow(ctx);
 }
@@ -346,7 +348,8 @@ export function bindHighlights(ctx) {
   hostEl.appendChild(ui.markBar);
   ui.markEnds = { start: makeHandle(ctx, 'start'), end: makeHandle(ctx, 'end') };
   const done = new WeakSet();
-  ctx.drawMarks = () => draw(ctx, done);
+  // After items only moved, each is read from the same side as before.
+  ctx.drawMarks = ({ onlyMoved = false } = {}) => draw(ctx, done, onlyMoved);
   ctx.followMark = () => follow(ctx);
   bindMarks(ctx);
 }

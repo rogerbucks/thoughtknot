@@ -5,6 +5,8 @@
 import { boxAt, makeWay, spread, stepTo } from './item-map.js';
 import { insetOf, leftOutOn, restOf, sizeInColumn, spotOf } from './item-place.js';
 import { placeFor, sizePatch } from './item-size.js';
+import { showsOthers } from './note-views.js';
+import { takeAll } from './note-views-held.js';
 import { optionsOf, setOptions, spaceRow } from './note-options.js';
 import { alongWith, behindOn, inkBody, keptTogether, ringsOn } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -47,7 +49,8 @@ export const idIn = (slot) => placeFor(slot).child_id;
 
 /** The map on the screen that a note is shown as, or null. */
 export function mapFor({ ui, local }, id) {
-  if (!local.nodes.some((n) => n.id === id)) return null;
+  // What a view shows from another note is put in its place there.
+  if (!local.nodes.some((n) => n.id === id) || showsOthers(local, id)) return null;
   const all = [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])];
   const el = all.find((one) => one.dataset.nodeId === id && isMap(one));
   return el ? bodyOf(el) : null;
@@ -79,9 +82,10 @@ export async function mapNow(ctx, id) {
  * the user changed come last, in the order of `own`, because the last one names the step.
  */
 export function changesOn(ctx, body, own) {
+  const stored = new Map(ctx.local.placements.flatMap((p) => (p.deleted_at ? [] : [[p.id, p]])));
   const rows = slotsOf(body).flatMap((slot) => {
     const { id, rev, child_id: item } = placeFor(slot);
-    const place = storedFor(ctx, slot);
+    const place = stored.get(id);
     const { l, t } = spotOf(slot);
     const isKept = place && place.x === l && place.y === t;
     const key = keyOf(slot);
@@ -129,7 +133,7 @@ export async function saveOnMap(ctx, body, own, { message, ...more }) {
     }
   } finally {
     // What is on the screen may be out of date, so the next try starts from what is there now.
-    await ctx.loadStage();
+    await ctx.loadStage({ moved: true });
   }
   await ctx.onChecked().catch(() => {});
   showUndoToast({ ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) }, message });
@@ -323,6 +327,7 @@ export function spaceMap(ctx, note, space) {
     });
     holdPlaces(ctx);
     const options = spaceRow(ctx, note.id, space);
+    takeAll(ctx);
     await saveOnMap(ctx, body, own, { message: say('changedSpaceBetween'), options });
   });
 }

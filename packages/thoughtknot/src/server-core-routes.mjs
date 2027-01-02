@@ -7,7 +7,6 @@ import {
   listEdges,
   listInkStrokes,
   listPlacements,
-  listViewOverrides,
   softDeleteEdge,
   softDeleteInkStroke,
   softDeletePlacement,
@@ -26,6 +25,7 @@ import { Refusal, isPlainObject } from './schema.mjs';
 import { MORE_ROUTES, READS } from './server-core-more-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { listViewOverrides } from './user-views.mjs';
 
 function resolveZoneCore(coordinator, zone) {
   if (!coordinator) throw new Refusal('unavailable', 'SQLite3MC Core coordinator is not configured on this host.');

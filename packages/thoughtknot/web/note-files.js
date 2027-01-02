@@ -5,6 +5,7 @@ import { markOf, urlOfFile } from './file-versions.js';
 import { menuRow } from './note-screen-menus.js';
 import { newId } from './note-timeline-data.js';
 import { createDoors, undoThis } from './note-screen-undo.js';
+import { showsOthers } from './note-views.js';
 import { whereToAdd } from './stage2-slash-actions.js';
 import { unsent } from './unsent-files.js';
 import { buildCapturePlan, showUndoToast } from './uxin-capture-and-tabs.js';
@@ -128,6 +129,14 @@ export async function addToNote({ door: api, base, note, onFile = () => {} }, fi
  * are nowhere else, so none is let go before it is stored. `onMade` gets each item, also one that was sent later.
  */
 export function capture(ctx, plan, base = ctx.coreBase(), more = {}) {
+  // Now, because another note or view can be open by the time that it is stored.
+  for (const item of plan) {
+    const { parent_id: at } = item.placementPayload;
+    const into = whereToAdd(ctx.local, at);
+    item.into = into?.id ?? at;
+    // In another note it is filed where that one is.
+    if (showsOthers(ctx.local, at) && into?.topic) item.nodePayload = { ...item.nodePayload, topic: into.topic };
+  }
   // An assistant's window has no door of its own, so its changes are tied together as any other action is.
   return ctx.userApi() ? addAll(ctx, plan, base, more) : ctx.asStep(() => addAll(ctx, plan, base, more));
 }
@@ -172,7 +181,7 @@ async function addAll(ctx, plan, base, more) {
         : await post('nodes', nodePayload));
       isKept = true;
       if (inheritedTags?.length > 0) await post(`nodes/${encodeURIComponent(node.id)}/tags`, { tags: inheritedTags });
-      await post('placements', { ...placementPayload, child_id: node.id });
+      await post('placements', { ...placementPayload, parent_id: item.into, child_id: node.id });
       made.push(node);
     } catch (err) {
       const isHeld = file && !node && (isOnly || canWorkLater(err)) && hold(item, err.message);

@@ -80,7 +80,7 @@ test('a large canvas is shown whole, and zooming goes on from there', async (t) 
 });
 
 test('a note opens at the zoom that is kept for it, and Undo takes that back', async (t) => {
-  const fx = await openRealScreen(t);
+  const fx = await openRealScreen(t, 'garden', { width: 1190 });
   await fx.press('zoom');
   await fx.press('zoom-150');
   await fx.press('zoom-keep-now');

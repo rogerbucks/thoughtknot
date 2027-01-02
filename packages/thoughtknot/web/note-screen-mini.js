@@ -4,9 +4,11 @@
 import { isTitlesOnly, shutInAll, titleLayouts } from './all-notes.js';
 import { FOLDED, SIZED, lookOf } from './item-size.js';
 import { menuRow } from './note-screen-menus.js';
+import { OVERVIEW, boxLayouts } from './note-overview.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
 import { canPick } from './note-screen-pick.js';
 import { saveSize, sizable } from './note-screen-size.js';
+import { shownNote, showsRows } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenMini', {
@@ -20,12 +22,20 @@ const say = wordsFor('noteScreenMini', {
 const placeIdIn = (path) => path.slice(path.lastIndexOf('/') + 1);
 
 /** The notes that show in another layout than their own for now. Tabs show one at a time, and slides need them all. */
-export function layoutsNow({ local, show }, activeNode, nodesById = new Map()) {
+export function layoutsNow(ctx, activeNode, nodesById = new Map()) {
+  const { local, show } = ctx;
   const tabs = show?.how === 'slides' ? local.nodes.filter((node) => node.default_layout === 'tabs') : [];
   const isTitles = show?.how !== 'slides' && isTitlesOnly(local);
   const now = isTitles ? titleLayouts(nodesById) : new Map(tabs.map(({ id }) => [id, { layout_mode: 'flow' }]));
-  if (local.activeOverride) now.set(activeNode.id, local.activeOverride);
-  return now;
+  // The open note shows as its open view says. What is set only for now lies over it.
+  const shown = shownNote(ctx, activeNode);
+  const { default_layout: layout_mode, default_chrome: chrome, nesting_style } = shown;
+  const own = Object.fromEntries(Object.entries(local.activeOverride ?? {}).filter(([, value]) => value !== null));
+  // The layout is that of the rows, and the table that they are in is the one thing in the note.
+  if (showsRows(ctx, activeNode)) return now.set(activeNode.id, { chrome, nesting_style, ...own, layout_mode: 'flow' });
+  if (shown !== activeNode) now.set(activeNode.id, { layout_mode, chrome, nesting_style, ...own });
+  else if (local.activeOverride) now.set(activeNode.id, local.activeOverride);
+  return (now.get(activeNode.id)?.layout_mode ?? layout_mode) === OVERVIEW ? boxLayouts(nodesById, now) : now;
 }
 
 /** Which items show as only their title: those that are kept so, except where the arrow says otherwise for now. */
@@ -97,7 +107,8 @@ export function allMiniRows(ctx, body, { note, run }) {
   const frame = ui.treeHost.querySelector?.('.is-root');
   const els = frame ? itemsOf(frame).filter((el) => sizable(ctx, el)) : [];
   if (els.length === 0) return;
-  const nodes = els.map((el) => local.nodes.find((n) => n.id === el.dataset.nodeId)).filter(Boolean);
+  const byId = new Map(local.nodes.map((node) => [node.id, node]));
+  const nodes = els.map((el) => byId.get(el.dataset.nodeId)).filter(Boolean);
   const it = { ...sizable(ctx, els[0]), what: { nodes, places: [], from: note.id } };
   rowsFor(ctx, body, it, { key: 'all', run, words: [say('minimiseEverything'), say('showEverythingFull')] });
 }

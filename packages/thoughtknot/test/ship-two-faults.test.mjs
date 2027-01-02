@@ -67,8 +67,9 @@ test('a layout that has no place for a drawing on an item says so', async (t) =>
     [],
     'nothing to say without a drawing',
   );
+  await fx.press('layout');
+  await fx.press('layout-grid');
   ctx.hiddenInk = (id, items, mode) => (mode === 'table' ? 2 : 0);
-  ctx.local.nodes.find((n) => n.id === 'jobs').default_layout = 'grid';
   await fx.press('layout');
   await fx.press('layout-table');
   assert.match(said.join(), /2 lines of drawings/);

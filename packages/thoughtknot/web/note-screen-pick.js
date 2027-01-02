@@ -7,6 +7,7 @@ import { fillSetMany } from './note-many.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
 import { moveRows } from './note-screen-move.js';
 import { isBehind, undoThis } from './note-screen-undo.js';
+import { showsOthers } from './note-views.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
@@ -38,8 +39,11 @@ export const CONTROL = 'a, button, summary, select, input, textarea, audio, vide
 /** The note or group that an item is drawn in. */
 export const holderOf = (el) => el.parentElement?.closest?.(ITEM)?.dataset.nodeId;
 
+/** The place of an item in the note that it is drawn in. What a note shows of another one has none there (#3841). */
 export const placeOf = (local, holder, id) =>
-  findBy(local.placements, 'child_id', id).find((p) => !p.deleted_at && p.parent_id === holder);
+  showsOthers(local, holder)
+    ? undefined
+    : findBy(local.placements, 'child_id', id).find((p) => !p.deleted_at && p.parent_id === holder);
 
 /** Only the user can group, so an assistant's window has nothing to select several items for. */
 export const canPick = (ctx) => Boolean(ctx.userApi()) && !ctx.inkController?.getState().drawMode;

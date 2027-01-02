@@ -39,6 +39,7 @@ const say = wordsFor('deviceHistory', {
   smallWeight: '{side}: small weight',
   'soft-paper': 'Soft Paper',
   square: 'Square',
+  swipes: 'Swipes',
   system: 'Device',
   textSize: 'Text size',
   themeMode: 'Light or dark',
@@ -52,7 +53,9 @@ const KEY = 'tk-studio:device-history';
 const PREFS_KEY = 'tk-studio:ui-prefs';
 /** These are left out of what the browser keeps while they are the usual ones. */
 const USUAL = Object.freeze(
-  Object.fromEntries(['textSize', 'corners', 'letters', 'signs', 'access', 'less'].map((key) => [key, undefined])),
+  Object.fromEntries(
+    ['textSize', 'corners', 'letters', 'signs', 'access', 'less', 'swipes'].map((key) => [key, undefined]),
+  ),
 );
 const MOST = 200;
 /** One press can change several settings, and a size is often pressed a few times. Each of these is one change. */
@@ -76,6 +79,7 @@ const NAMED = Object.freeze({
   signs: plain('signs', chosen),
   access: { ...plain('access', isOn), base: false },
   less: { ...plain('less', isOn), base: false },
+  swipes: { ...plain('swipes', isOn), base: true },
   ...Object.fromEntries(
     ['light', 'dark'].flatMap((side) => [
       [`${side}FontSize`, onSide(side, 'bodySize', px)],

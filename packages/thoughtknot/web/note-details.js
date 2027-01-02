@@ -3,7 +3,8 @@
 
 import { itemCount, untitled } from './common-words.js';
 import { mk } from './note-screen-menus.js';
-import { goToItem, holdersOf, isGroup, openUsed, usesOf } from './note-screen-used.js';
+import { goToItem, holdersOf, isGroup, usesOf } from './note-screen-used.js';
+import { openUsed } from './note-used-list.js';
 import { region } from './region.js';
 import { renderTagEditor } from './tags-ui.js';
 import { wordsFor } from './words.js';
@@ -146,4 +147,20 @@ export function renderDetails(ctx, targetEl, node, callbacks) {
   box.append(title, list, mk(doc, 'h4', '', say('tags')));
   renderTagEditor({ doc, targetEl: box, node, allTags: local.tags, callbacks });
   box.append(technical(ctx, node));
+}
+
+/** Shows beside the note what belongs to the item that is chosen, or else to the note itself. */
+export function renderInspectorPanel(ctx, nodesById, activeNode) {
+  if (!ctx.inspectorEl || ctx.screen.host.isPanelTaken?.()) return;
+  const saveTags = async (at, opts) => {
+    await ctx.asStep(() => ctx.api(`${ctx.coreBase()}/nodes/${at}`, opts));
+    await ctx.loadStage();
+  };
+  const node = nodesById.get(ctx.local.selectedNodeId) || (activeNode?._virtual ? null : activeNode) || null;
+  renderDetails(ctx, ctx.inspectorEl, node, {
+    onFilterByTag: (tag) => ctx.onFilterByTag(tag),
+    onAddTag: (id, tag) => saveTags(`${encodeURIComponent(id)}/tags`, { method: 'POST', body: { tags: [tag] } }),
+    onRemoveTag: (id, tag) =>
+      saveTags(`${encodeURIComponent(id)}/tags/${encodeURIComponent(tag)}`, { method: 'DELETE' }),
+  });
 }

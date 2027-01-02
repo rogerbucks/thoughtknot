@@ -79,7 +79,7 @@ async function keepDates({ ctx, node, screen }) {
   const { start } = screen.local.datesIn.get(node.id);
   const isOne = screen.local.fields.filter(({ kind }) => kind === 'date').length < 2;
   if (isOne || optionsOf(ctx, node.id).dates.start === start.id) return;
-  await setOptions(ctx, node.id, ({ dates }) => ({ dates: { ...dates, start: start.id } }));
+  await setOptions(ctx, node.id, ({ dates }) => ({ dates: { ...dates, start: start.id } }), { isFound: true });
 }
 
 /** The day under the pointer, and what letting go on it does. */

@@ -7,6 +7,7 @@ import { itemsIn, optionsOf, saveOptions, setOptions, sortOf } from './note-opti
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { placesShown, showsOthers } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('note-tree', {
@@ -44,9 +45,7 @@ const nameOf = (node) => node?.title || say('untitled');
 const live = (row) => !row.deleted_at;
 
 const placesIn = ({ local }, id) =>
-  local.placements
-    .filter((p) => p.parent_id === id && live(p))
-    .sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0) || (a.id < b.id ? -1 : 1));
+  placesShown(local, id).sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0) || (a.id < b.id ? -1 : 1));
 
 /**
  * The items of a note, in their order: those that have a place in it, and after them those that an area lists without one.
@@ -177,7 +176,11 @@ async function putUnder(ctx, from, nodes, { above, after, before }, what) {
     const until = shown.slice(0, Math.max(...[by, ...ids].map((id) => shown.indexOf(id))) + 1);
     const places = ids.flatMap((id) => kept.get(id) ?? []);
     const body = {
-      ...{ in: from, last: ids[0], places: places.map(({ id, rev }) => ({ id, rev })) },
+      ...{
+        in: showsOthers(local, from) ? local.dataFrom.id : from,
+        last: ids[0],
+        places: places.map(({ id, rev }) => ({ id, rev })),
+      },
       items: ids.filter((id) => !kept.has(id)),
       [after ? 'after' : 'before']: to(by),
       // What an area only lists has no place yet, and gets the one that it shows in.

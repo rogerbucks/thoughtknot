@@ -158,6 +158,8 @@ function mountChild(
   parentEl.appendChild(slot);
   sizeSlot(slot, placement);
   if (spatialBox) placeSpatialSlot(slot, spatialBox);
+  const tile = parentLayout === 'overview' && callbacks.drawTile?.(child);
+  if (tile) return void slot.appendChild(tile);
   const mapMode = resolveEmbeddedMapMode({ childNode: child, placement, parentNode, parentLayoutMode: parentLayout });
   if (mapMode) {
     const count = callbacks.countIn?.(child.id) || (ctx.placementsByParent.get(child.id)?.length ?? 0);
@@ -224,7 +226,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   if (!node) return;
   renderedIds.add(nodeId);
   const ov = overridesByContainer.get(nodeId) || null;
-  const layoutMode = ov?.layout_mode || node.default_layout || 'flow';
+  const layoutMode = (node.kind !== 'dataset' && (ov?.layout_mode || node.default_layout)) || 'flow';
   const group = isGroup(node); // It has no box unless the user gives it one.
   const chrome = normalizeChrome(ov?.chrome || node.default_chrome || (group ? 'unbounded' : null));
   const nesting = normalizeNesting(ov?.nesting_style || node.nesting_style || (group ? 'flush' : null));
@@ -281,6 +283,9 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   }
   if (!collapsed) (depth === 0 || group ? renderNotePage : renderContainerLeadBody)(doc, node, frame, ctx);
   const body = mk(doc, 'div', `tk-container-body layout-body-${layoutMode}`);
+  // Before it is on the screen, so that nothing in it is styled twice.
+  const space = callbacks.spaceIn?.(nodeId);
+  if (space) body.style.setProperty?.('--tk-space', String(space));
   frame.appendChild(body);
   parentEl.appendChild(frame);
   if (collapsed) return;

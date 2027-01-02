@@ -69,6 +69,14 @@ const ICONS = Object.freeze({
   merge: 'M14 9.3A6 6 0 1 0 9.3 14M9.3 14A6 6 0 1 0 14 9.3',
   align: 'M4 4v16M8 6h12v4H8zM8 14h7v4H8z',
   several: 'M5 4l10 7-4.5 1.2L8 17zM18 14v6M15 17h6',
+  fold: 'M4 5h16v14H4zM10 5v14M17 9.5L14.5 12l2.5 2.5',
+  unfold: 'M4 5h16v14H4zM10 5v14M14.5 9.5L17 12l-2.5 2.5',
+  oneTopic: 'M4 7h12M8 12h12',
+  allTopics: 'M4 5h12M4 10h12M4 15h12',
+  everything: 'M4 4h12M8 8.5h12M8 13h12M4 17.5h12',
+  saved: 'M7 4h10v16l-5-4-5 4z',
+  kept: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
+  pin: 'M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5',
   bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 });
 
@@ -80,7 +88,7 @@ export function mk(doc, tag, cls, text) {
 }
 
 /** These point along the line that is read, so they turn around where reading starts from the right. */
-const TURNS = new Set(['back', 'closed', 'list']);
+const TURNS = new Set(['back', 'closed', 'list', 'fold', 'unfold', 'oneTopic', 'allTopics', 'everything']);
 
 export function icon(doc, name) {
   const svg = doc.createElementNS(SVG_NS, 'svg');
@@ -113,6 +121,15 @@ export function barButton(doc, { key, label, text = null, iconName = null, cls =
   };
   return b;
 }
+
+/**
+ * Whether the notes show as on a phone. It goes by the width, as the styles do, and not by the bar at the foot: that steps aside
+ * while the user draws or types.
+ */
+export const isPhoneWide = ({ hostEl }) => {
+  const wide = hostEl.getBoundingClientRect?.().width;
+  return Boolean(wide) && wide <= 700;
+};
 
 export const isMac = () => /Mac|iP(?:hone|ad)/.test(globalThis.navigator?.platform || '');
 
@@ -184,7 +201,7 @@ export function renderElsewhere(doc, body, { text, url, key }) {
   body.append(link, mk(doc, 'p', 'tk-nm-note tk-nc-url', url));
 }
 
-const FOCUSABLE = 'button:not([disabled]), input, select, [tabindex="0"]';
+const FOCUSABLE = 'button:not([disabled]):not([hidden]), input, select, [tabindex="0"]';
 
 function findKey(root, key) {
   // A key can have quotes of its own, such as that of a number in a pivot.
@@ -196,7 +213,10 @@ export function keepFocus(doc, hostEl, draw) {
   const active = doc.activeElement;
   const key = active?.dataset?.k && hostEl.contains?.(active) ? active.dataset.k : null;
   const out = draw();
-  if (key && active.isConnected === false) findKey(hostEl, key)?.focus?.();
+  // A box that took the focus while it was drawn, such as the name of a new view, keeps it.
+  const now = doc.activeElement;
+  const isTaken = now && now !== active && now !== hostEl && hostEl.contains?.(now);
+  if (key && active.isConnected === false && !isTaken) findKey(hostEl, key)?.focus?.();
   return out;
 }
 

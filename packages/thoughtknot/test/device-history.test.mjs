@@ -51,6 +51,15 @@ test('a change says the old and the new value, and is kept when the page is open
   assert.equal(history.list({ words: 'lettering' }).length, 0);
 });
 
+test('a choice that is on until it is turned off says so, and goes back to on', () => {
+  const { page, history } = open();
+  page.set('swipes', false);
+  const [change] = history.list();
+  assert.deepEqual(said(change), [['Swipes', 'On', 'Off']]);
+  assert.equal(history.putBack(change.step), true);
+  assert.notEqual(page.prefs.getPrefs().swipes, false);
+});
+
 test('one press that sets two things, or a size pressed a few times, is one change', () => {
   const { page, history } = open();
   page.set('lightTheme', 'warm-linen');

@@ -14,6 +14,22 @@ import { readGround, readRoles, readTheme, readTones } from './note-theme-values
 import { CHECKED, NAME, partsOf, testOf } from './note-rules.js';
 import { holdLeftOut } from './item-place.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
+import {
+  IN_NOTE,
+  canHaveViews,
+  deltasNow,
+  deltasOf,
+  viewAt,
+  openViewId,
+  parse,
+  optionsHome,
+  shownNote,
+  showsRows,
+  sourceOf,
+  splitChange,
+} from './note-views.js';
+import { takeAll } from './note-views-held.js';
+import { keepBeside, keepLook, readOwnRow } from './note-views-save.js';
 import { resolveEffectiveView } from './view-overrides.js';
 import { wordsFor } from './words.js';
 
@@ -28,24 +44,9 @@ export const WIDTH = Object.freeze({ least: 64, most: 800, usual: 160, step: 40 
 /** How much space there is between items, as a part of the usual. */
 export const SPACE = Object.freeze({ least: 0.5, most: 3 });
 
-const parse = (raw) => {
-  try {
-    return (typeof raw === 'string' ? JSON.parse(raw) : raw) || {};
-  } catch {
-    return {};
-  }
-};
-
 export async function readOptions(ctx) {
   const out = await ctx.api(`${ctx.coreBase()}/view-overrides?owner_id=${encodeURIComponent(OWNER)}&limit=1000`);
   return (out?.view_overrides || []).filter((row) => row.owner_id === OWNER);
-}
-
-/** The options of one note, straight from the server. */
-async function storedRows(ctx, id) {
-  const of = `target_container_id=${encodeURIComponent(id)}&owner_id=${encodeURIComponent(OWNER)}`;
-  const out = await ctx.api(`${ctx.coreBase()}/view-overrides?${of}&limit=1`);
-  return (out?.view_overrides || []).filter((row) => row.owner_id === OWNER && row.target_container_id === id);
 }
 
 const isId = (x) => typeof x === 'string' && x !== '';
@@ -107,55 +108,85 @@ export const sortedBy = (ctx, id) => {
 /** What to send to save the space between the items of a note, in the same change as where they go. */
 export const spaceRow = (ctx, id, space) => ({ ...sortedBy(ctx, id), v: VERSION, space });
 const triedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
+/** What is tried on a view in a window that can't save it stays with that view. */
+const triedIn = (ctx, id) =>
+  ctx.local.views && id === ctx.local.activeContainerId
+    ? `${triedKey(ctx, id)}|${openViewId(ctx, id)}`
+    : triedKey(ctx, id);
 
 /** Settings that were kept with something, such as a frozen table. */
 export const readKeptOptions = (raw) => tidy(parse(raw));
 
-/** The settings of a note. `columns` is null while it shows every field its items have. */
-export function optionsOf(ctx, id) {
-  const from = ctx.local.triedOptions.get(triedKey(ctx, id)) ?? rowOf(ctx, id);
-  if (!from) return tidy({});
-  if (!tidied.has(from)) tidied.set(from, tidy(parse(from.deltas_json)));
+/** The settings of a note, as its open view has them. `columns` is null while it shows every field its items have. */
+export function optionsOf(ctx, of) {
+  const id = optionsHome(ctx, of);
+  const { triedOptions: tried } = ctx.local;
+  const from = (tried.size > 0 && tried.get(triedIn(ctx, id))?.deltas_json) || deltasNow(ctx, id, rowOf(ctx, id));
+  if (!tidied.has(from)) tidied.set(from, tidy(from));
   return tidied.get(from);
 }
 
-/** Changes the settings of a note. An assistant's window can only try them, because the note is the user's. */
-export async function saveOptions(ctx, id, change) {
+/** Whether two looks say the same for one setting, also where one of them leaves it out. */
+function isSame(key, one, other) {
+  if (IN_NOTE[key]) return (one[key] ?? IN_NOTE[key][1]) === (other[key] ?? IN_NOTE[key][1]);
+  if (key === 'from') return (one[key] ?? null) === (other[key] ?? null);
+  if (key === 'treeWay') return (one[key] ?? 'down') === (other[key] ?? 'down');
+  const [a, b] = [one, other].map((look) => JSON.stringify(tidy(look)[key] ?? look[key] ?? null));
+  return a === b;
+}
+
+/**
+ * The view that a change is made in, or null for a note that shows as it is kept. It is asked for before anything is waited
+ * for, because the user can open another view or another note before the change is saved.
+ */
+const madeIn = (ctx, id) =>
+  id === ctx.local.activeContainerId && ctx.local.views && canHaveViews(ctx, id) ? openViewId(ctx, id) : null;
+
+/**
+ * Changes the settings of a note. How it looks is a draft of the open view, and the rest is kept at once. An assistant's
+ * window can only try them, because the note is the user's. `isFound` is for what a layout chose by itself (keepLook).
+ */
+export async function saveOptions(ctx, id, change, { isFound = false, at = madeIn(ctx, id) } = {}) {
   const { local } = ctx;
   const user = ctx.userApi();
-  // Another window may have saved the first options of this note since, and a very long list is cut.
-  if (user && !rowOf(ctx, id)) local.noteOptions = [...local.noteOptions, ...(await storedRows(ctx, id))];
-  const row = rowOf(ctx, id);
-  const patch = change(optionsOf(ctx, id));
+  if (user) await readOwnRow(ctx, id);
+  const view = user && at ? viewAt(ctx, id, at) : null;
+  // It was removed meanwhile, and the change with it.
+  if (user && at && !view) return;
+  const now = view ? tidy(deltasOf(ctx, id, view)) : optionsOf(ctx, id);
+  const patch = change(now);
   if (!patch) return;
   if (!user || local.nodes.every((n) => n.id !== id)) {
-    const was = local.triedOptions.get(triedKey(ctx, id)) ?? row;
-    local.triedOptions.set(triedKey(ctx, id), { deltas_json: { ...parse(was?.deltas_json), ...patch } });
+    const was = local.triedOptions.get(triedIn(ctx, id))?.deltas_json ?? deltasNow(ctx, id, rowOf(ctx, id));
+    local.triedOptions.set(triedIn(ctx, id), { deltas_json: { ...was, ...patch } });
     return void ctx.renderStage();
   }
-  // What a newer app keeps in here stays.
-  const deltas = { v: VERSION, ...parse(row?.deltas_json), ...patch };
-  const url = `${ctx.coreBase()}/view-overrides`;
-  if (row) {
-    const body = { expected_rev: row.rev, patch: { deltas_json: deltas } };
-    await user(`${url}/${encodeURIComponent(row.id)}`, { method: 'PATCH', body });
-  } else {
-    const body = { target_container_id: id, owner_id: OWNER, persistence: 'saved', deltas_json: deltas };
-    await user(url, { method: 'POST', body });
-  }
+  if (view) {
+    const { look, own, ofItems } = splitChange(patch, now, deltasOf(ctx, id, view).layout);
+    const source = sourceOf(ctx, id, view);
+    const holder = source?.isHere ? source.id : id;
+    if (holder !== id) await readOwnRow(ctx, holder);
+    await keepBeside(ctx, id, holder === id ? { ...own, ...ofItems } : own);
+    if (holder !== id) await keepBeside(ctx, holder, ofItems);
+    if (Object.keys(look).length > 0) await keepLook(ctx, id, view.id, look, { isSame, isFound });
+  } else await keepBeside(ctx, id, patch);
   await ctx.loadStage();
 }
 
-/** Makes one change as one step of Undo, and leaves an open panel open. */
-export function setOptions(ctx, id, change) {
+/** Makes one change as one step of Undo, and leaves an open panel open. `isFound` is as above. */
+export function setOptions(ctx, of, change, { isFound = false } = {}) {
+  const id = optionsHome(ctx, of);
   const { local } = ctx;
+  const at = madeIn(ctx, id);
   const save = async (isAgain = false) => {
     try {
-      await ctx.asStep(() => saveOptions(ctx, id, change));
+      await ctx.asStep(() => saveOptions(ctx, id, change, { at, isFound }));
     } catch (err) {
+      takeAll(ctx);
       await ctx.loadStage();
-      // Another window changed them since. This change is made again on what is there now, once.
-      if ((err.status === 409 || err.code === 'conflict') && !isAgain) return save(true);
+      // Another window changed them since, or saved the draft. This change is made again on what is there now, once.
+      const isOld = err.status === 409 || ['conflict', 'not_found'].includes(err.code);
+      if (isOld && !isAgain) return save(true);
       ctx.setStatus(say('notChanged', { message: err.message }));
     }
   };
@@ -165,8 +196,7 @@ export function setOptions(ctx, id, change) {
 }
 
 /** The columns of a table, without its name, which always comes first. */
-export function columnsOf(ctx, note, nodes) {
-  const { columns } = optionsOf(ctx, note.id);
+export function columnsOf(ctx, note, nodes, { columns } = optionsOf(ctx, note.id)) {
   if (!columns) return [...fieldsFor(ctx, nodes), CHECKED];
   const byId = new Map([...ctx.local.fields, CHECKED].map((f) => [f.id, f]));
   return [...new Set(columns)].map((id) => byId.get(id)).filter(Boolean);
@@ -184,19 +214,20 @@ function withFields(ctx, rules, more = []) {
     });
 }
 
-export const sortOf = (ctx, id) =>
-  withFields(ctx, optionsOf(ctx, id).sort, [PLACE]).map(({ field, part, down }) => ({
+// A change reads the settings that it is made in, which are no longer those of the open view when the user went on.
+export const sortOf = (ctx, id, { sort } = optionsOf(ctx, id)) =>
+  withFields(ctx, sort, [PLACE]).map(({ field, part, down }) => ({
     field,
     part,
     down: down === true,
   }));
 
-export function filterOf(ctx, id) {
-  const { any, rules } = optionsOf(ctx, id).filter;
+export function filterOf(ctx, id, { filter } = optionsOf(ctx, id)) {
+  const { any, rules } = filter;
   return { any, rules: withFields(ctx, rules) };
 }
 
-export const coloursOf = (ctx, id) => withFields(ctx, optionsOf(ctx, id).colours);
+export const coloursOf = (ctx, id, { colours } = optionsOf(ctx, id)) => withFields(ctx, colours);
 
 /** What the items are grouped by, or null. */
 export function groupOf(ctx, id) {
@@ -314,9 +345,38 @@ function insideOf(id, placementsByParent) {
   return found;
 }
 
-/** What is drawn: each note filtered and sorted as it asks. A map keeps its items where they were put. */
-export function arranged(ctx, { placementsByParent, nodesById }) {
+/**
+ * The items of another note, where the open view shows those (#3841). They are only shown here: the places are not stored, and
+ * so nothing that moves an item can take one of them along.
+ */
+function withSource(ctx, placementsByParent) {
   const { local } = ctx;
+  const id = local.activeContainerId;
+  local.dataFrom = local.views && canHaveViews(ctx, id) ? sourceOf(ctx, id) : null;
+  if (!local.dataFrom?.isHere) return placementsByParent;
+  const { id: from } = local.dataFrom;
+  if (showsRows(ctx, { id })) {
+    // A data table is there as a whole, in the one place that the note has then. Its rows are no items.
+    const whole = {
+      id: `virtual-root-from-${from}`,
+      parent_id: id,
+      child_id: from,
+      order_idx: 0,
+      rev: 0,
+      _virtual: true,
+    };
+    return new Map(placementsByParent).set(id, [whole]);
+  }
+  const places = (placementsByParent.get(from) ?? [])
+    .filter((p) => p.child_id !== id)
+    .map((p) => ({ ...p, id: `virtual-root-from-${p.id}`, parent_id: id, rev: 0, _virtual: true }));
+  return new Map(placementsByParent).set(id, places);
+}
+
+/** What is drawn: each note filtered and sorted as it asks. A map keeps its items where they were put. */
+export function arranged(ctx, { placementsByParent: stored, nodesById }) {
+  const { local } = ctx;
+  const placementsByParent = withSource(ctx, stored);
   openNotes(ctx);
   local.itemsIn = new Map();
   // Opening another note leaves them too.
@@ -327,9 +387,10 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
   const next = new Map(placementsByParent);
   for (const id of insideOf(local.activeContainerId, placementsByParent)) {
     const places = placementsByParent.get(id);
-    if (!places) continue;
+    // What is set for the rows of a table is not for the table.
+    if (!places || (id === local.activeContainerId && showsRows(ctx, { id }))) continue;
     const override = id === local.activeContainerId ? local.activeOverride : null;
-    const layout = resolveEffectiveView(nodesById.get(id), override).layout_mode;
+    const layout = resolveEffectiveView(shownNote(ctx, nodesById.get(id)), override).layout_mode;
     const shown = arrangeNote(ctx, id, { places, nodesById, layout });
     next.set(id, shown);
     const isShown = new Set((layout === 'spatial' ? shown : places).map((p) => p.id));
@@ -390,7 +451,7 @@ const only = (rules) => rules.map(({ field, part, down }) => ({ field: field.id,
 /** Changes the list of rules. What is no longer there goes at the same time. */
 export function changeSort(ctx, id, change) {
   holdNone(ctx);
-  return setOptions(ctx, id, () => ({ sort: only(change(sortOf(ctx, id))) }));
+  return setOptions(ctx, id, (kept) => ({ sort: only(change(sortOf(ctx, id, kept))) }));
 }
 
 /** From a heading. A field that is sorted by already is turned round or let go, and any other takes over. */
@@ -403,7 +464,7 @@ export const sortBy = (ctx, id, field, down) =>
 
 /** Changes which columns there are and their order. The first change settles the ones that are there now. */
 export const changeColumns = (ctx, note, nodes, change) =>
-  setOptions(ctx, note.id, () => ({ columns: change(columnsOf(ctx, note, nodes).map((f) => f.id)) }));
+  setOptions(ctx, note.id, (kept) => ({ columns: change(columnsOf(ctx, note, nodes, kept).map((f) => f.id)) }));
 
 export const setWidth = (ctx, id, column, width) =>
   setOptions(ctx, id, ({ widths }) => {
@@ -436,8 +497,8 @@ export const bare = ({ field, ...rest }) => ({ ...rest, field: field.id });
 
 export function changeFilter(ctx, id, change) {
   holdNone(ctx);
-  return setOptions(ctx, id, () => {
-    const next = change(filterOf(ctx, id));
+  return setOptions(ctx, id, (kept) => {
+    const next = change(filterOf(ctx, id, kept));
     return next && { filter: { any: next.any, rules: next.rules.map(bare) } };
   });
 }
@@ -445,8 +506,8 @@ export function changeFilter(ctx, id, change) {
 export const clearFilterOf = (ctx, id) => changeFilter(ctx, id, () => ({ any: false, rules: [] }));
 
 export const changeColours = (ctx, id, change) =>
-  setOptions(ctx, id, () => {
-    const next = change(coloursOf(ctx, id));
+  setOptions(ctx, id, (kept) => {
+    const next = change(coloursOf(ctx, id, kept));
     return next && { colours: next.map(bare) };
   });
 

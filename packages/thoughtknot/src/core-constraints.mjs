@@ -6,6 +6,7 @@ import { assertUtcZ, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, assertNodeAutomationAllowed } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { assertHasView, isUserView } from './user-views.mjs';
 
 const NODE_ROLES = new Set(['element', 'container', 'lens']);
 const PROMOTABLE_TO_CONTAINER_KINDS = new Set(['note', 'items', 'row_note']);
@@ -224,8 +225,9 @@ export function translateSqliteConstraintError(err) {
 }
 
 /** A note has one row of options. A second one would hide the first, and what the user chose would seem to be gone. */
-export function assertCanHoldView(db, noteId, ownerId) {
+export function assertCanHoldView(db, noteId, ownerId, deltas = null) {
   assertNodeExists(db, noteId, 'target_container_id');
+  assertHasView(db, noteId, ownerId, deltas);
   if (ownerId !== 'app:options') return;
   const own = 'SELECT id FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL';
   const row = db.prepare(own).get(noteId, ownerId);
@@ -240,6 +242,6 @@ export const DRAWING_OWNER = 'app:drawing';
  * app keeps beside a line while that line is saved, which whoever may draw the line may write.
  */
 export function assertMayWriteView(actorKind, ownerId, { isWithInk = false, isSaved = false } = {}) {
-  const isUsers = ownerId === 'default' || ownerId === DRAWING_OWNER || isSaved;
+  const isUsers = ownerId === 'default' || ownerId === DRAWING_OWNER || isUserView(ownerId) || isSaved;
   assertActorAllowed(actorKind, { privileged: isUsers && !isWithInk });
 }

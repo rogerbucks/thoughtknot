@@ -17,6 +17,60 @@ const DOWN = { lo: 't', hi: 'b', lo2: 'l', hi2: 'r' };
 const overlaps = (a, b, { lo2, hi2 }) => min(a[hi2], b[hi2]) > max(a[lo2], b[lo2]);
 
 /**
+ * Gives for an item, one by one, those that can be in one row with it and start at `from` or after it, in that order, and
+ * some that are not in its row. They are dealt out over strips as wide as an item is on average, so that not every item
+ * is held against every other one.
+ */
+function rowsOf(ordered, { lo, lo2, hi2 }) {
+  const wide = max(1, ordered.reduce((sum, o) => sum + o[hi2] - o[lo2], 0) / ordered.length);
+  const strips = new Map();
+  const ends = (o) => [Math.floor(o[lo2] / wide), Math.floor(o[hi2] / wide)];
+  ordered.forEach((o, i) => {
+    const [first, last] = ends(o);
+    for (let n = first; n <= last; n += 1) {
+      if (!strips.has(n)) strips.set(n, []);
+      strips.get(n).push(i);
+    }
+  });
+  return (a, from) => {
+    const [first, last] = ends(a);
+    const rows = [];
+    for (let n = first; n <= last; n += 1) {
+      const row = strips.get(n);
+      if (row) rows.push({ row, at: firstFrom(row, (i) => ordered[i][lo] >= from) });
+    }
+    return () => {
+      let next = Infinity;
+      for (const { row, at } of rows) if (at < row.length && row[at] < next) next = row[at];
+      // One that is in several strips comes once.
+      for (const one of rows) if (one.row[one.at] === next) one.at += 1;
+      return ordered[next] ?? null;
+    };
+  };
+}
+
+/** The place of the first one in a list that `isIt`, when all after it are as well. */
+function firstFrom(list, isIt) {
+  let [low, high] = [0, list.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (isIt(list[middle])) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+/** Whether these hide all of one side of an item, so that nothing further on is right beside it. */
+function isCovered(a, beside, { lo2, hi2 }) {
+  let to = a[lo2];
+  for (let was = null; to < a[hi2] && was !== to;) {
+    was = to;
+    for (const o of beside) if (o[lo2] <= to) to = max(to, o[hi2]);
+  }
+  return to >= a[hi2];
+}
+
+/**
  * Items beside each other with nothing between them, in one direction. They are the same for as long as an item is
  * dragged, so they are looked for once.
  */
@@ -26,27 +80,40 @@ function pairsOf(others, way) {
   known.set(others, both);
   if (both.has(way)) return both.get(way);
   const { lo, hi } = way;
-  const order = [...others].sort((a, b) => a[lo] - b[lo]);
+  const ordered = [...others].sort((a, b) => a[lo] - b[lo]);
+  const longest = ordered.reduce((most, o) => max(most, o[hi] - o[lo]), 0);
+  const inRowWith = rowsOf(ordered, way);
   const pairs = [];
   for (const a of others) {
-    const beside = order.filter((o) => o[hi] > a[hi] && overlaps(o, a, way));
-    beside.forEach((b, i) => {
-      if (b[lo] <= a[hi]) return;
-      const isBetween = beside.slice(0, i).some((c) => c[lo] < b[lo] && overlaps(c, b, way));
+    // One that starts further back than the longest one is long ends before this one does.
+    const next = inRowWith(a, a[hi] - longest);
+    const beside = [];
+    let last = Infinity;
+    for (let b = next(); b && b[lo] <= last; b = next()) {
+      if (b[hi] <= a[hi] || !overlaps(b, a, way)) continue;
+      const isBetween = b[lo] <= a[hi] || beside.some((c) => c[lo] < b[lo] && overlaps(c, b, way));
       if (!isBetween) pairs.push([a, b]);
-    });
+      beside.push(b);
+      if (isCovered(a, beside, way)) last = b[lo];
+    }
   }
   both.set(way, pairs);
   return pairs;
 }
 
-/** What an item can line up with in one direction. A lower rank goes first, and nearer things before those far away. */
-function pullsOf(me, others, way, page) {
+/**
+ * What an item can line up with in one direction, from no further than `near`. A lower rank goes first, and nearer things
+ * before those far away.
+ */
+function pullsOf(me, others, way, page, near) {
   const { lo, hi, lo2, hi2 } = way;
   const size = me[hi] - me[lo];
   const found = [];
-  const add = (to, line, rank, refs = [], gaps = []) => found.push({ to, line, rank, refs, gaps });
+  const isNear = (to) => abs(to - me[lo]) <= near;
+  const add = (to, line, rank, refs = [], gaps = []) => isNear(to) && found.push({ to, line, rank, refs, gaps });
   for (const o of others) {
+    // Most are nowhere near it, and this runs at every step.
+    if (o[lo] - size - near > me[lo] || o[hi] + near < me[lo]) continue;
     const far = max(0, o[lo2] - me[hi2], me[lo2] - o[hi2]) / 1e5;
     const middle = (o[lo] + o[hi]) / 2;
     add(o[lo], o[lo], 2 + far, [o]);
@@ -79,11 +146,8 @@ function pullsOf(me, others, way, page) {
   return found;
 }
 
-const nearest = (pulls, now, near) =>
-  pulls
-    .map((one) => ({ ...one, off: abs(one.to - now) }))
-    .filter(({ off }) => off <= near)
-    .sort((a, b) => a.rank - b.rank || a.off - b.off)[0] ?? null;
+const nearest = (pulls, now) =>
+  pulls.map((one) => ({ ...one, off: abs(one.to - now) })).sort((a, b) => a.rank - b.rank || a.off - b.off)[0] ?? null;
 
 /** The line that shows what an item lined up with, and the gaps that are the same. */
 function linesFor(pull, me, way) {
@@ -105,8 +169,8 @@ function linesFor(pull, me, way) {
  * has to be.
  */
 export function pullTo(me, others, { page = 0, near = 6 } = {}) {
-  const x = nearest(pullsOf(me, others, ACROSS, page), me.l, near);
-  const y = nearest(pullsOf(me, others, DOWN, 0), me.t, near);
+  const x = nearest(pullsOf(me, others, ACROSS, page, near), me.l);
+  const y = nearest(pullsOf(me, others, DOWN, 0, near), me.t);
   const at = boxAt(x?.to ?? me.l, y?.to ?? me.t, me.r - me.l, me.b - me.t);
   return { box: at, lines: [...linesFor(x, at, ACROSS), ...linesFor(y, at, DOWN)] };
 }
@@ -221,6 +285,16 @@ export function settle(boxes) {
     done.push(...now);
   }
   return out;
+}
+
+/**
+ * The same as `settle`, for when it was done before: `was` has the boxes that went in then, where none had to make way.
+ * With none of the changed ones over another that is so again, and it is known without looking at all pairs (#3962).
+ */
+export function isSettled(boxes, was) {
+  if (was?.length !== boxes.length) return false;
+  const moved = boxes.filter((box, i) => ['l', 't', 'r', 'b'].some((side) => box[side] !== was[i][side]));
+  return moved.length < 100 && moved.every((box) => boxes.every((o) => o === box || !clash(box, o)));
 }
 
 /** Makes the gaps between items `by` times as large. The items keep their sizes, and those in a line stay in it. */

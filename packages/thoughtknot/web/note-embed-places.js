@@ -119,13 +119,11 @@ function openAnswers(fields, versions, answers, { nodes, placements }) {
  * Makes a dated copy of what a place shows now, and gives its id. A copy is never taken back, so it has a step of its own,
  * and Undo is only about the line that names it. `seen` is what the user looked at, when they chose this from a list.
  */
-export async function freeze(ctx, id, seen = null) {
-  const { kept } = await ctx.inOwnStep(ctx.newStep())(`${ctx.coreBase()}/places/freeze`, {
-    method: 'POST',
-    body: { note: id, seen },
-  });
-  return kept;
-}
+export const freeze = async (ctx, id, seen = null) => (await keepCopy(ctx, id, seen)).kept;
+
+/** The same, with its date: `{ kept, frozen_at }`. With `open` it is of the note as it is open, and those that it lists. */
+export const keepCopy = (ctx, id, seen = null, open = null) =>
+  ctx.inOwnStep(ctx.newStep())(`${ctx.coreBase()}/places/freeze`, { method: 'POST', body: { note: id, seen, open } });
 
 /** How a new place in this note starts: `follows` or `frozen`. What a decision shows stays as it was. */
 export const startIn = async (ctx, noteId) => (await read(ctx, [], noteId)).starts;

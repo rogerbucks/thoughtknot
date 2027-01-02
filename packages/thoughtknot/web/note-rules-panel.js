@@ -26,6 +26,8 @@ import { directionInside } from './note-sort.js';
 import { numberShown, readLocal, readingLine, signsOf } from './note-typed.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
+import { hiddenButton } from './note-left-out.js';
+import { placesShown, showsRows } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteRulesPanel', {
@@ -68,6 +70,7 @@ const say = wordsFor('noteRulesPanel', {
   stopSorting: 'Stop sorting',
   filters: { one: '{count} filter', other: '{count} filters' },
   filterChip: '{words} · {left} of {all}',
+  filterAll: '{words} · all {all}',
   filter: 'Filter',
   clearFilters: 'Clear the filters',
   lanes: 'Lanes',
@@ -231,7 +234,7 @@ export function ruleEditor(ctx, rule, { key, fields, forColour, put, remove }) {
 const fieldsHere = ({ local }) => [NAME, ...local.fields, CHECKED];
 /** A new rule starts with the first field that is in use, because most rules are about those. */
 function newRule(ctx, id, forColour) {
-  const inside = new Set(ctx.local.placements.filter((p) => p.parent_id === id).map((p) => p.child_id));
+  const inside = new Set(placesShown(ctx.local, id).map((p) => p.child_id));
   const field =
     fieldsFor(
       ctx,
@@ -406,7 +409,10 @@ function chip(ctx, { tab, text, label, clear, panel = 'options' }) {
 }
 
 /** The chips above the items: how they are sorted, filtered and coloured. */
-export function renderChips(ctx, { activeNode: { id }, eff }) {
+export function renderChips(ctx, { activeNode, eff }) {
+  // A table says it above its rows, and its columns are no fields of notes.
+  if (showsRows(ctx, activeNode)) return [];
+  const { id } = activeNode;
   const chips = [];
   const [first, ...more] = sortOf(ctx, id);
   if (first && eff.layout_mode !== 'spatial') {
@@ -420,9 +426,11 @@ export function renderChips(ctx, { activeNode: { id }, eff }) {
     const { rules } = filterOf(ctx, id);
     const on = rules.filter((rule) => testOf(rule, []));
     const words = on.length === 1 ? ruleWords(on[0]) : say('filters', { count: on.length });
-    const text = say('filterChip', { words, left: count.left, all: count.all });
+    const isAll = count.left === count.all;
+    const text = say(isAll ? 'filterAll' : 'filterChip', { words, left: count.left, all: count.all });
     const run = () => void clearFilterOf(ctx, id);
     chips.push(chip(ctx, { tab: 'filter', label: say('filter'), text, clear: { label: say('clearFilters'), run } }));
+    chips.push(...hiddenButton(ctx));
   }
   const group = groupedBy(ctx, id);
   if (group && GROUPED_LAYOUTS.includes(eff.layout_mode)) {

@@ -22,12 +22,14 @@ import { canTakeItems } from './note-screen-used.js';
 import { isInLinks } from './note-links.js';
 import { isOnHill } from './note-measures.js';
 import { isInTree } from './note-tree.js';
-import { itemCount, untitled } from './common-words.js';
+import { showsOthers } from './note-views.js';
+import { itemCount, quoted, untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenDrag', {
   dragHint: 'Drag between items, or hold over a note',
   hold: 'Hold: {what}',
+  elsewhere: 'To move it, open {note}',
 });
 
 const HOLD_MS = 350;
@@ -105,8 +107,7 @@ function copyOf(ctx, el, { x, y, byButton }) {
   // From the Move button, which can be far from the item, it comes to the pointer.
   const by = byButton ? [24, 14] : [Math.min(x - left, across - 16), y - top];
   const start = [x - by[0], top];
-  const go = ([toX, toY]) => {
-    const at = ctx.hostEl.getBoundingClientRect();
+  const go = ([toX, toY], at = ctx.hostEl.getBoundingClientRect()) => {
     box.style.transform = `translate(${(toX - at.left) / zoom}px, ${(toY - at.top) / zoom}px)`;
   };
   go(start);
@@ -125,6 +126,22 @@ export function bindDragging(ctx) {
   let drag = null;
   let swallow = false;
 
+  /** An item of a canvas that is under the pointer, or in use, does not open for reading while another one is dragged. */
+  const keepShut = (...els) => {
+    for (const el of els) {
+      const slot = el?.closest?.('.layout-body-spatial > .tk-slot');
+      if (!slot || drag.shut.has(slot)) continue;
+      slot.classList.add('stays-shut');
+      drag.shut.add(slot);
+    }
+  };
+
+  /** The press can have started to select words, and then the browser goes on with that. */
+  const selectNothing = () => {
+    const selection = doc.getSelection?.();
+    if (selection && !selection.isCollapsed) selection.removeAllRanges();
+  };
+
   /** What letting go does now: what is under the pointer after a hold, and otherwise the place between two items. */
   const chosen = () => {
     const { held, choice, spot, at, onMap } = drag;
@@ -135,6 +152,8 @@ export function bindDragging(ctx) {
   const draw = () => {
     const { chip, label, hint, line, copy, held, target, choice, spot, at, onMap, x, y } = drag;
     const isReady = held && Boolean(choice?.run);
+    // Measured before anything changes, or the browser has to lay out the page again at every step.
+    const box = hostEl.getBoundingClientRect();
     for (const el of hostEl.querySelectorAll('.is-drop-into')) el.classList.remove('is-drop-into', 'is-ready');
     const now = chosen();
     const isOnMap = Boolean(now) && now === onMap?.choice;
@@ -152,29 +171,36 @@ export function bindDragging(ctx) {
     hint.textContent = now && !isReady && choice?.run ? say('hold', { what: choice.say }) : '';
     drawSpot(ctx, line, spot && !spot.lit && now && !isOnMap && (now === at || spot.isDeeper) ? spot : null);
     chip.classList.toggle('is-ready', Boolean(now?.run));
-    drawLines(ctx, isOnMap ? onMap : null);
+    drawLines(ctx, isOnMap ? onMap : null, box);
     linesAlong(ctx, isOnMap ? onMap.moved : null);
     drag.shown = isOnMap ? onMap.shown : copy?.place(x, y);
-    copy?.go(drag.shown);
-    const box = hostEl.getBoundingClientRect();
-    const left = Math.min(x - box.left + 14, box.width - chip.offsetWidth - 8);
+    copy?.go(drag.shown, box);
+    const words = `${label.textContent}\n${hint.textContent}\n${Boolean(now?.run)}`;
+    if (drag.size?.words !== words) drag.size = { words, w: chip.offsetWidth, h: chip.offsetHeight };
+    chip.style.visibility = '';
+    const { w, h } = drag.size;
+    const left = Math.min(x - box.left + 14, box.width - w - 8);
     // Above a finger, which would hide it, and below a mouse pointer.
-    const below = y - box.top + (drag.isTouch ? -chip.offsetHeight - 28 : 18);
-    const top = Math.min(below, box.height - chip.offsetHeight - 8);
+    const below = y - box.top + (drag.isTouch ? -h - 28 : 18);
+    const top = Math.min(below, box.height - h - 8);
     Object.assign(chip.style, { left: `${Math.max(8, left)}px`, top: `${Math.max(8, top)}px` });
   };
 
   const aim = () => {
     drag.isStale = false;
     const under = doc.elementFromPoint?.(drag.x, drag.y);
+    keepShut(under);
     // A row of a data table only goes to another lane or day of it.
     if (drag.what.aim) {
       const { spot = null, at = null } = drag.what.aim(under, drag) ?? {};
       Object.assign(drag, { spot: at?.run ? spot : null, at, refused: at && !at.run ? at.say : null });
       return void draw();
     }
-    const isKept = isInTree(drag.what, under) || isInLinks(drag.what, under) || isOnHill(drag.what, under);
-    const target = isKept ? null : noteUnder(ctx, drag.what, drag, under);
+    // What the open note shows from another one is moved there. Here it can only go to another lane, day or box.
+    const isShown = showsOthers(ctx.local, drag.what.from);
+    const isKept = isShown || isInTree(drag.what, under) || isInLinks(drag.what, under) || isOnHill(drag.what, under);
+    const found = isKept ? null : noteUnder(ctx, drag.what, drag, under);
+    const target = showsOthers(ctx.local, found?.note.id) ? null : found;
     if (target?.note.id !== drag.target?.note.id) {
       clearTimeout(drag.timer);
       drag.held = false;
@@ -186,13 +212,15 @@ export function bindDragging(ctx) {
       }
     }
     const lane = laneUnder(ctx, drag.what, under, drag);
-    const spot = lane ?? spotUnder(ctx, drag.what, drag, under);
+    const beside = lane || isShown ? null : spotUnder(ctx, drag.what, drag, under);
+    const spot = lane ?? (showsOthers(ctx.local, beside?.note?.id) ? null : beside);
     const at = lane ? dropInLane(ctx, drag.what, lane, drag.alt) : spot && dropAt(ctx, drag.what, spot, drag.alt);
-    drag.refused = lane && at && !at.run ? at.say : null;
+    const { dataFrom } = ctx.local;
+    drag.refused = lane && at && !at.run ? at.say : isShown && !at ? say('elsewhere', { note: quoted(ctx.local.nodes.find((n) => n.id === dataFrom.id)) }) : null; // prettier-ignore
     // Held over a note that shows its items, it goes to the exact place in it.
     const isIn = at && spot.isDeeper && spot.note === target?.note;
     const choice = isIn ? at : target && dropOn(ctx, drag.what, target.note, drag.alt);
-    const onMap = drag.copy && dropOnMap(ctx, drag.what, drag, under);
+    const onMap = isShown ? null : drag.copy && dropOnMap(ctx, drag.what, drag, under);
     Object.assign(drag, { target, choice, spot: at?.run ? spot : null, at, onMap });
     draw();
   };
@@ -200,6 +228,7 @@ export function bindDragging(ctx) {
   /** Scrolls the note while the item is held near its top or bottom edge. */
   const scrollAtEdge = () => {
     if (!drag) return;
+    selectNothing();
     const { top, bottom } = ui.scroll.getBoundingClientRect();
     const isUp = drag.y >= top && drag.y < top + EDGE;
     const by = isUp ? -STEP : drag.y > bottom - EDGE ? STEP : 0;
@@ -215,10 +244,11 @@ export function bindDragging(ctx) {
   };
 
   const lift = () => {
-    const { what, el, x, y, alt, id, isTouch } = press;
+    const { what, el, x, y, alt, id, isTouch, wasOn } = press;
     clearTimeout(press.timer);
     const copyAt = press;
     press = null;
+    const box = hostEl.getBoundingClientRect();
     hold(ctx);
     // The press may have put the cursor in a title or started to select words.
     if (el.contains(doc.activeElement)) doc.activeElement.blur();
@@ -233,10 +263,11 @@ export function bindDragging(ctx) {
     line.hidden = true;
     const copy = el.cloneNode && el.tagName !== 'TR' ? copyOf(ctx, el, copyAt) : null;
     hostEl.append(...(copy ? [copy.box] : []), line, chip);
+    const opens = ui.treeHost.querySelector('.is-empty') !== null;
     // Places that only show while something is dragged, such as empty days, leave it under the finger.
-    const { top } = el.getBoundingClientRect();
+    const top = opens && el.getBoundingClientRect().top;
     hostEl.classList.add('is-dragging');
-    ui.scroll.scrollTop += el.getBoundingClientRect().top - top;
+    if (opens) ui.scroll.scrollTop += el.getBoundingClientRect().top - top;
     const ids = new Set(what.nodes.map((n) => n.id));
     const lifted = what.aim
       ? [el]
@@ -244,31 +275,69 @@ export function bindDragging(ctx) {
           (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from && !isShownInWords(one),
         );
     for (const one of lifted) one.classList.add('is-lifted');
-    drag = { what, el, id, isTouch, x, y, alt, chip, label, hint, line, copy, lifted, kept: {}, maps: new Map() };
+    drag = {
+      wasOn,
+      what,
+      el,
+      id,
+      isTouch,
+      x,
+      y,
+      alt,
+      chip,
+      label,
+      hint,
+      line,
+      copy,
+      lifted,
+      shut: new Set(),
+      kept: {},
+      maps: new Map(),
+    };
+    keepShut(el, doc.activeElement);
     hostEl.setPointerCapture?.(id);
-    aim();
-    scrollAtEdge();
+    const frame = copy && globalThis.requestAnimationFrame;
+    if (!frame) {
+      aim();
+      return scrollAtEdge();
+    }
+    // The copy shows in the hand first. To look what is under it waits until the page is laid out for that, because it
+    // would make the browser do that twice, and a large canvas takes long (#3962).
+    chip.style.visibility = 'hidden';
+    drag.isStale = true;
+    drag.shown = copy.place(x, y);
+    copy.go(drag.shown, box);
+    drag.frame = frame(() => (drag.frame = frame(scrollAtEdge)));
   };
 
   /** Ends the press or the drag, and does what letting go does now if it `isKept`. */
   const end = (isKept = false) => {
     clearTimeout(press?.timer);
+    // The item can stay on the screen after this (#3942).
+    const held = drag ?? press;
+    if (held?.wasOn) held.el.draggable = true;
     press = null;
     if (!drag) return;
-    const { timer, frame, chip, line, copy, lifted, what, shown } = drag;
+    const { timer, frame, chip, line, copy, lifted, shut, what, shown, onMap } = drag;
     const go = isKept ? chosen()?.run : null;
+    const holdNow = () => {
+      if (!go || !copy || what.aim) return;
+      const [left, top] = shown;
+      holdPlaces(ctx, new Map(what.nodes.map((n) => [n.id, { x: left, y: top }])));
+    };
+    // What moves on a canvas is at once where it goes, so nothing has to glide there.
+    const show = go && go === onMap?.choice.run ? onMap.choice.show : null;
+    if (show) ctx.local.glide = null;
     clearTimeout(timer);
     globalThis.cancelAnimationFrame?.(frame);
     drag = null;
     for (const el of [chip, line, copy?.box]) el?.remove();
-    drawLines(ctx, null);
-    linesAlong(ctx, null);
-    if (go && copy && !what.aim) {
-      const [left, top] = shown;
-      holdPlaces(ctx, new Map(what.nodes.map((n) => [n.id, { x: left, y: top }])));
-    }
+    hostEl.querySelector('.tk-map-lines')?.remove();
+    linesAlong(ctx, show ? show() : null);
+    if (!show) holdNow();
     hostEl.classList.remove('is-dragging');
     for (const el of lifted) el.classList.remove('is-lifted');
+    for (const el of shut) el.classList.remove('stays-shut');
     for (const el of hostEl.querySelectorAll('.is-drop-into')) el.classList.remove('is-drop-into', 'is-ready');
     // The browser still sends a press for the button or finger that was let go. It is not meant for what is there.
     swallow = true;
@@ -278,8 +347,9 @@ export function bindDragging(ctx) {
 
   const grab = (ev, { what, el, isTouch, byButton = null }) => {
     // The browser's own way of dragging would take over.
+    const wasOn = el.draggable === true;
     el.draggable = false;
-    press = { what, el, isTouch, byButton, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };
+    press = { wasOn, what, el, isTouch, byButton, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };
     if (isTouch && !byButton) press.timer = setTimeout(lift, HOLD_MS);
   };
 
@@ -363,6 +433,11 @@ export function bindDragging(ctx) {
     ui.treeHost,
     'dragstart',
     stopIf(() => Boolean(press || drag)),
+  );
+  on(
+    doc,
+    'selectstart',
+    stopIf(() => Boolean(drag)),
   );
   on(ui.treeHost, 'contextmenu', stopIf(isTouched));
   on(

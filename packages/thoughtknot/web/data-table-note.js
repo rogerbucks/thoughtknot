@@ -174,6 +174,7 @@ function drawValues(ctx, { table, title, columns, values, links }) {
 /** The row that a note is of. It is read again when the notes are, and what was there stays until then. */
 export function renderRowOf(ctx, node) {
   const { doc, local } = ctx;
+  ctx.readsItself = true;
   const base = ctx.coreBase();
   const box = mk(doc, 'section', 'tk-dt-of');
   const all = (local.rowsOfNotes ??= new Map());

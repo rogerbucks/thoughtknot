@@ -115,6 +115,6 @@
 }
 
 /* The lane for what has no value is there to take it off, so an empty one shows only while an item is in the hand. */
-.tk-lane.is-empty.is-rest:not(.is-dragging *, :only-child) {
+.tk-lane.is-empty.is-rest:not(.is-dragging :where(.is-empty), :only-child) {
   display: none;
 }

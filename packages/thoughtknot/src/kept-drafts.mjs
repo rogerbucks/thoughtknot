@@ -5,6 +5,7 @@ import { LOOK_KEY } from './kept-look.mjs';
 import { Refusal } from './schema.mjs';
 import { CODE_KEY, COPIED, LIST_SEEN_KEY, PRIVATE_NAME_KEY } from './space-files.mjs';
 import { TYPING_KEY } from './typing-key.mjs';
+import { LAST_VIEWS } from './user-views.mjs';
 
 const START = 'draft/';
 const OLD_MS = 30 * 24 * 60 * 60 * 1000;
@@ -16,7 +17,7 @@ const HELD_MS = 150_000;
 const isDraftKey = (key) => key.startsWith(START);
 /** What the user is typing, how the app looks, and which workspace this is. An export leaves it out, and an import keeps what is there. */
 export const isOfThisCopy = (key) =>
-  [TYPING_KEY, CODE_KEY, PRIVATE_NAME_KEY, LIST_SEEN_KEY, LOOK_KEY].includes(key) ||
+  [TYPING_KEY, CODE_KEY, PRIVATE_NAME_KEY, LIST_SEEN_KEY, LOOK_KEY, LAST_VIEWS].includes(key) ||
   key.startsWith(COPIED) ||
   isDraftKey(key);
 

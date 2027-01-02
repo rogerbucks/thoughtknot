@@ -1,0 +1,76 @@
+/* Overview (#3851): notes as small pictures, in the boxes of their groups, with lines between linked ones */
+
+.layout-body-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(16px * var(--tk-space, 1));
+}
+
+/* The lines are measured from here. A box inside it is no start of its own. */
+.is-root > .layout-body-overview {
+  position: relative;
+}
+
+.layout-body-overview > .tk-slot:has(> .tk-tile) {
+  /* Over the lines. */
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: calc(132px * var(--tk-text-scale, 1));
+  max-width: 100%;
+}
+
+.layout-body-overview > .tk-slot:has(> .tk-container) {
+  max-width: 100%;
+}
+
+.layout-body-overview > .tk-slot > .tk-container {
+  padding: 8px 12px 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius, 8px);
+  background: none;
+}
+
+.layout-body-overview > .tk-slot > .tk-container > :is(.tk-page, .tk-container-lead) {
+  display: none;
+}
+
+/* The box is small, so its name is close to what is in it. */
+.layout-body-overview .tk-container:not(.is-root) > .tk-container-head {
+  margin-block: 0 8px;
+
+  & > :not(.tk-expander, .tk-container-title, .tk-held-count) {
+    display: none;
+  }
+}
+
+.tk-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.tk-tile > .tk-lay-pic {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.tk-tile > .tk-element-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: calc(13px * var(--tk-text-scale, 1));
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tk-tile-about {
+  color: var(--tk-muted);
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}

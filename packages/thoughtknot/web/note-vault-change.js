@@ -6,6 +6,7 @@ import { stopDrawing } from './note-pen-off.js';
 import { whenReleased } from './note-fields-data.js';
 import { settle } from './note-screen-ink-pick.js';
 import { barButton, mk } from './note-screen-menus.js';
+import { forgetMenu } from './side-bar-menu.js';
 import { stopPainting } from './note-theme-painter.js';
 import { showTimeline } from './note-timeline.js';
 import { createStage2LocalState } from './stage2-fallback.js';
@@ -55,7 +56,7 @@ function clearLocal({ local, ownParts }) {
 export function showNoNote(ctx, ...parts) {
   const { hostEl, ui, local } = ctx;
   showTimeline(ctx, { id: null, _virtual: true }, false);
-  for (const host of [ui.treeHost, ui.inkSvg, ui.minimapHost, ui.itemBar, ui.overrideHost, ui.pressHost, ui.reasons])
+  for (const host of [ui.treeHost, ui.inkSvg, ui.minimapHost, ui.itemBar, ui.pressHost, ui.reasons])
     if (host) host.textContent = '';
   for (const host of [ui.itemBar, ui.markBar, ui.inkBox, ui.sizer, ui.pressHost, ui.reasons])
     if (host) host.hidden = true;
@@ -87,8 +88,9 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * belongs. It waits no longer than `maxMs`, for a server that does not answer.
  */
 async function leaveVault(ctx, { maxMs = 3000 } = {}) {
-  const { doc, hostEl, local, screen } = ctx;
-  if (hostEl.contains?.(doc.activeElement)) doc.activeElement.blur?.();
+  const { doc, hostEl, local, screen, side } = ctx;
+  // A name that is typed in the side bar is saved as well.
+  if ((side?.frame ?? hostEl).contains?.(doc.activeElement)) doc.activeElement.blur?.();
   void ctx.stopEditing();
   // The menu that the vault is chosen in can take the end of the press.
   ctx.endPress?.();
@@ -99,6 +101,7 @@ async function leaveVault(ctx, { maxMs = 3000 } = {}) {
   stopDrawing(ctx);
   screen.find.forget();
   screen.panels.close({ refocus: false });
+  forgetMenu(ctx);
   ctx.quickLook.hide();
   ctx.slashPalette.close();
   const until = Date.now() + maxMs;
@@ -115,6 +118,7 @@ function enterVault(ctx, drawBars) {
   local.renderer?.cancel();
   screen.panels.close({ refocus: false });
   clearLocal(ctx);
+  forgetMenu(ctx);
   // The panel of a row would keep that row.
   delete screen.fill['data-row'];
   // The words of comments belong to the notes that are gone, though the list itself is a part of the screen.

@@ -8,11 +8,16 @@ import { isDated, renderDates } from './note-dates.js';
 import { renderCompare } from './note-compare.js';
 import { isMeasured, renderMeasures } from './note-measures.js';
 import { isLinked, renderLinks } from './note-links.js';
+import { drawTile } from './note-overview.js';
+import { treeOf } from './side-bar-tree.js';
 import { renderTree } from './note-tree.js';
 import { renderPivot } from './note-pivot.js';
-import { arranged, itemsIn, leaveNew } from './note-options.js';
+import { arranged, itemsIn, leaveNew, optionsOf } from './note-options.js';
 import { renderFieldRow } from './note-fields.js';
 import { renderDataTable } from './data-table.js';
+import { DATA_VIEWS } from './data-table-views.js';
+import { optionsHome, shownNote } from './note-views.js';
+import { resolveEffectiveView } from './view-overrides.js';
 import { renderRowOf } from './data-table-note.js';
 import { renderNoteTable } from './note-table.js';
 import { canHoldItems } from './note-page.js';
@@ -21,7 +26,7 @@ import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBa
 import { evaluateClientSearch, normalizeSearchParams, renderSearchFilterBar } from './search-filter-ui.js';
 import { executeSlashCommand } from './slash-commands.js';
 import { buildMaps, changeFilter, clearFilter, listAreas, scopeActiveContainer } from './stage2-scope.js';
-import { createSlashHandlers } from './stage2-slash-actions.js';
+import { createSlashHandlers, whereToAdd } from './stage2-slash-actions.js';
 import { capture, fileUrl } from './note-files.js';
 import { canTakeItems, isGroup, noteAround, reveal, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
 import { wordsFor } from './words.js';
@@ -209,6 +214,9 @@ export async function runSlash(ctx, cmd) {
   }
 }
 
+/** The layout that the open note shows with, also one that is only tried. */
+const layoutNow = (ctx, node) => resolveEffectiveView(shownNote(ctx, node), ctx.local.activeOverride).layout_mode;
+
 export function makeTreeCallbacks(ctx, nodesById, activeNode) {
   const { local, api, coreBase, setStatus, loadStage, renderStage, renderInspector } = ctx;
   const toggleSet = (set, key) => {
@@ -228,7 +236,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     if (open && node?.role === 'container' && id !== local.activeContainerId) return void ctx.openNote(id);
     ctx.selectItem(id);
   };
-  return {
+  const callbacks = {
     renderFields: (node) => renderFieldRow(ctx, node),
     nameFields: (node, values, how) => nameFields(ctx, node, values, how),
     onSelect: (id) => selectAndInspect(id, { open: false }),
@@ -237,6 +245,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       if (!ctx.inkController?.getState().drawMode) ctx.selectItem(id);
     },
     countIn: (id) => itemsIn(ctx, id).length,
+    spaceIn: (id) => optionsOf(ctx, id).space,
     onOpen: (id, { isButton = false } = {}) => {
       // While several are picked, two quick presses pick one and let it go.
       if ((isButton || !local.picked) && !ctx.inkController?.getState().drawMode) ctx.openNote(id);
@@ -267,8 +276,13 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       if (data.mode === 'pivot') return renderPivot(ctx, node, data, nodesById);
       return isDated(data.mode) ? renderDates(ctx, node, data, nodesById) : null;
     },
+    drawTile: (node) => drawTile(ctx, node, treeOf(ctx).kidsOf(node.id).length, callbacks),
     renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),
-    renderData: (node, how) => renderDataTable(ctx, node, how),
+    renderData: (node, how) => {
+      const isOpen = optionsHome(ctx, node.id) === local.activeContainerId;
+      const as = isOpen ? layoutNow(ctx, nodesById.get(local.activeContainerId)) : null;
+      return DATA_VIEWS.includes(as) ? ctx.drawRowsAs(node, as) : renderDataTable(ctx, node, how);
+    },
     renderRowOf: (node) => renderRowOf(ctx, node),
     onSeekTimestamp: (ms) => ctx.timeline?.data && ctx.timeline.jump(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
@@ -287,12 +301,14 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       setStatus(say('tabBeside'));
     },
     onDropCardToTab: async (plan) => {
-      const body = plan.newPlacementPayload;
+      const { parent_id: at, ...place } = plan.newPlacementPayload;
+      const body = { ...place, parent_id: whereToAdd(local, at)?.id ?? at };
       await ctx.asStep(() => api(`${coreBase()}/placements`, { method: 'POST', body }));
       await loadStage();
       setStatus(say('tabAdded'));
     },
   };
+  return callbacks;
 }
 
 export { buildMaps };

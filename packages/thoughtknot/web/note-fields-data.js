@@ -17,6 +17,7 @@ import { notFit } from './field-words.js';
 import { checkTotal, fieldsIn, isFormula, parseFormula } from './formula-parse.js';
 import { formulaShown, formulaTyped, numberShown, readLocal, signsOf } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
+import { placesShown } from './note-views.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
@@ -61,10 +62,10 @@ export const rawOf = (node, field) => answerFor(node, field, propsOf(node));
 
 /** Whether some items of a note may not be here, because the vault has more notes than one screen loads. */
 export function isShort({ local }, id) {
-  const { isCut, placements, nodes } = local;
+  const { isCut, nodes } = local;
   if (isCut?.placements || !isCut?.nodes) return Boolean(isCut?.placements);
   const here = new Set(nodes.map((n) => n.id));
-  return placements.some((p) => p.parent_id === id && !here.has(p.child_id));
+  return placesShown(local, id).some((p) => !here.has(p.child_id));
 }
 
 /** Works formulas out from the notes as they are now. An item that a filter hides still counts in the note it is in. */

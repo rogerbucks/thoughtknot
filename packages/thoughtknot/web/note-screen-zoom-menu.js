@@ -1,7 +1,7 @@
 // The menu of the zoom, and what a note is kept to open at (#3398). The zooming itself is in `note-screen-zoom.js`.
 
 import { optionsOf, setOptions } from './note-options.js';
-import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { isPhoneWide, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenZoomMenu', {
@@ -24,8 +24,8 @@ const CHOICES = Object.freeze([0.5, 0.75, 1, 1.5, 2]);
 export const percent = (by) => `${Math.round(by * 100)}%`;
 
 /** The kind of screen, because what fits on one does not fit on another. */
-export function screenKind({ ui }) {
-  if (ui.phoneBar.getClientRects?.().length > 0) return 'phone';
+export function screenKind(ctx) {
+  if (isPhoneWide(ctx)) return 'phone';
   return globalThis.matchMedia?.('(pointer: coarse)').matches ? 'tablet' : 'desktop';
 }
 

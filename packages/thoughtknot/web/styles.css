@@ -237,6 +237,26 @@ button:disabled {
   flex-wrap: wrap;
 }
 
+/* The tools of the canvas show only where the canvas does. */
+.is-off-canvas
+  .canvas-toolbar
+  > :is(
+    #tool-select,
+    #tool-note,
+    #tool-connect,
+    #tool-ink,
+    #btn-open-note,
+    #btn-delete-selected,
+    #btn-ocr-ink,
+    :has(> #route-mode)
+  ) {
+  display: none;
+}
+
+body.is-off-canvas:not(.is-publisher-page) .canvas-toolbar > :has(> #preset-select) {
+  display: none;
+}
+
 .tool.active {
   background: var(--tk-brand);
   border-color: var(--tk-brand);

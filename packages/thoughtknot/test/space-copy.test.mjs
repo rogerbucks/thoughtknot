@@ -790,6 +790,27 @@ test('what the user typed stays as it is, and any form of a link to a note that 
   assert.ok(Object.values(JSON.parse(row.properties_json)).includes('spring-plan-2027'));
 });
 
+test('a saved view that shows another note shows the copy of it in the other workspace (#3841)', async (t) => {
+  const { first, a, inside, copy } = await start(t);
+  const ids = await inside(first, ({ repo }) => {
+    const [main, bills] = ['Main', 'Bills'].map((title) => note(repo, title, { role: 'container' }));
+    const view = { target_container_id: main.id, owner_id: 'app:view', persistence: 'saved' };
+    repo.createViewOverride(
+      { ...view, deltas_json: { v: 1, from: bills.id } },
+      { actorKind: 'human', actorId: 'human' },
+    );
+    return [main.id, bills.id];
+  });
+  // The second time the first ones are there, and it gets ids of its own.
+  for (let nth = 0; nth < 2; nth += 1) assert.equal((await copy(first, { ids }, { code: a })).status, 201);
+  await inside(a, ({ db }) => {
+    const shown = db.prepare("SELECT json_extract(deltas_json, '$.from') FROM view_overrides").pluck().all();
+    const bills = db.prepare("SELECT id FROM nodes WHERE title = 'Bills'").pluck().all();
+    assert.equal(new Set(bills).size, 2);
+    assert.deepEqual(shown.sort(), bills.sort());
+  });
+});
+
 test('a saved view keeps no rule that names a choice that stays behind', () => {
   const view = {
     filters: [

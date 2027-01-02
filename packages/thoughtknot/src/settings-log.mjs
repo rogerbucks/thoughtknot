@@ -5,6 +5,7 @@
 // a key, an address, a folder or the name of a mailbox can say something about the user or a client, and the log is in
 // every backup.
 import { logRevision } from './core-revisions.mjs';
+import { PIN_OWNER, POINTER_OWNER, isOfPlace } from './user-views.mjs';
 
 export const SETTINGS = 'settings';
 const shown = (name) => ({ name, isShown: true });
@@ -186,4 +187,17 @@ export function valuesOf(rows) {
   });
   const kept = all.filter((one) => !one.isHidden);
   return kept.length > 0 ? kept : null;
+}
+
+/** What was done when no more is known of it. A pin of the side bar is kept beside a note, and so are its views. */
+export function plainWords(rows, readKept) {
+  const [{ table_name: table, record_id: id, op }] = rows;
+  if (table !== 'view_overrides') return 'Changed';
+  const kept = rows.length > 1 ? null : readKept(id);
+  const owner = kept?.owner_id;
+  // A place in the words that shows another view is no change of a list.
+  if (owner === POINTER_OWNER && isOfPlace(kept.deltas_json)) return 'Changed a view in';
+  if (owner === POINTER_OWNER) return { insert: 'Saved something in', delete: 'Took something off' }[op] ?? 'Changed';
+  if (owner !== PIN_OWNER) return 'Changed a view of';
+  return { insert: 'Pinned', delete: 'Took off the side bar' }[op] ?? 'Moved the pin of';
 }

@@ -1,5 +1,6 @@
 // Undo and redo on the note screen (#3359): the keys, two rows in the menu and the button in each message. What can be undone is read from the change log, so it is still there after closing the app.
 
+import { takeAll } from './note-views-held.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { menuRow, mk } from './note-screen-menus.js';
 import { isOthers } from './other-records.js';
@@ -187,7 +188,9 @@ export function describeDone(kind, out) {
 /** Reads everything again after a change that was made on the server. */
 export async function refresh(ctx) {
   holdPlaces(ctx);
-  await ctx.loadStage();
+  takeAll(ctx);
+  // Where it only moved something back, only that is drawn (#3962).
+  await ctx.loadStage({ moved: true });
   // The rest of the app keeps its own copies, and saving an old one would bring the change back.
   await ctx.onChecked().catch(() => {});
   const { local } = ctx;

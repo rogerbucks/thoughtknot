@@ -251,7 +251,6 @@ function apply(slot, tier, mode) {
   const { look, place } = looks.get(slot);
   const isGrid = mode === 'grid';
   const isMap = mode === 'spatial';
-  if (isMap) standIn(place, slot.parentElement);
   // Turning is for a canvas, and everything else shows it upright.
   turnBox(slot, isMap ? look.turn : 0);
   // One that shows only its title is as high as that.
@@ -313,20 +312,27 @@ export function sizeAll(bodies) {
   const all = bodies.filter((body) => [...SIZED, ...ROOMY].includes(modeOf(body)) && body.parentElement);
   for (const body of all) {
     // A map is the same on every screen, and scrolls where there is little room.
-    const room = isMapBody(body) ? 'wide' : tierOf(body.parentElement, rooms.get(body));
-    rooms.set(body, { room, width: body.clientWidth });
+    if (isMapBody(body)) rooms.set(body, { room: 'wide' });
+    else rooms.set(body, { room: tierOf(body.parentElement, rooms.get(body)), width: body.clientWidth });
   }
+  // How wide the column of a map is gets measured too, where an item was not put anywhere yet.
+  for (const body of all.filter(isMapBody)) for (const slot of slotsOf(body)) standIn(placeFor(slot), body);
   for (const body of all) sizeItems(body, rooms.get(body).room);
   for (const body of all.filter(isMapBody)) placeItems(body);
 }
 
 /** Those that are being changed keep their place on a map, and the others make way. */
 const trying = new WeakMap();
+/** Whether sizes that are not saved show on this canvas, or did until it was last drawn. */
+export const isTrying = (body) => trying.has(body);
 
-function placeItems(body) {
+function placeItems(body, onlyMoved = false) {
   const slots = [...body.children].filter((slot) => looks.has(slot));
-  placeOnMap(body, slots, placeFor, trying.get(body));
+  placeOnMap(body, slots, placeFor, { first: trying.get(body), onlyMoved });
 }
+
+/** Puts the items of a canvas in their places after some only moved. Each has its size, and keeps it (#3962). */
+export const placeAgain = (canvas) => placeItems(canvas, true);
 
 function sizeItems(body, tier) {
   const mode = modeOf(body);

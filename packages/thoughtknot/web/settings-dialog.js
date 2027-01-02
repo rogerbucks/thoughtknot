@@ -52,6 +52,9 @@
     wcagYContrast: 'wcag a11y contrast focus target icon labels vision motor keyboard',
     lessScreen: 'Less on screen',
     oneNextStep: 'One next step and one part of a screen at a time',
+    swipes: 'Swipes',
+    swipesTouch: 'Shortcuts with a finger, each with a button that does the same',
+    swipeGesture: 'swipe gesture touch finger flick slide',
     focusCalmQuiet: 'focus calm quiet simple busy adhd overwhelmed declutter',
     reminders: 'Reminders',
     remindersQuietTime: 'Reminders and quiet time',
@@ -145,12 +148,6 @@
     allHostSettings: 'All host settings saved. Appearance changes apply immediately.',
     noSettingsMatch:
       'No settings match "{query}". Try theme, font, zoom, backup, sqlcipher, fastmail, omlx, tls, or passkey.',
-    lookThoughtknotWindow: 'Look for the ThoughtKnot window on your Mac and paste the new key there.',
-    noAnswerFrom: 'No answer from ThoughtKnot. Check the key status and try again.',
-    keyNotChanged: 'Key not changed: {what}',
-    waitingYourMac: 'Waiting for your Mac…',
-    changeKey: 'Change key',
-    addKey: 'Add key',
     configured: 'Configured ✓',
     notSet: 'Not set',
     fastmailApiToken: 'Fastmail API Token',
@@ -189,7 +186,6 @@
     hostOnlySecrets: 'Host-Only Secrets Privacy Boundary',
     encryptedConnectorSecrets: 'Encrypted connector secrets and passkeys never cross MCP',
     securitySecretMcp: 'security secret mcp boundary privacy keychain sealed host only',
-    secretsStatus: 'Security & Secrets Status',
     secretsStatusReadOnly: 'Security & Secrets Status (Read-Only)',
     secretsVaultSecrets: 'Secrets Vault (secrets.sealed.json)',
     lockedKeychainUnavailable: 'Locked (Keychain unavailable)',
@@ -755,6 +751,17 @@
       });
       hostEl.append(less);
     }
+    const swipes = window.__TK_SWIPES__?.settingsCard(() => renderAppearanceSection(doc, hostEl));
+    if (swipes) {
+      tagSearchable(swipes, {
+        tabId: 'appearance',
+        section: say('accessibility'),
+        label: say('swipes'),
+        hint: say('swipesTouch'),
+        keywords: say('swipeGesture'),
+      });
+      hostEl.append(swipes);
+    }
     const remind = window.__TK_REMINDERS__?.settingsCard();
     if (remind) {
       tagSearchable(remind, {
@@ -1014,7 +1021,6 @@
     existingNodes = null,
     getReadOnlyStatus = () => null,
     onSignInRequest = null,
-    changeFastmailKey = null,
     getPrivateSetup = () => null,
   }) {
     if (!dialog) return null;
@@ -1027,8 +1033,6 @@
     let isSaving = false;
     let loadedHostSnap = null;
     let hostAuthNeeded = false;
-    // Kept outside the DOM because every snapshot re-renders the read-only tabs, even while the key window is open.
-    const keyChange = { busy: false, message: '', tone: '' };
 
     const titleId = dialog.getAttribute('aria-labelledby') || 'settingsDialogTitle';
     dialog.setAttribute('aria-labelledby', titleId);
@@ -1297,60 +1301,6 @@
       if (searchInput.value.trim()) applySearch();
     }
 
-    async function runFastmailKeyChange() {
-      if (keyChange.busy) return;
-      const show = (busy, message, tone) => {
-        Object.assign(keyChange, { busy, message, tone });
-        for (const node of dialog.querySelectorAll('.tk-key-change')) paintKeyChange(node);
-        setStatus(message);
-      };
-      show(true, say('lookThoughtknotWindow'), '');
-      try {
-        const res = await changeFastmailKey();
-        const message = res?.message || say('noAnswerFrom');
-        show(false, message, res?.ok ? 'is-ok' : 'is-warn');
-      } catch (err) {
-        show(false, say('keyNotChanged', { what: err?.message || err }), 'is-warn');
-      }
-    }
-
-    function paintKeyChange(node) {
-      const btn = node.querySelector('button');
-      const note = node.querySelector('.tk-key-change-status');
-      const configured = Boolean(getReadOnlyStatus()?.fastmailConfigured);
-      btn.textContent = keyChange.busy ? say('waitingYourMac') : configured ? say('changeKey') : say('addKey');
-      btn.setAttribute('aria-disabled', keyChange.busy ? 'true' : 'false');
-      note.textContent = keyChange.message;
-      note.className = `tk-settings-hint tk-key-change-status ${keyChange.tone}`.trim();
-    }
-
-    function buildKeyChange() {
-      const node = mk(doc, 'div', 'tk-settings-field tk-key-change');
-      const row = mk(doc, 'div', 'tk-settings-row');
-      const configured = Boolean(getReadOnlyStatus()?.fastmailConfigured);
-      const right = mk(doc, 'div', 'tk-settings-row');
-      const btn = mk(doc, 'button', 'tk-settings-btn');
-      btn.type = 'button';
-      btn.setAttribute('aria-describedby', 'tk-key-change-status');
-      btn.onclick = () => void runFastmailKeyChange();
-      right.append(
-        mk(
-          doc,
-          'span',
-          `tk-settings-badge${configured ? ' is-ok' : ''}`,
-          configured ? say('configured') : say('notSet'),
-        ),
-        btn,
-      );
-      row.append(mk(doc, 'span', 'tk-settings-label', say('fastmailApiToken')), right);
-      const note = mk(doc, 'span', 'tk-settings-hint tk-key-change-status');
-      note.id = 'tk-key-change-status';
-      note.setAttribute('role', 'status');
-      node.append(row, note);
-      paintKeyChange(node);
-      return node;
-    }
-
     function renderReadOnlyHostTabs(reasonText = '') {
       hostFormState = null;
       saveBtn.hidden = true;
@@ -1448,13 +1398,10 @@
 
       // Security & Secrets (STRICT READ-ONLY in MCP!)
       securityHost.textContent = '';
-      const canChangeKey = !hostApi && typeof changeFastmailKey === 'function';
       const secBanner = mk(doc, 'div', 'tk-settings-callout');
       secBanner.textContent =
         reasonText ||
-        (canChangeKey
-          ? 'Keys never cross MCP. Change key opens a window on your Mac, and the new key is encrypted there. For TLS, passkeys and other secrets, open the local ThoughtKnot host (http://127.0.0.1:8787) → Settings.'
-          : 'Encrypted secrets, TLS keys, and Passkeys are strictly host-only and never cross MCP. Open the local ThoughtKnot host (http://127.0.0.1:8787) → Settings to edit sealed credentials.');
+        'Encrypted secrets, TLS keys, and Passkeys are strictly host-only and never cross MCP. Open the local ThoughtKnot host (http://127.0.0.1:8787) → Settings to edit sealed credentials. ThoughtKnot never asks for a key in a pop-up window.';
       tagSearchable(secBanner, {
         tabId: 'security',
         section: say('privacyBoundary'),
@@ -1465,9 +1412,7 @@
       securityHost.appendChild(secBanner);
 
       const secCard = mk(doc, 'div', 'tk-settings-card');
-      secCard.appendChild(
-        mk(doc, 'h3', 'tk-settings-card-title', canChangeKey ? say('secretsStatus') : say('secretsStatusReadOnly')),
-      );
+      secCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('secretsStatusReadOnly')));
       if (existingNodes?.appMeta) {
         secCard.appendChild(existingNodes.appMeta);
       }
@@ -1477,12 +1422,11 @@
           ro.locked ? say('lockedKeychainUnavailable') : ro.hasSealedFile ? say('sealedAesGcm') : say('ready'),
         ],
         [say('localHttpsTls'), ro.tlsConfigured ? say('configured2') : say('httpLoopbackUnconfigured')],
-        ...(canChangeKey ? [] : [[say('fastmailApiToken'), ro.fastmailConfigured ? say('configured') : say('notSet')]]),
+        [say('fastmailApiToken'), ro.fastmailConfigured ? say('configured') : say('notSet')],
         [say('sqlcipherBearerToken'), ro.sqlcipherConfigured ? say('configured') : say('notSet')],
         [say('omlxLocalApi2'), ro.omlxConfigured ? say('configured') : say('localOptional')],
         [say('passkeysWebauthn'), say('hostOnlyOpen')],
       ];
-      if (canChangeKey) secCard.appendChild(buildKeyChange());
       for (const [label, val] of statusPairs) {
         const r = mk(doc, 'div', 'tk-settings-row');
         const cls =
@@ -1531,7 +1475,7 @@
         id: 'settings-vault-root',
         label: say('vaultRootFolder3'),
         value: cfg.vaultRoot || '',
-        placeholder: '~/.thoughtknot/vault',
+        placeholder: window.__TK_VERSION__?.isTest() ? '~/.thoughtknot-test/vault' : '~/.thoughtknot/vault',
         hint: say('pathWhereYour'),
       });
       tagSearchable(fVault.wrap, {

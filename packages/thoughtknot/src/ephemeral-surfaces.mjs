@@ -120,10 +120,11 @@ function hasStrongNodeReference(db, node, savedHumanIds, officialOrDecisionIds, 
   const savedVo = db
     .prepare(
       `SELECT id FROM view_overrides
-       WHERE target_container_id = ? AND persistence = 'saved'
-         AND created_by_kind = 'human' AND deleted_at IS NULL LIMIT 1`,
+       WHERE (target_container_id = @id OR (owner_id = 'app:pointer' AND json_extract(deltas_json, '$.to') = @id)
+           OR (owner_id IN ('app:view', 'app:draft') AND json_extract(deltas_json, '$.from') = @id))
+         AND persistence = 'saved' AND created_by_kind = 'human' AND deleted_at IS NULL LIMIT 1`,
     )
-    .get(node.id);
+    .get({ id: node.id });
   if (savedVo) return 'attached_saved_view_override';
 
   return null;
