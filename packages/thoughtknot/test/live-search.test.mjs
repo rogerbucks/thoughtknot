@@ -191,6 +191,35 @@ test('a new row in such a view is a record of that kind, and it has no place in 
   assert.equal(fx.db.db.prepare('SELECT COUNT(*) FROM placements WHERE child_id = ?').pluck().get(made.id), 0);
 });
 
+test('a record that had to wait goes in the topic that it was typed in', async (t) => {
+  const fx = await start(t);
+  const other = { role: 'container', topic: 'money', kind: 'note' };
+  const isTopic = { properties_json: { _legacy_collection: 'topics', _legacy_id: 'money' } };
+  fx.repo.createNode({ ...other, id: 'money', title: 'money', ...isTopic }, ME);
+  fx.repo.createNode({ ...other, id: 'bills', title: 'bills' }, ME);
+  await fx.ws.load();
+  await fx.choose('risks');
+  await fx.pressKeyed('new-row');
+  const box = fx.byKey('box-new-row');
+  box.value = 'Hail';
+  box.oninput();
+  fx.before = () => {
+    throw new Error('Failed to fetch');
+  };
+  box.onkeydown({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
+  await untilQuiet();
+  const waits = () => [...fx.ctx.local.unsaved.values()];
+  assert.equal(waits().length, 1);
+  fx.before = null;
+  fx.ctx.openNote('bills');
+  await untilQuiet();
+  for (const one of waits()) await one.again();
+  await untilQuiet();
+  assert.equal(waits().length, 0);
+  const topic = fx.db.db.prepare("SELECT topic FROM nodes WHERE title = 'Hail'").pluck().all();
+  assert.deepEqual(topic, ['garden']);
+});
+
 test('the server takes no search that it does not know, and no fact that a record does not have', async (t) => {
   const fx = await start(t);
   const view = (from) =>

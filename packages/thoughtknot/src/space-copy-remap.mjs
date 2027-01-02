@@ -7,6 +7,7 @@ import { startedAgain } from './research-shape.mjs';
 import { isPlainObject } from './schema.mjs';
 import { withKeysThere, withoutChoices } from './space-copy-fields.mjs';
 import { GENERAL, legacyIdOf, readInner } from './space-copy-read.mjs';
+import { isLive } from '../web/live-search.js';
 import { rowCollection } from './sqlite-vault-helpers.mjs';
 
 const PKS = Object.freeze({
@@ -184,6 +185,13 @@ function valueWriter(names, writeText, { isOurs, topic, fieldKeys, files }) {
 const sameUnless = (text, before, after) =>
   canonicalJson(before) === canonicalJson(after) ? text : JSON.stringify(after);
 
+/** A view that fills itself (#3930) lists other records there, so what it was filtered by here stays behind. */
+function unfiltered(value) {
+  if (!isLive(value?.from)) return value;
+  const { filter: _filter, ...rest } = value;
+  return rest;
+}
+
 /** Every row as it is written there. `files` has the new name of each file, and `fields` comes from bringFields. */
 export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, wholeTopic, from, to, isOurs, now, tier }) {
   const names = new Map([...ids, ...fields.ids, ...files]);
@@ -323,7 +331,11 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
     // The first version of a tidied line has the id of that line as its name.
     name: view.owner_id === DRAWING_OWNER ? (ids.get(view.name) ?? view.name) : view.name,
     target_container_id: ids.get(view.target_container_id),
-    deltas_json: json(view.deltas_json, undefined, (value) => withoutChoices(value, fields.unusedChoices) ?? {}),
+    deltas_json: json(
+      view.deltas_json,
+      undefined,
+      (value) => withoutChoices(unfiltered(value), fields.unusedChoices) ?? {},
+    ),
     updated_at: now,
   }));
   return out;

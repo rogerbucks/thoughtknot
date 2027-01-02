@@ -811,6 +811,39 @@ test('a saved view that shows another note shows the copy of it in the other wor
   });
 });
 
+test('a view that fills itself goes along without its filter, and one of a topic stays (#3930)', async (t) => {
+  const { first, a, inside, copy } = await start(t);
+  const id = await inside(first, ({ repo }) => {
+    const main = note(repo, 'Main', { role: 'container' });
+    const filter = { any: false, rules: [{ id: 'r', field: 'name', op: 'has', value: 'Tapir' }] };
+    for (const from of ['*live:risks', '*live:risks@garden'])
+      repo.createViewOverride(
+        {
+          ...{ target_container_id: main.id, owner_id: 'app:view', persistence: 'saved', name: from },
+          deltas_json: { v: 1, layout: 'table', from: '*live:risks', filter },
+        },
+        { actorKind: 'human', actorId: 'human' },
+      );
+    return main.id;
+  });
+  // The topic is not there in this small vault, so the view of it is written in by hand.
+  await inside(first, ({ db }) =>
+    db
+      .prepare(
+        "UPDATE view_overrides SET deltas_json = json_set(deltas_json, '$.from', name) WHERE name LIKE '*live:%@%'",
+      )
+      .run(),
+  );
+  assert.equal((await copy(first, { ids: [id] }, { code: a })).status, 201);
+  await inside(a, ({ db }) => {
+    const all = db.prepare("SELECT deltas_json FROM view_overrides WHERE owner_id = 'app:view'").pluck().all();
+    assert.deepEqual(
+      all.map((one) => JSON.parse(one)),
+      [{ v: 1, layout: 'table', from: '*live:risks' }],
+    );
+  });
+});
+
 test('a saved view keeps no rule that names a choice that stays behind', () => {
   const view = {
     filters: [

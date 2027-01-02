@@ -317,16 +317,20 @@ export function liveToAdd(local, { into = null, isSet = false } = {}) {
 /** The names that a record keeps its title under, where that is not `title`. */
 const TITLE_IN = { people: 'name', sources: 'name', questions: 'question', glossary: 'term' };
 
-/** A new record of the kind that a live search shows, and the first one where it shows several (#3930). */
-function recordFor(local, live, title) {
-  const { kinds, topic } = readLive(live);
+/** The topic that a new record goes in: the one that is looked in, or else that of the open note. */
+export function topicToAdd(local, live) {
   // One of the app's own screens is in no topic, and then it is the one that is open.
-  const at = topic ?? (isScreen(local.activeContainerId) ? local.rootNodeId : local.activeContainerId);
-  const area = local.nodes.find((n) => n.id === at);
-  const [kind] = kinds;
+  const open = isScreen(local.activeContainerId) ? local.rootNodeId : local.activeContainerId;
+  const at = readLive(live).topic ?? open;
+  return local.nodes.find((n) => n.id === at)?.topic || 'workspace-main';
+}
+
+/** A new record of the kind that a live search shows, and the first one where it shows several (#3930). */
+function recordFor(live, topic, title) {
+  const [kind] = readLive(live).kinds;
   return {
-    ...{ role: 'element', kind, title, topic: area?.topic || 'workspace-main', persistence: 'saved' },
-    content_json: { [TITLE_IN[kind] ?? 'title']: title, topic: area?.topic || 'workspace-main' },
+    ...{ role: 'element', kind, title, topic, persistence: 'saved' },
+    content_json: { [TITLE_IN[kind] ?? 'title']: title, topic },
     properties_json: { _mission_store: kind, _legacy_collection: kind },
   };
 }
@@ -344,7 +348,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
   const nodeTitle = title || newTitle(kind);
   const { nodePayload, inheritedTags } = applyFocusFilterToCreate(
     live
-      ? recordFor(local, live, nodeTitle)
+      ? recordFor(live, action.topic ?? topicToAdd(local, live), nodeTitle)
       : {
           role,
           kind,
