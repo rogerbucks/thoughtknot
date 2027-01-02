@@ -107,6 +107,8 @@ export function isCurrency(code) {
   return typeof code === 'string' && /^[A-Z]{3}$/.test(code);
 }
 
+export const isCurrencyFromItem = (field) => field?.kind === 'money' && field.settings?.currencyFromItem === true;
+
 /** How many digits a currency has after the point: 2 for dollars, and none for yen. */
 export const currencyDigits = once((currency) => {
   if (!isCurrency(currency)) return 2;

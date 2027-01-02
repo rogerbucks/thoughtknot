@@ -2,7 +2,8 @@
 
 import { compareNumbers } from './exact-decimals.js';
 import { NAME, CHECKED, keyFor, partsOf } from './note-rules.js';
-import { dateOf } from './field-values.js';
+import { dateOf, isCurrencyFromItem } from './field-values.js';
+import { currencyOfItem, orderCurrencies } from './money-groups.js';
 import { inWords, rawOf } from './note-fields-data.js';
 import { extractNodeTags } from './tags-ui.js';
 import { region } from './region.js';
@@ -59,11 +60,40 @@ function stepFor(range) {
 
 /** Numbers stand under their own value while there are few, and under bands such as `100 to under 200` when there are many. */
 function numberGroups(field, part, nodes) {
-  const say = (x) => (part ? x : inWords(field, x));
-  const values = nodes.map((node) => keyFor(node, field, part)).filter((key) => key.rank === 0);
-  const sorted = [...new Set(values.map((key) => key.value))].sort(compareNumbers);
-  if (sorted.length <= MOST_VALUES)
-    return (value) => ({ key: value, name: say(value), at: sorted.indexOf(value), value });
+  const isPerItem = isCurrencyFromItem(field) && !part;
+  const entries = nodes.map((node) => ({ node, key: keyFor(node, field, part) })).filter(({ key }) => key.rank === 0);
+  if (isPerItem) {
+    const withCur = entries.map(({ node, key }) => ({
+      node,
+      value: key.value,
+      cur: currencyOfItem(field, node) || 'invalid',
+    }));
+    const distinct = new Set(withCur.map((e) => e.cur));
+    if (distinct.size > 1) {
+      const order = [...orderCurrencies([...distinct]), ...(distinct.has('invalid') ? ['invalid'] : [])];
+      const byPair = new Map();
+      for (const e of withCur) if (!byPair.has(`${e.cur}|${e.value}`)) byPair.set(`${e.cur}|${e.value}`, e);
+      const pairs = [...byPair.values()].sort(
+        (a, b) => order.indexOf(a.cur) - order.indexOf(b.cur) || compareNumbers(a.value, b.value),
+      );
+      const indexOf = new Map(pairs.map((p, i) => [`${p.cur}|${p.value}`, i]));
+      return (value, node) => {
+        const key = `${currencyOfItem(field, node) || 'invalid'}|${value}`;
+        return { key, name: inWords(field, value, byPair.get(key)?.node ?? node), at: indexOf.get(key) ?? 0, value };
+      };
+    }
+  }
+  const sampleNode = isPerItem ? (entries[0]?.node ?? null) : null;
+  const say = (x, node = sampleNode) => (part ? x : inWords(field, x, node));
+  const sorted = [...new Set(entries.map(({ key }) => key.value))].sort(compareNumbers);
+  if (sorted.length <= MOST_VALUES) {
+    return (value, node) => ({
+      key: isPerItem ? `${currencyOfItem(field, node) || 'invalid'}|${value}` : value,
+      name: say(value, node),
+      at: sorted.indexOf(value),
+      value,
+    });
+  }
   const step = stepFor(Number(sorted.at(-1)) - Number(sorted[0]));
   return (value) => {
     const from = Math.floor(Number(value) / step) * step;
@@ -94,18 +124,22 @@ function placer(field, part, nodes) {
   }
   const isNumber = part === 'number' || ['number', 'money', 'percent', 'duration'].includes(field.kind);
   const byNumber = isNumber && numberGroups(field, part, nodes);
+  const isPerItem = isCurrencyFromItem(field) && !part;
   // Writing a date or an amount in words takes time, and many items have the same.
   const known = new Map();
-  const once = (value, make) => {
-    if (!known.has(value)) known.set(value, [make(value)]);
-    return known.get(value);
+  const once = (cacheKey, make, ...args) => {
+    if (!known.has(cacheKey)) known.set(cacheKey, [make(...args)]);
+    return known.get(cacheKey);
   };
   return (node) => {
     const { rank, value } = keyFor(node, field, part);
     if (rank === 2) return [];
     if (rank === 1) return [{ key: 'misfit', name: words('doesNotFit', { name: field.name }), at: null }];
-    if (byNumber) return once(value, byNumber);
-    if (field.kind === 'date') return once(value, part === 'month' ? monthGroup : dateGroup);
+    if (byNumber) {
+      const cacheKey = isPerItem ? `${currencyOfItem(field, node) || 'invalid'}|${value}` : value;
+      return once(cacheKey, byNumber, value, node);
+    }
+    if (field.kind === 'date') return once(value, part === 'month' ? monthGroup : dateGroup, value);
     if (field === CHECKED)
       return [{ key: String(value), name: value === 0 ? words('checked') : words('notChecked'), at: value }];
     if (field.kind === 'yesno')

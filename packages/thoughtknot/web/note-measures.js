@@ -2,10 +2,11 @@
 // letting go on the hill does. Totals are worked out each time, and only the choice of fields is kept with the note.
 
 import { blocksOf, placesIn, placesOn, scaleOf, stepAt } from './amounts.js';
-import { canHaveFields, formulaOf, isNumberKind, readValue } from './field-values.js';
+import { canHaveFields, formulaOf, isCurrencyFromItem, isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { renderChartLayout } from './container-render-views.js';
 import { boxOf } from './item-size.js';
 import { renderBlocksLayout, renderDashboardLayout, renderHillLayout, renderScatterLayout } from './layout-measures.js';
+import { fieldForItem, mixedCurrencyBanner, mixedCurrencyNotesIn, scopeToPrimaryCurrency } from './money-groups.js';
 import { makeField } from './note-field-add.js';
 import { chartRows, styledChart } from './note-chart-style.js';
 import { fieldsFor, hasFormula, inWords, isShort, rawOf } from './note-fields-data.js';
@@ -65,10 +66,12 @@ const MOST_TOTALS = 8;
 const MOST_FACTS = 3;
 const HILL_STEPS = [0, 25, 50, 75, 100];
 
+const hasVal = (node, field) => !isEmptyValue(rawOf(node, field));
+
 /** The number that an item has in a field, or null. `value` is only for a picture, and never for a total. */
 function numberIn(node, field) {
   if (!field || !canHaveFields(node)) return null;
-  const { empty, fits, value } = readValue(field, rawOf(node, field));
+  const { empty, fits, value } = readValue(fieldForItem(field, node), rawOf(node, field));
   const size = Number(value);
   return empty || !fits || !Number.isFinite(size) ? null : size;
 }
@@ -113,7 +116,7 @@ export function measuresOf(ctx, id, nodes = nodesIn(ctx, id)) {
   };
 }
 
-const valueText = (node, field) => inWords(field, rawOf(node, field));
+const valueText = (node, field) => inWords(field, rawOf(node, field), node);
 const pairText = (node, field) => say('pair', { name: field.name, text: valueText(node, field) });
 
 /** What says that a number is missing, with the way to add one. */
@@ -147,17 +150,29 @@ function scatterFor(ctx, note, items, how) {
     wrap.insertBefore(needs(ctx, note, { text: say('needTwo'), keys }), wrap.firstChild);
     return wrap;
   }
-  const at = new Map(items.map((item) => [item, [numberIn(item.node, across), numberIn(item.node, up)]]));
+  const allNodes = items.map((item) => item.node);
+  const scopedAcross = scopeToPrimaryCurrency(across, allNodes, { hasValue: hasVal });
+  const scopedUp = scopeToPrimaryCurrency(up, allNodes, { hasValue: hasVal });
+  const allowedAcross = new Set(scopedAcross.nodes);
+  const allowedUp = new Set(scopedUp.nodes);
+  const scopedItems = items.filter(({ node }) => allowedAcross.has(node) && allowedUp.has(node));
+  const at = new Map(scopedItems.map((item) => [item, [numberIn(item.node, across), numberIn(item.node, up)]]));
   const isIn = (item) => at.get(item).every((value) => value !== null);
-  const shown = items.filter(isIn);
+  const shown = scopedItems.filter(isIn);
   const words = ({ node }) => say('both', { first: pairText(node, across), second: pairText(node, up) });
-  const scales = [across, up].map((field, i) =>
+  const axisFields = [
+    isCurrencyFromItem(across) && scopedAcross.active
+      ? { ...across, settings: { ...across.settings, currency: scopedAcross.active } }
+      : across,
+    isCurrencyFromItem(up) && scopedUp.active ? { ...up, settings: { ...up.settings, currency: scopedUp.active } } : up,
+  ];
+  const scales = axisFields.map((field, i) =>
     scaleOf(
       shown.map((item) => at.get(item)[i]),
       { most: isPercent(field) ? 100 : 0 },
     ),
   );
-  const axes = [across, up].map((field, i) => ({
+  const axes = axisFields.map((field, i) => ({
     name: field.name,
     marks: scales[i].marks.map((mark) => ({ at: scales[i].at(mark), text: inWords(field, String(mark)) })),
   }));
@@ -166,9 +181,12 @@ function scatterFor(ctx, note, items, how) {
     items: shown.map((item) => ({ ...item, words: words(item) })),
     places: placesIn(points),
     axes,
-    rest: items.filter((item) => !isIn(item)),
+    rest: scopedItems.filter((item) => !isIn(item)),
   };
-  return renderScatterLayout(ctx.doc, data, how);
+  const wrap = renderScatterLayout(ctx.doc, data, how);
+  for (const warning of [scopedAcross.warning, scopedUp.warning].filter(Boolean).toReversed())
+    wrap.insertBefore(mixedCurrencyBanner(ctx.doc, warning), wrap.firstChild);
+  return wrap;
 }
 
 function blocksFor(ctx, note, items, how) {
@@ -179,9 +197,16 @@ function blocksFor(ctx, note, items, how) {
     wrap.insertBefore(needs(ctx, note, { text: say('needOne'), keys: ['size'] }), wrap.firstChild);
     return wrap;
   }
-  const sizes = new Map(items.map((item) => [item, numberIn(item.node, field) ?? 0]));
+  const scoped = scopeToPrimaryCurrency(
+    field,
+    items.map((item) => item.node),
+    { hasValue: hasVal },
+  );
+  const allowed = new Set(scoped.nodes);
+  const scopedItems = items.filter(({ node }) => allowed.has(node));
+  const sizes = new Map(scopedItems.map((item) => [item, numberIn(item.node, field) ?? 0]));
   // A size can't be zero or less, so those stand apart with their amount.
-  const shown = items.filter((item) => sizes.get(item) > 0).sort((a, b) => sizes.get(b) - sizes.get(a));
+  const shown = scopedItems.filter((item) => sizes.get(item) > 0).sort((a, b) => sizes.get(b) - sizes.get(a));
   const all = shown.reduce((sum, item) => sum + sizes.get(item), 0);
   const others = shown.length > MOST_BLOCKS ? shown.length - MOST_BLOCKS + 1 : 0;
   const drawn = shown.slice(0, shown.length - others).map((item) => sizes.get(item));
@@ -196,22 +221,35 @@ function blocksFor(ctx, note, items, how) {
     wide: blocksOf(drawn, WIDE),
     narrow: blocksOf(drawn, NARROW),
     others,
-    rest: items.filter((item) => sizes.get(item) <= 0),
+    rest: scopedItems.filter((item) => sizes.get(item) <= 0),
   };
-  return renderBlocksLayout(ctx.doc, data, how);
+  const wrap = renderBlocksLayout(ctx.doc, data, how);
+  if (scoped.warning) wrap.insertBefore(mixedCurrencyBanner(ctx.doc, scoped.warning), wrap.firstChild);
+  return wrap;
 }
 
 function hillFor(ctx, note, items, how) {
   const { hill: field } = measuresOf(ctx, note.id);
-  const at = new Map(items.map((item) => [item, numberIn(item.node, field)]));
-  const shown = items.filter((item) => at.get(item) !== null).sort((a, b) => at.get(a) - at.get(b));
+  const scoped = field
+    ? scopeToPrimaryCurrency(
+        field,
+        items.map((item) => item.node),
+        { hasValue: hasVal },
+      )
+    : null;
+  const allowed = scoped ? new Set(scoped.nodes) : null;
+  const scopedItems = allowed ? items.filter(({ node }) => allowed.has(node)) : items;
+  const at = new Map(scopedItems.map((item) => [item, numberIn(item.node, field)]));
+  const shown = scopedItems.filter((item) => at.get(item) !== null).sort((a, b) => at.get(a) - at.get(b));
   const data = {
     name: field?.name ?? say('progress'),
     items: shown.map((item) => ({ ...item, words: valueText(item.node, field) })),
     places: placesOn(shown.map((item) => at.get(item))),
-    rest: items.filter((item) => at.get(item) === null),
+    rest: scopedItems.filter((item) => at.get(item) === null),
   };
-  return renderHillLayout(ctx.doc, data, how);
+  const wrap = renderHillLayout(ctx.doc, data, how);
+  if (scoped?.warning) wrap.insertBefore(mixedCurrencyBanner(ctx.doc, scoped.warning), wrap.firstChild);
+  return wrap;
 }
 
 /** The totals of a note: how many there are and are checked, then each field with numbers. */
@@ -253,6 +291,8 @@ function dashboardFor(ctx, note, items, how) {
     })),
   };
   const wrap = renderDashboardLayout(ctx.doc, data, how);
+  for (const warning of mixedCurrencyNotesIn(fields, nodes, { hasValue: hasVal }).toReversed())
+    wrap.insertBefore(mixedCurrencyBanner(ctx.doc, warning), wrap.firstChild);
   if (isCut) wrap.insertBefore(mk(ctx.doc, 'p', 'tk-linked-say', say('short')), wrap.firstChild);
   return wrap;
 }
@@ -272,13 +312,21 @@ function chartFor(ctx, note, items, { callbacks }) {
     wrap.append(needs(ctx, note, { text: say('needBar'), keys: ['size'] }));
     return wrap;
   }
-  const points = items.flatMap(({ node }) => {
+  const scoped = scopeToPrimaryCurrency(
+    field,
+    items.map((item) => item.node),
+    { hasValue: hasVal },
+  );
+  const allowed = new Set(scoped.nodes);
+  const scopedItems = items.filter(({ node }) => allowed.has(node));
+  const points = scopedItems.flatMap(({ node }) => {
     const value = numberIn(node, field);
     if (value === null) return [];
     return [{ nodeId: node.id, label: node.title || untitled(), value, text: valueText(node, field) }];
   });
   const maxVal = points.reduce((most, { value }) => Math.max(most, Math.abs(value)), 0) || 1;
-  const none = items.length - points.length;
+  const none = scopedItems.length - points.length;
+  if (scoped.warning) wrap.append(mixedCurrencyBanner(doc, scoped.warning));
   wrap.append(
     mk(doc, 'p', 'tk-chart-name', field.name),
     renderChartLayout(doc, { points, maxVal }, { callbacks: { onSelect: callbacks.onPick } }),

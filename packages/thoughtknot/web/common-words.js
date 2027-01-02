@@ -85,6 +85,10 @@ const sayNew = wordsFor('newTitles', {
   glossary: 'New word',
   sources: 'New reference',
   feeds: 'New signal',
+  spend_ongoing: 'New ongoing spend',
+  spend_one_off: 'New one-off spend',
+  assets: 'New asset',
+  contracts: 'New contract',
   other: 'New {kind}',
 });
 export const newTitle = (kind) =>

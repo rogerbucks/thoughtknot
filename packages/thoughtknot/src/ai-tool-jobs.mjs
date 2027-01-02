@@ -41,26 +41,34 @@ const plain = (sent) => {
     return sent;
   }
 };
+const LIVE_FINANCE = new RegExp(`\\*live:[^"'\\s]*\\b(?:${TYPES_BY_JOB.finance.join('|')})\\b`, 'i');
 /** Where a request says a type, and a query that is one text, such as `kind:contracts`. */
 const TYPE_KEY = /(?:^|[._])(?:kinds?|types?|collections?|mission_store)$/i;
+const LIVE_KEY = /(?:^|[._])(?:from|deltas_json|deltas|filter|query)$/i;
 const IN_QUERY = new RegExp(
   `\\b(?:kinds?|types?|collections?)\\b["'\\s]*(?:[:=~]|\\bin\\b)[^:=]*${FINANCE_NAME.source}`,
   'i',
 );
 
-const saysType = (value, isType = false) => {
+const saysType = (value, isType = false, isLiveCheck = false) => {
   const one = plain(value);
   if (one && typeof one === 'object') {
-    if (Array.isArray(one)) return one.some((each) => saysType(each, isType));
+    if (Array.isArray(one)) return one.some((each) => saysType(each, isType, isLiveCheck));
     // Part of a query: `{ field: 'kind', op: '=', value: 'contracts' }`.
-    if (typeof one.field === 'string' && TYPE_KEY.test(one.field) && saysType(one.value, true)) return true;
-    return Object.entries(one).some(
-      ([key, each]) =>
-        saysType(each, isType || TYPE_KEY.test(key)) ||
-        (key === 'query' && typeof plain(each) === 'string' && IN_QUERY.test(plain(each))),
-    );
+    if (typeof one.field === 'string' && TYPE_KEY.test(one.field) && saysType(one.value, true, isLiveCheck)) {
+      return true;
+    }
+    return Object.entries(one).some(([key, each]) => {
+      const q = key === 'query' ? plain(each) : null;
+      return (
+        saysType(each, isType || TYPE_KEY.test(key), isLiveCheck || LIVE_KEY.test(key)) ||
+        (typeof q === 'string' && (IN_QUERY.test(q) || LIVE_FINANCE.test(q)))
+      );
+    });
   }
-  return isType && FINANCE_NAME.test(String(one));
+  return (
+    (isType && FINANCE_NAME.test(String(one))) || (isLiveCheck && typeof one === 'string' && LIVE_FINANCE.test(one))
+  );
 };
 
 /**
@@ -116,6 +124,36 @@ const setsFact = (body) => {
   }
   return JSON.stringify(sent).includes('*fact:');
 };
+const FINANCE_FACT_KEYS = Object.freeze([
+  'monthly',
+  'amount',
+  'value',
+  'debt',
+  'cost',
+  'monthly_fixed_min',
+  'monthly_fixed_max',
+  'liquid',
+  'auto_renew',
+  'vendor',
+  'counterparty',
+  'renewal_date',
+  'start_month',
+  'end_month',
+  'inflow',
+  'currency',
+]);
+const FINANCE_FACT_RE = new RegExp(`\\*fact:(?:${FINANCE_FACT_KEYS.join('|')})(?:\\.(?:text|need))?\\b`, 'i');
+
+const setsFinanceFact = (body) => {
+  let sent = body ?? '';
+  try {
+    if (typeof sent === 'string') sent = JSON.parse(sent);
+  } catch {
+    // What can't be read is looked at as it is, and refused later.
+  }
+  return FINANCE_FACT_RE.test(JSON.stringify(sent));
+};
+
 /** These are sent as a change, and only read. */
 const READING_POSTS = ['/nodes/query', '/focus-filter', '/search'];
 
@@ -129,7 +167,8 @@ function routeOf({ method = 'GET', path: sent, body }) {
   const isReading = verb === 'GET' || (verb === 'POST' && READING_POSTS.includes(clean));
   if (isReading) return read('research', ...finance);
   const records = route === 'fields' && setsFact(body) ? ['write'] : [];
-  return change(ROUTE_CHANGES[route], ...records, ...finance);
+  const factFinance = route === 'fields' && setsFinanceFact(body) ? ['finance'] : [];
+  return change(ROUTE_CHANGES[route], ...records, ...finance, ...factFinance);
 }
 
 const TOOLS = Object.freeze({

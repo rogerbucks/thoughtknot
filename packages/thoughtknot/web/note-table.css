@@ -611,3 +611,13 @@ span.tk-r-tint {
   margin: 0 8px 8px;
   padding-inline-start: 18px;
 }
+
+.tk-mixed-currency-warning {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--tk-warn);
+  border-radius: 6px;
+  background: var(--tk-well);
+  color: var(--tk-ink);
+  font-size: 14px;
+}

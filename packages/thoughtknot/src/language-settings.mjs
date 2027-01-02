@@ -84,6 +84,14 @@ export function languageSettings(configDir, change = {}) {
     if (change[key] !== undefined && !isPlainObject(change[key]))
       throw new Refusal('schema', `${key} must be an object.`);
   }
+  if (
+    change.region &&
+    Object.hasOwn(change.region, 'financeCurrency') &&
+    change.region.financeCurrency !== null &&
+    (typeof change.region.financeCurrency !== 'string' || !/^[A-Z]{3}$/.test(change.region.financeCurrency))
+  ) {
+    throw new Refusal('schema', 'Primary finance currency must be a 3-letter uppercase ISO currency code.');
+  }
   const was = readFile(configDir);
   const ai = { ...was.ai, ...change.ai };
   const on = ai.on === true;
@@ -103,6 +111,17 @@ export function languageSettings(configDir, change = {}) {
   // The app asks for the words of one language, once it knows which.
   if (typeof change.words !== 'string') return answer;
   return { ...answer, words: translationFor(change.words), names: storedNames() };
+}
+
+/** Reads `language.json` safely and returns the primary finance currency and region currency fallback. */
+export function primaryFinanceCurrency(appSettings) {
+  if (!appSettings?.configDir) return { currency: null, fallback: 'AUD' };
+  try {
+    const { region } = readFile(appSettings.configDir);
+    return { currency: region.financeCurrency || null, fallback: region.currency || 'AUD' };
+  } catch {
+    return { currency: null, fallback: 'AUD' };
+  }
 }
 
 /** What to tell AI now, or nothing. A setting that can't be read must never stop an answer. */

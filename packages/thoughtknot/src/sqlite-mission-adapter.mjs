@@ -196,14 +196,12 @@ export class SqliteMissionAdapter {
     return { snapshot: stamp, manifest };
   }
 
-  async derived(preloadedStores = null) {
+  async derived(preloadedStores = null, opts = {}) {
     const stores = preloadedStores && typeof preloadedStores === 'object' ? preloadedStores : {};
-    if (!preloadedStores) {
-      for (const storeName of LIVE_MISSION_STORES) {
-        stores[storeName] = await this.list({ zone: 'research', store: storeName });
-      }
-    }
-    return { ok: true, engine: 'sqlite3mc', changeSeq: this.studioDb.changeSeq(), ...computeMissionDerived(stores) };
+    if (!preloadedStores)
+      for (const s of LIVE_MISSION_STORES) stores[s] = await this.list({ zone: 'research', store: s });
+    const changeSeq = this.studioDb.changeSeq();
+    return { ok: true, engine: 'sqlite3mc', changeSeq, ...computeMissionDerived(stores, opts) };
   }
 }
 

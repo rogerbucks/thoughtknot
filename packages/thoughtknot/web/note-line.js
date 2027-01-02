@@ -3,11 +3,13 @@
 
 import { scaleOf } from './amounts.js';
 import { renderChartLayout } from './container-render-views.js';
+import { isCurrencyFromItem, isEmptyValue } from './field-values.js';
 import { renderLineLayout } from './layout-line.js';
+import { mixedCurrencyBanner, scopeToPrimaryCurrency } from './money-groups.js';
 import { groupsOf } from './note-groups.js';
 import { keyFor } from './note-rules.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
-import { inWords } from './note-fields-data.js';
+import { inWords, rawOf } from './note-fields-data.js';
 import { totalOf } from './note-totals.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
@@ -87,32 +89,42 @@ export function lineFor(doc, { nodes, field: amount, fields, measures, isCut }) 
   const { date, field } = line;
   const dated = date ? nodes.filter((node) => keyFor(node, date).rank === 0) : [];
   if (dated.length === 0) return (note(say('needDate')), wrap);
-  const along = monthsOf(date, dated);
-  const points = pointsOf(line, along);
+  const scoped = field
+    ? scopeToPrimaryCurrency(field, dated, { hasValue: (n, f) => !isEmptyValue(rawOf(n, f)) })
+    : { nodes: dated, active: '', warning: '' };
+  const activeField =
+    field && isCurrencyFromItem(field) && scoped.active
+      ? { ...field, settings: { ...field.settings, currency: scoped.active } }
+      : field;
+  if (scoped.warning) wrap.append(mixedCurrencyBanner(doc, scoped.warning));
   const name = field?.name ?? say('items');
   wrap.append(mk(doc, 'p', 'tk-chart-name', name));
-  if (points.length > 0) {
-    const scale = scaleOf(points.map(({ size }) => size));
-    // There is no half an item.
-    const isMark = (mark) => field || Number.isInteger(mark);
-    const marks = scale.marks.filter(isMark).map((mark) => ({
-      at: scale.at(mark),
-      text: field ? inWords(field, String(mark)) : region().number(mark),
-    }));
-    const label = say('picture', { name, date: date.name, first: points[0].name, last: points.at(-1).name });
-    const places = points.map((point, i) => ({
-      ...point,
-      x: points.length > 1 ? (i / (points.length - 1)) * 100 : 50,
-      y: scale.at(point.size),
-    }));
-    const maxVal = Math.max(...points.map(({ size }) => Math.abs(size))) || 1;
-    const bars = points.map((point) => ({ label: point.name, value: point.size, text: point.text }));
-    wrap.append(
-      renderLineLayout(doc, { label, marks, points: places }),
-      renderChartLayout(doc, { points: bars, maxVal }, { callbacks: {} }),
-    );
+  if (scoped.nodes.length > 0) {
+    const along = monthsOf(date, scoped.nodes);
+    const points = pointsOf({ ...line, field: activeField }, along);
+    if (points.length > 0) {
+      const scale = scaleOf(points.map(({ size }) => size));
+      // There is no half an item.
+      const isMark = (mark) => activeField || Number.isInteger(mark);
+      const marks = scale.marks.filter(isMark).map((mark) => ({
+        at: scale.at(mark),
+        text: activeField ? inWords(activeField, String(mark)) : region().number(mark),
+      }));
+      const label = say('picture', { name, date: date.name, first: points[0].name, last: points.at(-1).name });
+      const places = points.map((point, i) => ({
+        ...point,
+        x: points.length > 1 ? (i / (points.length - 1)) * 100 : 50,
+        y: scale.at(point.size),
+      }));
+      const maxVal = Math.max(...points.map(({ size }) => Math.abs(size))) || 1;
+      const bars = points.map((point) => ({ label: point.name, value: point.size, text: point.text }));
+      wrap.append(
+        renderLineLayout(doc, { label, marks, points: places }),
+        renderChartLayout(doc, { points: bars, maxVal }, { callbacks: {} }),
+      );
+    }
+    if (along.isCut) note(say('cut', { count: MOST_MONTHS }));
   }
-  if (along.isCut) note(say('cut', { count: MOST_MONTHS }));
   const left = nodes.length - dated.length;
   if (left > 0) note(say('none', { count: left, name: date.name }));
   return wrap;

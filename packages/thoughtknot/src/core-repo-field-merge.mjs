@@ -3,8 +3,9 @@
 // step of Undo takes everything apart again.
 import crypto from 'node:crypto';
 import { FORMULAS, cellOf, lastAnswer, withCell } from '../web/field-cells.js';
-import { FIELD_KINDS, formulaOf, isEmptyValue, readValue } from '../web/field-values.js';
+import { FIELD_KINDS, formulaOf, isCurrencyFromItem, isEmptyValue, readValue } from '../web/field-values.js';
 import { shownFormula } from '../web/formula-parse.js';
+import { currencyOnNode, rawCurrencyOnNode } from '../web/money-groups.js';
 import { applyOfficialDemotion } from './checked-records.mjs';
 import { refuseCircles } from './core-repo-calculated.mjs';
 import { HAS_FIELDS, cellUnder, keepMerge, save } from './core-repo-fields-kept.mjs';
@@ -29,7 +30,10 @@ function readPair(fields, fromId, intoId) {
     const [a, b] = [from, into].map((f) => `"${f.name}" is ${FIELD_KINDS[f.kind].toLowerCase()}`);
     throw new Refusal('conflict', `${a} and ${b}. Give them the same kind first.`);
   }
-  if (from.settings.currency !== into.settings.currency) {
+  if (Boolean(from.settings.currencyFromItem) !== Boolean(into.settings.currencyFromItem)) {
+    throw new Refusal('conflict', `"${from.name}" and "${into.name}" handle currencies differently.`);
+  }
+  if ((from.settings.currency ?? null) !== (into.settings.currency ?? null)) {
     throw new Refusal('conflict', `"${from.name}" and "${into.name}" are in different currencies.`);
   }
   const linked = fields.find((f) => [from, into].some((one) => [f.settings.start, f.settings.end].includes(one.id)));
@@ -105,6 +109,9 @@ export function tryMerge(db, intoId, { from: fromId } = {}) {
       title: node.title,
       rev: node.rev,
       is_deleted: node.deleted_at !== null,
+      ...(isCurrencyFromItem(pair.from)
+        ? { currency: currencyOnNode(node) || (rawCurrencyOnNode(node) ? '' : pair.from.settings.currency || '') }
+        : {}),
       from: side(mine),
       into: side(theirs),
     }));

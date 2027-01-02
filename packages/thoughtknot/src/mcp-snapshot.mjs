@@ -1,5 +1,6 @@
 // Snapshot assembly helpers for the ThoughtKnot MCP App.
 import { buildAppSettingsStatus } from './app-settings.mjs';
+import { primaryFinanceCurrency } from './language-settings.mjs';
 import { getRuntimeInfo } from './mcp-html.mjs';
 import { ZONE } from './mcp-tools-schema.mjs';
 import { computeMissionDerived } from './mission-derived.mjs';
@@ -7,33 +8,40 @@ import { normalizeMissionRecord, redactSqlCipherError } from './sqlcipher-adapte
 import { deriveCollectionLists } from './type-registry.mjs';
 import { WATCHER_TEMPLATES } from './watcher-config.mjs';
 
-async function loadSqlCipherStores(sqlcipherAdapter) {
+async function loadSqlCipherStores(sqlcipherAdapter, appSettings = null) {
   const missionStores = {};
   for (const st of deriveCollectionLists().LIVE_MISSION_STORES) {
     const rows = await sqlcipherAdapter.list({ zone: ZONE, store: st });
     missionStores[st] = rows.map((r) => normalizeMissionRecord(r, st));
   }
   const backupStatus = await sqlcipherAdapter.backupStatus().catch(() => null);
+  const { currency: primaryCurrency, fallback: fallbackCurrency } = primaryFinanceCurrency(appSettings);
+  const derivedOpts = { primaryCurrency, fallbackCurrency };
   const derived =
     typeof sqlcipherAdapter.derived === 'function'
-      ? await sqlcipherAdapter.derived(missionStores).catch(() => null)
-      : computeMissionDerived(missionStores);
+      ? await sqlcipherAdapter.derived(missionStores, derivedOpts).catch(() => null)
+      : computeMissionDerived(missionStores, derivedOpts);
   return { missionStores, backupStatus, derived };
 }
 
-async function resolveLiveMissionState(sqlcipherAdapter, fallbackMissionAdapter, sqlcipherConfigured) {
+async function resolveLiveMissionState(
+  sqlcipherAdapter,
+  fallbackMissionAdapter,
+  sqlcipherConfigured,
+  appSettings = null,
+) {
   let live = null;
   let sqlcipherError = null;
   if (sqlcipherAdapter) {
     try {
-      live = await loadSqlCipherStores(sqlcipherAdapter);
+      live = await loadSqlCipherStores(sqlcipherAdapter, appSettings);
     } catch (err) {
       sqlcipherError = redactSqlCipherError(err, sqlcipherAdapter);
     }
   }
   if (!live && fallbackMissionAdapter) {
     try {
-      live = await loadSqlCipherStores(fallbackMissionAdapter);
+      live = await loadSqlCipherStores(fallbackMissionAdapter, appSettings);
       if (live) sqlcipherError = null;
     } catch (err) {
       sqlcipherError = sqlcipherError || redactSqlCipherError(err, fallbackMissionAdapter);
@@ -73,6 +81,7 @@ export async function collectStudioSnapshot(
     sqlcipherAdapter,
     fallbackMissionAdapter,
     sqlcipherConfigured,
+    appSettings,
   );
   const readLocal = !sqlcipherConnected && !sqlcipherConfigured;
   if (!sqlcipherConnected) {

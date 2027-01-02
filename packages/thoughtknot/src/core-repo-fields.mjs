@@ -3,6 +3,7 @@
 // touches no note. A key that has no row is still a field: it gets its row the first time something is changed about it.
 import crypto from 'node:crypto';
 import { FIELD_KINDS, formulaOf, guessKind, isCurrency, isEmptyValue, readValue } from '../web/field-values.js';
+import { hasDifferentCurrency } from '../web/money-groups.js';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { HAS_FIELDS, comeBack, putValuesBack, takeValuesAway } from './core-repo-fields-kept.mjs';
 import { readCalculated } from './core-repo-calculated.mjs';
@@ -155,9 +156,8 @@ export function fieldCtx(raw = {}) {
 
 function readName(db, raw, ctx, id = null) {
   const name = typeof raw === 'string' ? raw.trim() : '';
-  if (!name || name.length > MAX_NAME || /\p{Cc}/u.test(name)) {
+  if (!name || name.length > MAX_NAME || /\p{Cc}/u.test(name))
     throw new Refusal('schema', `A field needs a name of 1 to ${MAX_NAME} characters.`);
-  }
   // Square brackets hold the names of fields in a formula.
   if (/[[\]]/.test(name)) throw new Refusal('schema', 'The name of a field can not have square brackets in it.');
   const all = [...listFields(db), ...linkFields(db, ctx)];
@@ -167,39 +167,34 @@ function readName(db, raw, ctx, id = null) {
 }
 
 function readKind(raw) {
-  if (!Object.hasOwn(FIELD_KINDS, String(raw))) {
+  if (!Object.hasOwn(FIELD_KINDS, String(raw)))
     throw new Refusal('schema', `kind must be one of ${Object.keys(FIELD_KINDS).join(', ')}.`);
-  }
   return raw;
 }
 
 export function readChoices(raw) {
-  if (!Array.isArray(raw) || raw.length > MAX_CHOICES) {
+  if (!Array.isArray(raw) || raw.length > MAX_CHOICES)
     throw new Refusal('schema', `choices must be a list of ${MAX_CHOICES} at most.`);
-  }
   const choices = raw.map((one) => {
     const name = String((isPlainObject(one) ? one.name : one) ?? '').trim();
     if (!name || name.length > MAX_CHOICE) throw new Refusal('schema', 'Each choice needs a name.');
     // The id is what a note holds, so a choice can be renamed without changing a note.
-    return {
-      id: isPlainObject(one) && typeof one.id === 'string' && one.id ? one.id.slice(0, MAX_CHOICE) : name,
-      name,
-    };
+    const cid = isPlainObject(one) && typeof one.id === 'string' && one.id ? one.id.slice(0, MAX_CHOICE) : name;
+    return { id: cid, name };
   });
-  for (const part of ['id', 'name']) {
-    if (new Set(choices.map((c) => c[part].toLowerCase())).size !== choices.length) {
+  for (const part of ['id', 'name'])
+    if (new Set(choices.map((c) => c[part].toLowerCase())).size !== choices.length)
       throw new Refusal('schema', 'Each choice can be in the list once.');
-    }
-  }
   return choices;
 }
 
 function readSettings(db, raw, kind, id = null) {
   if (!isPlainObject(raw)) throw new Refusal('schema', 'settings must be a JSON object.');
   if (canonicalJson(raw).length > 10_000) throw new Refusal('schema', 'The settings of this field are too long.');
-  if (kind === 'money' && !isCurrency(raw.currency)) {
+  if (raw.currencyFromItem !== undefined && typeof raw.currencyFromItem !== 'boolean')
+    throw new Refusal('schema', 'currencyFromItem must be a boolean.');
+  if (kind === 'money' && (!raw.currencyFromItem || (raw.currency ?? '') !== '') && !isCurrency(raw.currency))
     throw new Refusal('schema', 'Money needs a currency, such as AUD.');
-  }
   if (kind === 'duration' && (raw.start !== undefined || raw.end !== undefined)) {
     const dates = listFields(db).filter((f) => f.kind === 'date' && !formulaOf(f));
     const isDate = (id) => dates.some((f) => f.id === id);
@@ -216,12 +211,8 @@ function readSettings(db, raw, kind, id = null) {
       );
     }
     // With a date in two of them, moving one would leave the other wrong.
-    const other = listFields(db).find(
-      (f) =>
-        f.kind === 'duration' &&
-        f.id !== id &&
-        [f.settings.start, f.settings.end].some((d) => [raw.start, raw.end].includes(d)),
-    );
+    const hasOne = (f) => [f.settings.start, f.settings.end].some((d) => [raw.start, raw.end].includes(d));
+    const other = listFields(db).find((f) => f.kind === 'duration' && f.id !== id && hasOne(f));
     if (other) throw new Refusal('conflict', `"${other.name}" is linked to one of these dates already.`);
   }
   return raw;
@@ -272,12 +263,12 @@ function update(db, ctx, row, patch, op = 'update') {
 const valuesOf = (db, key) =>
   db
     .prepare(
-      `SELECT n.id, n.title, n.properties_json FROM nodes n
+      `SELECT n.id, n.title, n.properties_json, n.content_json FROM nodes n
        WHERE n.deleted_at IS NULL AND ${HAS_FIELDS} AND EXISTS (SELECT 1 FROM json_each(n.properties_json) j WHERE j.key = ?)
        ORDER BY n.title, n.id`,
     )
     .all(key)
-    .map(({ properties_json: props, ...node }) => ({ ...node, value: JSON.parse(props)[key] }))
+    .map((node) => ({ ...node, value: JSON.parse(node.properties_json)[key] }))
     .filter(({ value }) => !isEmptyValue(value));
 
 /** The live notes that have a formula of their own under a key. */
@@ -339,15 +330,22 @@ export function changeField(studioDb, id, expectedRev, input, rawCtx) {
       patch.choices_json = canonicalJson(readChoices(choicesIn(valuesOf(db, row.storage_key))));
     }
     if (input.settings !== undefined || kind !== row.kind) {
-      const given = readSettings(db, input.settings ?? JSON.parse(row.settings_json), kind, id);
+      const prev = JSON.parse(row.settings_json);
+      const given = readSettings(db, input.settings ?? prev, kind, id);
+      if (
+        row.kind === 'money' &&
+        kind === 'money' &&
+        prev.currencyFromItem === true &&
+        !given.currencyFromItem &&
+        hasDifferentCurrency(valuesOf(db, row.storage_key), given.currency)
+      )
+        throw new Refusal(
+          'conflict',
+          'Items use different currencies. Keep "Currency from the item" on or match their currencies first.',
+        );
       const used = countUsed(db, row.storage_key);
-      const settings = readCalculated(
-        db,
-        { ...shown(row), kind, settings: given },
-        listFields(db),
-        used,
-        formulaOf(shown(row)),
-      );
+      const cur = shown(row);
+      const settings = readCalculated(db, { ...cur, kind, settings: given }, listFields(db), used, formulaOf(cur));
       patch.settings_json = canonicalJson(settings);
       holdOthers(db, ctx, { kind, settings });
     }

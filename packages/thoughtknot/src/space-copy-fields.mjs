@@ -161,6 +161,7 @@ const swapIds = (text, ids) =>
 /** A field there that means the same: its name, its kind, its currency, the dates it is between, and a formula or none. */
 const isTwin = (field, twin, ids) => {
   if (twin.kind !== field.kind) return false;
+  if (Boolean(twin.settings.currencyFromItem) !== Boolean(field.settings.currencyFromItem)) return false;
   if ((twin.settings.currency ?? null) !== (field.settings.currency ?? null)) return false;
   const isBetween = (end) => (ids.get(field.settings[end]) ?? null) === (twin.settings[end] ?? null);
   if (!isBetween('start') || !isBetween('end')) return false;

@@ -101,6 +101,9 @@ export function cleanRegion(saved) {
   if (typeof from.language === 'string' && localeOf(from.language)) out.language = localeOf(from.language).toString();
   if (typeof from.region === 'string' && /^([A-Z]{2}|\d{3})$/.test(from.region)) out.region = from.region;
   if (typeof from.currency === 'string' && /^[A-Z]{3}$/.test(from.currency)) out.currency = from.currency;
+  if (typeof from.financeCurrency === 'string' && /^[A-Z]{3}$/.test(from.financeCurrency)) {
+    out.financeCurrency = from.financeCurrency;
+  }
   if (typeof from.timeZone === 'string' && from.timeZone && isZone(from.timeZone)) out.timeZone = from.timeZone;
   for (const [key, choices] of Object.entries(REGION_CHOICES)) if (choices.includes(from[key])) out[key] = from[key];
   return out;

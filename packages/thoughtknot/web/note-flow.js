@@ -4,8 +4,10 @@
 import { MOST_ENDS, flowPlaces } from './amounts.js';
 import { untitled } from './common-words.js';
 import { renderChartLayout } from './container-render-views.js';
-import { isNumberKind } from './field-values.js';
+import { isCurrencyFromItem, isEmptyValue, isNumberKind } from './field-values.js';
 import { renderFlowLayout } from './layout-flow.js';
+import { mixedCurrencyBanner, scopeToPrimaryCurrency } from './money-groups.js';
+import { rawOf } from './note-fields-data.js';
 import { groupsOf } from './note-groups.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { totalOf } from './note-totals.js';
@@ -68,12 +70,18 @@ export function flowFor(doc, { title, nodes, field, fields, measures, isCut }) {
   if (!isNumberKind(field.kind) || field.kind === 'percent') return saysOnly(doc, say('needAmount'));
   const { source, target } = sidesOf(measures, fields);
   if (!target) return saysOnly(doc, say('needGroup'));
-  const sum = (of) => totalOf(field, 'sum', of);
+  const scoped = scopeToPrimaryCurrency(field, nodes, { hasValue: (n, f) => !isEmptyValue(rawOf(n, f)) });
+  const activeField =
+    isCurrencyFromItem(field) && scoped.active
+      ? { ...field, settings: { ...field.settings, currency: scoped.active } }
+      : field;
+  const sum = (of) => totalOf(activeField, 'sum', of);
   const sizeOf = (of) => sum(of).size ?? 0;
   // A band can't be less than nothing wide, so these are counted under it.
-  const shown = nodes.filter((node) => sizeOf([node]) > 0);
-  const left = nodes.length - shown.length;
+  const shown = scoped.nodes.filter((node) => sizeOf([node]) > 0);
+  const left = scoped.nodes.length - shown.length;
   const wrap = mk(doc, 'div', 'tk-chart');
+  if (scoped.warning) wrap.append(mixedCurrencyBanner(doc, scoped.warning));
   wrap.append(mk(doc, 'p', 'tk-chart-name', field.name));
   if (shown.length > 0) {
     const whole = { name: title || untitled(), nodes: shown };

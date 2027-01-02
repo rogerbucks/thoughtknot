@@ -15,6 +15,7 @@ import {
 } from './field-values.js';
 import { notFit } from './field-words.js';
 import { checkTotal, fieldsIn, isFormula, parseFormula } from './formula-parse.js';
+import { currencyOfItem, fieldForItem } from './money-groups.js';
 import { formulaShown, formulaTyped, numberShown, readLocal, signsOf } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { SCORE, factsIn } from './record-facts.js';
@@ -162,27 +163,29 @@ export function watchPresses(ctx) {
 }
 
 /** A stored value in its plain form. */
-export function shownValue(field, raw) {
-  const { empty, fits, value } = readValue(field, raw);
+export function shownValue(field, raw, node = null) {
+  const own = fieldForItem(field, node);
+  const { empty, fits, value } = readValue(own, raw);
   if (empty) return '';
-  if (field.kind === 'yesno' && typeof value === 'boolean') return value ? 'yes' : 'no';
-  return field.kind === 'money' && fits ? withCents(value, field.settings.currency) : String(value);
+  if (own.kind === 'yesno' && typeof value === 'boolean') return value ? 'yes' : 'no';
+  return own.kind === 'money' && fits ? withCents(value, currencyOfItem(field, node)) : String(value);
 }
 
 /** What stands in the box for a stored value, with the decimal sign that the user types. */
-export const boxValue = (field, raw) => {
-  const text = shownValue(field, raw);
-  return isNumberKind(field.kind) && readValue(field, raw).fits ? numberShown(text, signsOf(field)) : text;
+export const boxValue = (field, raw, node = null) => {
+  const own = fieldForItem(field, node);
+  const text = shownValue(field, raw, node);
+  return isNumberKind(own.kind) && readValue(own, raw).fits ? numberShown(text, signsOf(own)) : text;
 };
 
 /** What stands in the box when a field of a note is changed: its value, or its formula with the names of the fields. */
 export const textOf = (ctx, node, field) =>
   hasFormula(node, field)
     ? formulaShown(storedOf(node, field), ctx.local.fields)
-    : boxValue(field, storedOf(node, field));
+    : boxValue(field, storedOf(node, field), node);
 
 /** Reads what was typed for a field. `value` is what to send, and `why` says what is wrong with it. */
-export function readTyped(ctx, field, typed) {
+export function readTyped(ctx, field, typed, node = null) {
   const text = typed.trim();
   if (takesFormula(field) && isFormula(text)) {
     try {
@@ -191,15 +194,16 @@ export function readTyped(ctx, field, typed) {
       return { why: err.message };
     }
   }
-  const read = readLocal(field, typed);
-  const { empty, fits } = readValue(field, read.text);
-  if (!fits || read.isWrong) return { why: `${notFit(field.kind, text)}${read.why ?? ''}` };
+  const own = fieldForItem(field, node);
+  const read = readLocal(own, typed);
+  const { empty, fits } = readValue(own, read.text);
+  if (!fits || read.isWrong) return { why: `${notFit(own.kind, text)}${read.why ?? ''}` };
   return { value: empty ? null : read.text };
 }
 
 /** What a formula would give here, without saving it. `isUnread` says that it can't be read, so it can't be saved. */
 export function tryFormula(ctx, node, field, typed) {
-  const { value, why } = readTyped(ctx, field, typed);
+  const { value, why } = readTyped(ctx, field, typed, node);
   if (why) return { why, isUnread: true };
   const props = withCell(propsOf(node), field, null, value);
   openNotes(ctx, { id: node.id, props });
@@ -278,7 +282,7 @@ function movedWords(ctx, id, field, before) {
     if (isEmptyValue(now)) {
       blanksOf(ctx, id).add(other.id);
       words.push(say('cleared', { name: other.name }));
-    } else words.push(say('now', { name: other.name, value: inWords(other, now) }));
+    } else words.push(say('now', { name: other.name, value: inWords(other, now, noteOf(ctx, id)) }));
   }
   return words;
 }
@@ -380,7 +384,7 @@ export async function saveField(ctx, id, field, typed, from = null) {
   // Its box is gone as well, so the words get a line of their own.
   if (!node) return void ctx.valueIsLost?.(key, id, { text: typed, from });
   stopAsking(ctx, key);
-  const { value, why } = readTyped(ctx, field, typed);
+  const { value, why } = readTyped(ctx, field, typed, node);
   if (why) {
     local.fieldDrafts.set(key, { text: typed, why, from });
     ctx.renderStage();
@@ -445,17 +449,18 @@ export async function takeOff(ctx, node, field) {
 }
 
 /** A value in words, such as $420.50 or 3 days. One that doesn't fit its kind is shown as it is. */
-export function inWords(field, raw) {
-  const { fits, value } = readValue(field, raw);
-  const text = shownValue(field, raw);
+export function inWords(field, raw, node = null) {
+  const own = fieldForItem(field, node);
+  const { fits, value } = readValue(own, raw);
+  const text = shownValue(field, raw, node);
   if (!text || !fits) return text;
-  if (field.kind === 'number') return region().number(text);
-  if (field.kind === 'money') return region().money(text, field.settings.currency);
-  if (field.kind === 'percent') return region().percentOf100(text);
-  if (field.kind === 'duration') return say('days', { count: Number(text), shown: region().number(text) });
-  if (field.kind === 'date') return region().day(value);
-  if (field.kind === 'yesno') return value ? say('yes') : say('no');
-  if (field.kind === 'choice') return field.choices.find((c) => c.id === value).name;
+  if (own.kind === 'number') return region().number(text);
+  if (own.kind === 'money') return region().money(text, currencyOfItem(field, node));
+  if (own.kind === 'percent') return region().percentOf100(text);
+  if (own.kind === 'duration') return say('days', { count: Number(text), shown: region().number(text) });
+  if (own.kind === 'date') return region().day(value);
+  if (own.kind === 'yesno') return value ? say('yes') : say('no');
+  if (own.kind === 'choice') return own.choices.find((c) => c.id === value).name;
   return text;
 }
 
@@ -476,9 +481,11 @@ export function nameFields(ctx, node, values, { hasFieldRow = false } = {}) {
   const entries = Object.entries(values).flatMap(([key, value]) => {
     const field = Object.hasOwn(props, key) ? byKey.get(key) : null;
     if (!field) return [[key, value]];
-    return hasFieldRow ? [] : [[field.name, inWords(field, hasFormula(node, field) ? rawOf(node, field) : value)]];
+    return hasFieldRow
+      ? []
+      : [[field.name, inWords(field, hasFormula(node, field) ? rawOf(node, field) : value, node)]];
   });
   // What is worked out isn't among the values of the note.
   const worked = hasFieldRow ? [] : ctx.local.fields.filter((f) => formulaOf(f) && !isEmptyValue(rawOf(node, f)));
-  return Object.fromEntries([...entries, ...worked.map((f) => [f.name, inWords(f, rawOf(node, f))])]);
+  return Object.fromEntries([...entries, ...worked.map((f) => [f.name, inWords(f, rawOf(node, f), node)])]);
 }
