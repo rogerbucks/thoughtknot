@@ -3,7 +3,6 @@
 
 import { showAsKept } from './ink-line.js';
 import { mk } from './note-screen-menus.js';
-import { noteOpen } from './app-screens.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -69,7 +68,7 @@ export function copyOf(ctx, wide) {
     for (const name of ['id', 'contenteditable', 'data-tl']) el.removeAttribute(name);
     el.classList.remove('is-selected');
   }
-  const note = noteOpen(local);
+  const note = local.nodes.find((n) => n.id === local.activeContainerId);
   // The theme of the open note is on the box around it.
   const looks = String(ui.scroll?.className ?? '').split(' ');
   body.classList.add(...looks.filter((name) => /^(?:has-theme$|look-)/.test(name)));

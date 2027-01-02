@@ -1,7 +1,6 @@
 // A layout that is picked is kept as a change of the open view (#3851), so the note still opens that way, and the saved view
 // stays as it was. In a note with nothing in it, it is kept at once.
 
-import { noteOpen } from './app-screens.js';
 import { layoutName } from './layout-picker.js';
 import { setOptions } from './note-options.js';
 import { canHaveViews, openView, placesShown, shownNote } from './note-views.js';
@@ -24,7 +23,10 @@ const SHOWN_MS = 8000;
 export function pickLayout(ctx, mode) {
   const { local } = ctx;
   const { activeContainerId: id } = local;
-  const note = shownNote(ctx, noteOpen(local));
+  const note = shownNote(
+    ctx,
+    local.nodes.find((n) => n.id === id),
+  );
   const was = note?.default_layout ?? 'flow';
   // Never without a word: a table and a chart have no place for what is drawn on an item.
   const items = placesShown(local, id);
