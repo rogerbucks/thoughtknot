@@ -242,7 +242,9 @@ const fillSounds = (ctx, tl) => keepFocus(ctx.doc, ctx.hostEl, () => drawSounds(
 function drawSounds(ctx, tl) {
   const { doc, screen } = ctx;
   const body = screen.body.sounds;
+  tl.isDrawing = true;
   body.textContent = '';
+  tl.isDrawing = false;
   if (!tl.data) return;
   checkLoudness(ctx, tl);
   const { sounds } = tl.data;
@@ -303,7 +305,15 @@ export function soundsFor(ctx, { player, halt, isOnClicks, onQuiet = () => {} })
     if (mimeOf(node).startsWith('video/')) {
       const boxes = [...(ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])];
       const video = boxes.find((el) => el.dataset.nodeId === nodeId)?.querySelector?.('video');
-      if (video) return video;
+      if (video) {
+        const was = kept.get(id);
+        if (was) {
+          was.el.pause();
+          was.el.removeAttribute('src');
+          kept.delete(id);
+        }
+        return video;
+      }
     }
     const was = kept.get(id);
     if (was?.url === url) return was.el;

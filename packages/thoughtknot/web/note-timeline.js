@@ -364,10 +364,8 @@ export function showTimeline(ctx, note, canHold) {
     tl.inner.forgetTurns();
   }
   // It can be undone while it plays, and then there is no end to stop at.
-  if (!tl.data) {
-    tl.halt();
-    tl.sounds.show(null);
-  }
+  if (!tl.data) tl.halt();
+  tl.sounds.show(tl.main);
   tl.player.isCalm = isCalm(ctx);
   ctx.screen.fill.timeline = () => fillSettings(ctx, tl);
   drawPanel(ctx);
@@ -381,7 +379,7 @@ export function afterItems(ctx) {
   const inner = readInner(ctx, tl.main);
   if (tl.data) {
     tl.take({ ...onDates(ctx, tl.noteId, timelineOf(ctx, tl.noteId), inner), inner });
-    tl.sounds.show(tl.main);
+    if (!tl.main.sounds.length && (hadInner || inner.length > 0)) tl.sounds.show(tl.main);
   }
   tl.inner.show(inner);
   tl.paint();
