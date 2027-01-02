@@ -153,7 +153,7 @@ function boxFor(ctx, { id, path, node, saved }) {
   const end = (text) => {
     side.naming = null;
     drawSideBar(ctx);
-    if (text !== null) (saved ? renameSaved : nameRow)(ctx, id, text, was);
+    (saved ? renameSaved : nameRow)(ctx, id, text, was);
   };
   const after = () => findRow(side.list, path)?.querySelector('.tk-side-name')?.focus();
   const { isPressed } = side;
