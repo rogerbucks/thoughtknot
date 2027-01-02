@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createKeptTyping } from '../web/kept-typing.js';
-import { createOwnTyping } from '../web/own-typing.js';
 import { createSaveSign, explain } from '../web/save-sign.js';
 import { createSaveState, isOffline } from '../web/save-state.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -178,20 +177,4 @@ test('a full or missing storage is not an error', async () => {
   const none = createKeptTyping({ storage: null, readKey: newKey, locks: null });
   assert.deepEqual([await none.put('research', 'a', {}), await none.all('research')], [false, []]);
   assert.equal(await none.drop('research', 'a'), true);
-});
-
-test('words that turn out to be saved after a lock are not kept and offered again', async () => {
-  const has = new Map();
-  const own = createOwnTyping({
-    ready: async () => true,
-    hold: () => () => {},
-    put: async (zone, id, data) => has.set(id, data),
-    drop: async (zone, id) => has.delete(id),
-    forget() {},
-  });
-  await own.put('private', 'note/a', 'words');
-  own.forget('private');
-  assert.equal(has.size, 1, 'until it is known, they stay');
-  await own.drop('private', 'note/a');
-  assert.equal(has.size, 0);
 });

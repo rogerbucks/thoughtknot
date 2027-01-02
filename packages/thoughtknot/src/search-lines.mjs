@@ -5,6 +5,8 @@ import { sanitizeFtsQuery } from './vault-fts.mjs';
 
 /** What a new line and a tab leave in front of a word. */
 const BEFORE = ['n', 't'];
+/** Names of values that nearly every note has. With these, a short word would mean reading the text of all notes. */
+const KEYS = ['text', 'type', 'title'];
 const SPACES = { b: ' ', f: ' ', n: ' ', r: ' ', t: ' ' };
 
 /** Stored JSON with its signs for a new line, a tab and the like read as what they are. */
@@ -34,14 +36,17 @@ const ready = new WeakSet();
  * `onlyPlain` is for an index of text that has no signs of JSON in it.
  */
 export function wordsToFind(db, query) {
-  const onlyPlain = sanitizeFtsQuery(query);
-  if (!onlyPlain) return null;
+  // A sign that stands alone, such as a dash between words, says nothing to look for.
+  const words = (String(query ?? '').match(/[\p{L}\p{N}_-]+/gu) ?? []).filter((word) => /[\p{L}\p{N}]/u.test(word));
+  if (words.length === 0) return null;
+  const onlyPlain = sanitizeFtsQuery(words.join(' '));
   if (!ready.has(db)) {
     db.function('tk_has_words', { deterministic: true, varargs: true }, hasWords);
     ready.add(db);
   }
-  const words = String(query).match(/[\p{L}\p{N}_-]+/gu);
-  const either = words.map((word) => `(${['', ...BEFORE].map((sign) => `"${sign}${word}"*`).join(' OR ')})`);
+  const signsFor = (word) =>
+    BEFORE.filter((sign) => !KEYS.some((key) => key.startsWith(`${sign}${word.toLowerCase()}`)));
+  const either = words.map((word) => `(${['', ...signsFor(word)].map((sign) => `"${sign}${word}"*`).join(' OR ')})`);
   return {
     onlyPlain,
     sql: `nodes_fts MATCH ? AND (n.rowid IN (SELECT rowid FROM nodes_fts WHERE nodes_fts MATCH ?)

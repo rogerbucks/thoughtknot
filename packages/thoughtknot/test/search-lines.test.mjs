@@ -50,6 +50,11 @@ test('the first word of a line is found by the app and by assistants, and no oth
   for (const query of ['nzebra zebra one three', 'ebra', 'rice']) assert.deepEqual(inVault(query), [], query);
   assert.deepEqual(inVault('ice'), ['lines'], 'not "nice"');
   assert.deepEqual(inVault('new table'), ['other']);
+  // A dash between words is nothing to look for, and alone it finds nothing.
+  note('pay', 'Salary - 2024');
+  assert.deepEqual(inVault('Salary - 2024'), ['pay']);
+  for (const query of ['-', '_', '- -']) assert.deepEqual(inVault(query), [], query);
+  assert.match(searchVault(researchDb.db, 'zebra')[0].snippet, /(^|[^\\n])\[zebra\]/);
   assert.equal((await inMission('zebra')).length, 1);
 
   // What an assistant may not read is still not found, and what stands beside it is.

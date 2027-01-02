@@ -10,7 +10,9 @@ import { wordsToFind } from './search-lines.mjs';
 /** The words around a match. A reason can name what this assistant may not read, so none is quoted here. */
 function snippetOf({ content_json: raw, _snippet: found }, query) {
   const said = withoutReasons(raw);
-  return said !== raw || showsPlaces(raw) ? plainSnippet(said, query) : found || '';
+  // The index has a new line as part of the word after it, which is no way to show it.
+  const isCut = /\\[[nt]/.test(found ?? '');
+  return said !== raw || showsPlaces(raw) || isCut ? plainSnippet(said, query) : found || '';
 }
 
 const COLLECTION =

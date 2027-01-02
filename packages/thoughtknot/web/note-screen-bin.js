@@ -70,9 +70,9 @@ const say = wordsFor('noteScreenBin', {
     other: '{count} frozen copies of tables that no note shows any more go too. Undo can’t bring them back after that.',
   },
   views: {
-    one: 'A saved view in another note shows what is in one of these. That view goes too, with changes to it that you have not saved.',
+    one: 'A saved view in another note, or a change to one that is not saved yet, shows what is in one of these. It goes too.',
     other:
-      '{count} saved views in other notes show what is in these. Those views go too, with changes to them that you have not saved.',
+      '{count} saved views in other notes, or changes to them that are not saved yet, show what is in these. They go too.',
   },
   olderOnesNot: { one: '{count} older one not shown.', other: '{count} older ones not shown.' },
 });
