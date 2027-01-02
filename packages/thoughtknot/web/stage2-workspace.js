@@ -24,6 +24,7 @@ import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { backTo } from './note-steps.js';
 import { bindSideBar, createSideBar, drawSideBar } from './side-bar.js';
+import { beginAt } from './start-page.js';
 import { capture } from './note-files.js';
 import { renderInspectorPanel } from './note-details.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
@@ -193,6 +194,7 @@ async function loadStage(ctx, { moved = false } = {}) {
     const only = moved ? onlyMoved(ctx, all) : null;
     ctx.lists = Object.keys(all);
     Object.assign(local, all);
+    beginAt(ctx);
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
     renderStage(ctx, only);
     sayIfNotOpen(ctx);
@@ -254,6 +256,7 @@ export function createStage2Workspace({
     saving,
     ...createDoors({ api: listened, userApi: () => saving.listen(findUser()), getZone, saving }),
     checkUrl: host.checkUrl || (() => ''),
+    startsWith: host.startsWith,
     onChecked: host.onChecked || (async () => {}),
     inkController: null,
     slashPalette: null,

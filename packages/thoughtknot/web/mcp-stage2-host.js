@@ -165,6 +165,8 @@
           // The rest of the app keeps its own copies, and would save an older one over a new check.
           onChecked: readAgain,
           onClose: () => closeNotesOverlay(),
+          // Strategy has a screen of its own here, so only what the user chose opens instead.
+          startsWith: () => 'chosen',
           onNewNote,
           onToggleDetails: (open) => {
             if (els.stage2Side) els.stage2Side.hidden = !open;

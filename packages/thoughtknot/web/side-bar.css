@@ -262,6 +262,7 @@
 }
 
 .tk-side-screens > .tk-side-top {
+  justify-content: flex-start;
   width: 100%;
 }
 

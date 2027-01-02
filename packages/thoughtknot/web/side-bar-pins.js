@@ -10,6 +10,7 @@ import { asNew, change, make, remove } from './note-views-save.js';
 import { sideJob } from './side-bar-jobs.js';
 import { titleIn, treeOf } from './side-bar-tree.js';
 import { goTo } from './side-bar-way.js';
+import { isStart } from './start-page.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('sidePins', {
@@ -18,6 +19,7 @@ const say = wordsFor('sidePins', {
   on: 'Pinned to the side bar.',
   off: 'Taken off the side bar.',
   moved: 'Moved {what}.',
+  first: 'Opens at start',
 });
 
 /** The pins in their order: `{ row, id, of, view, title, note }`. One whose note or view is not there is passed by. */
@@ -85,6 +87,7 @@ export function drawPins(ctx, dots) {
       name.prepend(viewSign(doc, view));
       name.querySelector('.tk-nb-text')?.append(mk(doc, 'small', '', note));
     }
+    if (isStart(ctx, id, of)) name.querySelector('.tk-nb-text')?.append(mk(doc, 'small', '', say('first')));
     if (id === local.activeContainerId && (!of || of === openViewId(ctx, id)))
       name.setAttribute('aria-current', 'true');
     item.append(name, ...dots(pin));

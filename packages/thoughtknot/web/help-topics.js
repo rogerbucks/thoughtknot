@@ -273,6 +273,17 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'start-page',
+    title: 'Choose what opens first',
+    also: 'start page home default landing opening screen launch first note strategy pin',
+    steps: [
+      'In the side bar, press the three dots of a note or a topic. In a note, use the menu of a tab.',
+      'Press Open here at start. It is pinned to the side bar too.',
+      'Until you choose, Strategy opens, once you have a goal, an outcome or a risk.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'overview',
     title: 'See a topic from further away',
     also: 'overview zoom out level above birds eye pictures thumbnails map whole topic groups links lines',

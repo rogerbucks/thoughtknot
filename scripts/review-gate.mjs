@@ -185,6 +185,7 @@ export const RISKY = {
     `${WEB}record-kinds.js`,
     `${WEB}app-screens.js`,
     `${WEB}app-screen-copy.js`,
+    `${WEB}start-page.js`,
   ],
   // It must never hold what a note says, and no assistant may read it (#3533).
   'the problem log': [`${SRC}problem-*`, `${WEB}problem-*`, `${SRC}app-check.mjs`, `${SRC}job-problems.mjs`],
