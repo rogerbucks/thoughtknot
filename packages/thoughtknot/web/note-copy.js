@@ -1,6 +1,7 @@
 // Print or save a copy of the open note (#3337, section 14): on paper or as PDF, as Markdown, as a picture, and a table as
 // CSV. Only the user can ask for it. Everything is made on this device, and no AI tool and no server hears of it.
 
+import { noteOpen } from './app-screens.js';
 import { fileName, openExport, saveFile, warnAndList } from './note-export.js';
 import { noteAsMarkdown, notInMarkdown, wholeAsMarkdown } from './note-markdown.js';
 import { pictureOf, printNote } from './note-picture.js';
@@ -45,7 +46,7 @@ const KINDS = Object.freeze({
   picture: ['image', 'saveImage', 'imageHow'],
 });
 
-const noteOf = ({ local }) => local.nodes.find((n) => n.id === local.activeContainerId);
+const noteOf = ({ local }) => noteOpen(local);
 const layoutOf = (ctx) => ctx.screen.lastView?.layoutMode ?? 'flow';
 
 /** What a copy of the page can't have in it. */

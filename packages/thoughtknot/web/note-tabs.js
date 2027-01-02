@@ -5,7 +5,9 @@
 import { nameBox, watchPress } from './name-box.js';
 import { barButton, isPhoneWide, mk, panelButton } from './note-screen-menus.js';
 import { layoutPicture } from './layout-picker.js';
-import { canHaveViews, openView, viewsOf } from './note-views.js';
+import { isScreen } from './app-screens.js';
+import { copyScreen, putScreenBack } from './app-screen-copy.js';
+import { canChangeViews, canHaveViews, openView, viewsOf } from './note-views.js';
 import { nameOf, renameView, showView } from './note-view-jobs.js';
 import { bindTabDrag } from './note-tab-drag.js';
 import { wordsFor } from './words.js';
@@ -20,6 +22,10 @@ const say = wordsFor('noteTabs', {
   isChanged: '{name}, changed',
   isHeld: '{name}, changed in another window',
   name: 'Name of the view',
+  putBack: 'Put it back',
+  own: 'This screen keeps itself up to date.',
+  ownTried: 'You changed how this tab looks. It stays so until you close the app.',
+  copy: 'Make my own copy',
 });
 
 /** What stands before the name of a view: the emoji that the user picked, or the picture of its layout. */
@@ -34,10 +40,11 @@ export function bindTabs(ctx, add) {
   const { ui } = ctx;
   add('tabs', 'tk-views').hidden = true;
   add('tabRow', 'tk-view-row', ui.tabs);
+  add('tabSaid', 'tk-view-said', ui.tabs).hidden = true;
   ui.tabRow.setAttribute('role', 'group');
   ui.tabRow.addEventListener?.('dblclick', (ev) => {
     const tab = ev.target.closest?.('[data-view]');
-    if (tab && ctx.userApi()) nameView(ctx, tab.dataset.view);
+    if (tab && canChangeViews(ctx, ctx.local.activeContainerId)) nameView(ctx, tab.dataset.view);
   });
   ui.tabs.isPressed = watchPress(ctx.doc, ui.tabs);
   bindTabDrag(ctx, ui.tabRow, { isAcross: true });
@@ -146,6 +153,21 @@ function drawRow(ctx, id, { canChange }) {
   }
 }
 
+/** The line of one of the app's own screens (#3930). It stays as it is, and a copy of it is the user's to change. */
+function drawOwn(ctx, id) {
+  const { doc, ui } = ctx;
+  const isTried = Boolean(openView(ctx, id).draft);
+  const button = (key, run) =>
+    barButton(doc, { key: `screen-${key}`, label: say(key), text: say(key), run: () => void run(ctx, id) });
+  ui.tabSaid.textContent = '';
+  ui.tabSaid.hidden = !ctx.userApi() && !isTried;
+  ui.tabSaid.append(
+    mk(doc, 'span', 'tk-view-told', say(isTried ? 'ownTried' : 'own')),
+    ...(ctx.userApi() ? [button('copy', copyScreen)] : []),
+    ...(isTried ? [button('putBack', putScreenBack)] : []),
+  );
+}
+
 /** On a phone they stand at the foot, above the bar, also for the keyboard. */
 function place(ctx) {
   const { hostEl, ui } = ctx;
@@ -163,6 +185,8 @@ export function renderTabs(ctx) {
   const box = ui.tabRow.querySelector?.('.tk-view-name');
   const isNaming = Boolean(box) && doc.activeElement === box && local.namingView === openView(ctx, id).id;
   place(ctx);
-  const can = { canChange: Boolean(ctx.userApi()) };
+  const can = { canChange: canChangeViews(ctx, id) };
   if (!isNaming) drawRow(ctx, id, can);
+  ui.tabSaid.hidden = !isScreen(id);
+  if (isScreen(id)) drawOwn(ctx, id);
 }
