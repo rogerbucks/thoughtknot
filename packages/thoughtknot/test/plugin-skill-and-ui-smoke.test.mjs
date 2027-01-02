@@ -22,7 +22,9 @@ const PKG_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const REPO_ROOT = path.resolve(PKG_DIR, '..', '..');
 const PLUGIN_DIR = path.join(REPO_ROOT, 'plugins', 'thoughtknot');
 const PLUGIN_JSON_PATH = path.join(PLUGIN_DIR, 'plugin.json');
-const SKILL_MD_PATH = path.join(PLUGIN_DIR, 'skills', 'thoughtknot', 'SKILL.md');
+const SKILL_DIR = path.join(PLUGIN_DIR, 'skills', 'thoughtknot');
+const SKILL_MD_PATH = path.join(SKILL_DIR, 'SKILL.md');
+const SKILL_REFERENCES = ['references/mcp-tools.md', 'references/external-research.md', 'references/extending.md'];
 const UI_SMOKE_PATH = path.join(PKG_DIR, 'scripts', 'ui-smoke-check.mjs');
 
 const PRIVATE_PATH_RE = /(?<![\w.~-])\/(?:Users|home)\/(?!Shared\/)[\w.-]+|\b[A-Za-z]:\\Users\\[\w.-]+/;
@@ -79,6 +81,21 @@ test('plugins/thoughtknot/skills/thoughtknot/SKILL.md exists with valid frontmat
   assert.equal(PRIVATE_PATH_RE.test(text), false, 'SKILL.md must not contain personal home-folder paths');
   assert.equal(BANNED_BRANDING_RE.test(text), false, 'SKILL.md must not contain legacy Studio branding');
   assert.equal(/\b(?:claude\.ai\/code\/session_|Claude-Session:)/i.test(text), false);
+  assert.ok(Buffer.byteLength(text, 'utf8') <= 6000, 'SKILL.md must stay compact (<= 6000 bytes)');
+});
+
+test('plugins/thoughtknot/skills/thoughtknot/references/*.md exist, are linked, non-empty, and public-safe', () => {
+  const skillText = fs.readFileSync(SKILL_MD_PATH, 'utf8');
+  for (const relPath of SKILL_REFERENCES) {
+    const absPath = path.join(SKILL_DIR, relPath);
+    assert.ok(fs.existsSync(absPath), `Missing ${relPath}`);
+    const refText = fs.readFileSync(absPath, 'utf8');
+    assert.ok(refText.trim().length > 0, `${relPath} must be non-empty`);
+    assert.ok(skillText.includes(`(${relPath})`), `SKILL.md must link to ${relPath}`);
+    assert.equal(PRIVATE_PATH_RE.test(refText), false, `${relPath} must not contain personal home-folder paths`);
+    assert.equal(BANNED_BRANDING_RE.test(refText), false, `${relPath} must not contain legacy Studio branding`);
+    assert.equal(/\b(?:claude\.ai\/code\/session_|Claude-Session:)/i.test(refText), false);
+  }
 });
 
 test('plugins/thoughtknot/plugin.json is valid JSON matching the Antigravity plugin spec', () => {

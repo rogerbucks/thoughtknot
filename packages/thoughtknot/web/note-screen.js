@@ -3,12 +3,15 @@
 
 import { helpButton } from './app-help.js';
 import { openPalette } from './app-palette.js';
+import { drawWhatIsOn } from './note-options-on.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
 import { everythingButton } from './less-on-screen.js';
 import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
+import { isScreen } from './app-screens.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { newNoteButton } from './note-new-button.js';
 import { openList } from './note-screen-bin.js';
+import { noteLinkButton } from './note-link.js';
 import { openReview, reviewButton } from './note-review.js';
 import { canHoldItems } from './note-page.js';
 import { recordWords } from './record-page.js';
@@ -137,12 +140,17 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     panels.rename((key) => (key === 'more' && isPhoneWide(ctx) ? say('tools') : panelTitle(key)));
   };
 
-  /** Closes the open panel, unless it `stays`, then does the job. A failure is shown in words. */
-  const run = async (fn, { stays = false } = {}) => {
+  /**
+   * Closes the open panel, unless it `stays`, then does the job. A failure is shown in words, and `again` opens the panel
+   * with what was typed in it, as long as the user has not gone on to something else.
+   */
+  const run = async (fn, { stays = false, again = null } = {}) => {
     if (!stays) panels.close();
+    const at = local.activeContainerId;
     try {
       await ctx.asStep(fn);
     } catch (err) {
+      if (again && !panels.current() && local.activeContainerId === at) again();
       ctx.setStatus?.(say('failed', { reason: err.message }));
     }
   };
@@ -155,9 +163,11 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   // What is added beside the rows of a table would not show.
   const canHoldHere = () => {
     const note = screen.lastView?.activeNode;
-    return !showsRows(ctx, note) && (canHoldItems(note) || canTakeItems(ctx, note));
+    return !isScreen(note?.id) && !showsRows(ctx, note) && (canHoldItems(note) || canTakeItems(ctx, note));
   };
-  Object.assign(screen, { panels, body, run, moreButton, canHoldHere, nameParts });
+  // One of the app's own screens holds nothing, and a new record shows in it by itself.
+  const canAddHere = () => canHoldHere() || isScreen(screen.lastView?.activeNode?.id);
+  Object.assign(screen, { panels, body, run, moreButton, canHoldHere, canAddHere, nameParts });
   // A table asks for this here, because it can't import what draws the note that it is in.
   ctx.toggleRow = (node) => toggleInTable(ctx, node);
   screen.zoom = createZoom(ctx, screen);
@@ -274,9 +284,9 @@ function renderTopBar(ctx, screen, view) {
         : []),
     panelButton(screen, doc, 'more', 'more', { label: say('more'), iconName: 'more' }),
     everythingButton(doc, 'everything'),
-    ...(screen.canHoldHere() ? [addButton(screen, doc, 'add')] : []),
+    ...(screen.canAddHere() ? [addButton(screen, doc, 'add')] : []),
   );
-  ui.toolbar.append(where, ctx.saveSign, helpButton(doc), right);
+  ui.toolbar.append(where, ctx.saveSign, noteLinkButton(ctx, view.activeNode), helpButton(doc), right);
   if (host.onClose) {
     ui.toolbar.appendChild(
       barButton(doc, {
@@ -303,7 +313,7 @@ function renderFloats(ctx, screen) {
   ui.floats.textContent = '';
   ui.floats.append(
     barButton(doc, { key: 'pen', cls: 'tk-nb-round', ...pen }),
-    ...(screen.canHoldHere() ? [newNoteButton(ctx, screen)] : []),
+    ...(screen.canAddHere() ? [newNoteButton(ctx, screen)] : []),
     searchButton(ctx, screen),
   );
   drawPenBar(ctx);
@@ -331,9 +341,10 @@ export function renderNoteScreen(ctx, screen, view) {
   keepFocus(doc, hostEl, () => {
     renderTopBar(ctx, screen, view);
     renderTabs(ctx);
-    screen.drawSubline = () => keepFocus(doc, hostEl, () => renderSubline(ctx, view));
+    screen.drawSubline = () => keepFocus(doc, hostEl, () => (renderSubline(ctx, view), drawWhatIsOn(ctx, view)));
     renderSubline(ctx, view);
     renderFloats(ctx, screen);
+    drawWhatIsOn(ctx, view);
     const drawLayouts = () => renderLayoutPanel(ctx, screen.body.layout, { ...view, run: screen.run });
     drawLayouts();
     renderLookSection(ctx, ui.lookHost, { eff: view.eff });

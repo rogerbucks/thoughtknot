@@ -122,6 +122,11 @@
     margin-inline: auto;
   }
 
+  /* As wide as it is, so that what does not fit can be scrolled to on both sides. */
+  .is-down .is-top {
+    flex: none;
+  }
+
   /* From the top down: the ones under it stand side by side, and it stands over the middle of them. */
   .is-down .tk-tree-list {
     display: flex;

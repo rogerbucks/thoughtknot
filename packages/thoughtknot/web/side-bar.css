@@ -25,7 +25,7 @@
   display: flex;
   position: relative;
   flex-direction: column;
-  width: clamp(200px, var(--side-width, 231px), min(50cqw, 100cqw - 720px));
+  width: clamp(200px, var(--side-width, calc(231px * (1 + var(--tk-text-scale, 1)) / 2)), min(50cqw, 100cqw - 720px));
   min-height: 0;
   background: var(--tk-card);
   color: var(--tk-ink);
@@ -253,6 +253,21 @@
 .tk-side-none {
   margin: 8px;
   color: var(--tk-muted);
+}
+
+/* The app's own screens, such as Strategy, above the topics. */
+.tk-side-screens {
+  flex: none;
+  padding: 8px 8px 0;
+}
+
+.tk-side-screens > .tk-side-top {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.tk-side-screens:empty {
+  display: none;
 }
 
 /* What the user pinned, above the tree. */

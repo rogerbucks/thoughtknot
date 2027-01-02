@@ -1,6 +1,8 @@
 // Changing the cells of a table (#3346): one in place, or several that are pasted from a spreadsheet.
 
 import { canHaveFields, formulaOf, readValue, takesFormula } from './field-values.js';
+import { openScore } from './note-score-panel.js';
+import { SCORE, canKeep } from './record-facts.js';
 import { makeBox } from './note-fields.js';
 import { formulaButton, openFieldFormula } from './note-formula-jobs.js';
 import {
@@ -26,6 +28,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('noteTableEdit', {
   halfDate: '{name} was not changed, because the date was not complete.',
   noFields: "This item can't have fields.",
+  noFact: 'This kind of record has no {name}.',
   workedOut: '{name} is worked out by a formula.',
   keepsName: 'An item keeps its name. Type a new one over it.',
   otherOrder: '“{date}” is not in your date order, so dates such as “{left}” were left out.',
@@ -51,7 +54,8 @@ const SHOWN_MS = 10_000;
 /** An item can stand in two groups, and then `copy` tells its rows apart. */
 export const keyOf = ({ node, col, copy = 0 }) => `cell-${node.id}|${col.id}${copy > 0 ? `|${copy}` : ''}`;
 const isName = (col) => col.id === 'name';
-const canChange = ({ node, col }) => !col.isFixed && !formulaOf(col) && (isName(col) || canHaveFields(node));
+const canChange = ({ node, col }) =>
+  !col.isFixed && !formulaOf(col) && (isName(col) || (canHaveFields(node) && canKeep(node, col)));
 
 /** Which visit has the words that are kept for a value. An earlier one, also in another row of the item, can still be saving. */
 const visits = new WeakMap();
@@ -153,7 +157,7 @@ export function openCell(table, cell) {
     edit.text = box.value;
     if (isPick && !isByKey) finish(cell);
   };
-  box.onpointerdown = () => (isByKey = false);
+  box.onpointerdown = () => void (isByKey = false);
   box.onblur = () => finish();
   for (const type of ['onclick', 'ondblclick']) box[type] = (ev) => ev.stopPropagation();
   box.onkeydown = (ev) => {
@@ -185,11 +189,13 @@ export function startCell(table, cell, letter = null) {
   const { local } = ctx;
   // A letter doesn't say yes or no, so only a press, Enter or Space changes the tick.
   if (cell.col === CHECKED) return void (letter === null && ctx.toggleRow(cell.node));
+  if (cell.col.id === SCORE) return void openScore(ctx, cell.node.id, cell.td);
   if (formulaOf(cell.col)) {
     // Every row has the same formula, so it is changed for all of them.
     return void openFieldFormula(ctx, { nodes: [cell.node], fieldId: cell.col.id, button: cell.td });
   }
-  if (!canChange(cell)) return void ctx.setStatus(say('noFields'));
+  if (!canChange(cell))
+    return void ctx.setStatus(canKeep(cell.node, cell.col) ? say('noFields') : say('noFact', { name: cell.col.name }));
   const isPick = ['choice', 'yesno'].includes(cell.col.kind);
   // A letter doesn't say which choice is meant, so it only opens the list.
   const isTyped = letter !== null && (!isPick || (letter === '=' && takesFormula(cell.col)));
@@ -219,7 +225,7 @@ export const saveNew = (ctx, cell, typed) => save(ctx, cell, typed, '');
 
 export function clearCell(table, cell) {
   const { ctx } = table;
-  if (cell.col.isFixed || !canHaveFields(cell.node)) return;
+  if (cell.col.isFixed || !canHaveFields(cell.node) || !canKeep(cell.node, cell.col)) return;
   if (formulaOf(cell.col)) return void ctx.setStatus(say('workedOut', { name: cell.col.name }));
   if (isName(cell.col)) return void ctx.setStatus(say('keepsName'));
   const key = draftKey(ctx, cell.node, cell.col);

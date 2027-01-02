@@ -71,7 +71,11 @@ test('both apps have the help button and the same styles', () => {
   for (const html of PAGES) assert.match(html, /id="btnHelp"[^>]*aria-label="Help"/);
   for (const html of PAGES)
     assert.match(html, /id="btnFloatingHelp"[^>]*aria-label="Help"/, 'it stays when the page scrolls');
-  assert.match(read('note-screen.js'), /append\(where, ctx\.saveSign, helpButton\(doc\), right\)/, 'notes cover both');
+  assert.match(
+    read('note-screen.js'),
+    /append\(where, ctx\.saveSign, noteLinkButton\(ctx, view\.activeNode\), helpButton\(doc\), right\)/,
+    'notes cover both',
+  );
   // Settings, Help and Sign out stand together at the foot of the left bar (Roger, 1 Jan 2027).
   const home = /<div class="host-home">([\s\S]*?)<\/div>/.exec(PAGES[0])[1];
   assert.deepEqual(

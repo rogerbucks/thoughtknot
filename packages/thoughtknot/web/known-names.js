@@ -51,6 +51,7 @@ const kinds = wordsFor('kinds', {
   missions: 'Missions',
   now: 'Now',
   outcomes: 'Outcomes',
+  objectives: 'Objectives',
   strategy: 'Strategy',
   outcomeSpecs: 'Outcome Specs',
   recurring: 'Recurring',
@@ -126,6 +127,11 @@ const fields = wordsFor('kindFields', {
   horizon: 'Horizon',
   area: 'Area',
   baseline: 'Baseline',
+  now: 'Now',
+  hasToBe: 'Has to Be',
+  whatCanGive: 'What Can Give',
+  mustOrWish: 'Must or Wish',
+  score: 'Score',
   cadence: 'Cadence',
   nextDue: 'Next Due',
   startDate: 'Start Date',
@@ -169,6 +175,8 @@ const fields = wordsFor('kindFields', {
   action: 'Action',
   collection: 'Collection',
   hillPosition: 'Hill Position',
+  dependsOn: 'Depends On',
+  promotedMission: 'Promoted Mission',
 });
 
 /** Stored values, such as a status. Money codes are the same everywhere, so they are not here. */
@@ -235,6 +243,9 @@ const choices = wordsFor('kindChoices', {
   desired: 'desired',
   onTrack: 'on track',
   slipped: 'slipped',
+  waiting: 'waiting',
+  ready: 'ready',
+  promoted: 'promoted',
 });
 
 /** The ready-made watchers. A watcher keeps the English name that it was made with, as any name that is stored. */

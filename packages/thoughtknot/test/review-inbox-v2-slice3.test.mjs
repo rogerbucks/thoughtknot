@@ -51,8 +51,8 @@ function loadScoringAndInbox({ withWorkback = false } = {}) {
         .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"];?\s*$/gm, '')
         .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '')
         .replace(/\bexport\s+(?=(?:function|const|let|var)\b)/g, '');
-    const graph = stripEsm(fs.readFileSync(new URL('../src/workback-graph.mjs', import.meta.url), 'utf8'));
-    const planner = stripEsm(fs.readFileSync(new URL('../src/workback-planner.mjs', import.meta.url), 'utf8'));
+    const graph = stripEsm(fs.readFileSync(new URL('../web/workback-graph.js', import.meta.url), 'utf8'));
+    const planner = stripEsm(fs.readFileSync(new URL('../web/workback-planner.js', import.meta.url), 'utf8'));
     vm.runInNewContext(
       `(function(){${graph}\n${planner}\nwindow.__TK_WORKBACK_CORE__={classifyWorkbackReadiness,buildWorkbackGraph,computeWorkbackPlan,formatWorkbackSummary};})();`,
       sandbox,

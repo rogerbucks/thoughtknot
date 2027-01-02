@@ -269,9 +269,9 @@ test('shared UI bundle inlines workback core and widget with zero unsafe sinks o
       .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '')
       .replace(/\bexport\s+(?=(?:function|const|let|var)\b)/g, '');
   const coreSrc =
-    stripEsm(fs.readFileSync(path.join(SRC_DIR, 'workback-graph.mjs'), 'utf8')) +
+    stripEsm(fs.readFileSync(path.join(SRC_DIR, '../web/workback-graph.js'), 'utf8')) +
     '\n' +
-    stripEsm(fs.readFileSync(path.join(SRC_DIR, 'workback-planner.mjs'), 'utf8'));
+    stripEsm(fs.readFileSync(path.join(SRC_DIR, '../web/workback-planner.js'), 'utf8'));
   const win = {};
   vm.runInNewContext(
     `(function () {\n${coreSrc}\n  window.__TK_WORKBACK_CORE__ = { computeWorkbackPlan, formatWorkbackSummary };\n})();`,
@@ -287,8 +287,8 @@ test('shared UI bundle inlines workback core and widget with zero unsafe sinks o
   // Guards: line counts, zero unsafe HTML sinks, zero banned Studio branding
   const banned = /\b(?:ThoughtKnot Studio|Mission Studio|Visual Studio|Unified Studio|Studio UI|Main Studio)\b/i;
   for (const fp of [
-    path.join(SRC_DIR, 'workback-graph.mjs'),
-    path.join(SRC_DIR, 'workback-planner.mjs'),
+    path.join(SRC_DIR, '../web/workback-graph.js'),
+    path.join(SRC_DIR, '../web/workback-planner.js'),
     path.join(SRC_DIR, 'workback-mcp.mjs'),
     path.join(SRC_DIR, 'mcp-tool-dispatch.mjs'),
     path.join(SRC_DIR, 'mcp-tools-schema.mjs'),
@@ -335,6 +335,16 @@ test('iterative relaxation propagates tightened deadlines across diamond prerequ
   assert.equal(byId.get('n-x').latestStart, '2026-06-11');
   assert.equal(byId.get('n-y').latestFinish, '2026-06-11');
   assert.equal(byId.get('n-y').latestStart, '2026-06-08');
+
+  // An item has to be ready on its own day, and another day that is tried takes the place of that.
+  const own = { ...stores, now: stores.now.map((one) => (one.id === 'n-x' ? { ...one, due: '2026-06-05' } : one)) };
+  const startOf = (targetDates) =>
+    computeWorkbackPlan({ goalIds: ['g-d'], stores: own, today: '2026-06-01', targetDates }).nodes.find(
+      (n) => n.id === 'n-x',
+    ).latestStart;
+  assert.equal(startOf({}), '2026-06-03');
+  assert.equal(startOf({ 'n-x': '2026-06-09' }), '2026-06-07');
+  assert.equal(startOf({ 'n-x': '2026-06-30' }), '2026-06-11');
 });
 
 test('cyclic diamond graph completes fast (<50ms) and surfaces cycle warnings in summary', () => {

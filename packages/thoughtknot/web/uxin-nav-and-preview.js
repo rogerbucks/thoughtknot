@@ -118,14 +118,17 @@ export function renderSpatialMinimap({ doc = globalThis.document, targetEl, mode
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', say('spatialMinimap'));
 
-  for (const r of model.rects) {
-    const rect = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    rect.setAttribute('x', String(r.x));
-    rect.setAttribute('y', String(r.y));
-    rect.setAttribute('width', String(r.w));
-    rect.setAttribute('height', String(r.h));
-    rect.setAttribute('class', r.isContainer ? 'tk-mm-frame' : 'tk-mm-node');
-    svg.appendChild(rect);
+  // One shape for all of a kind, because there can be a thousand, and this is drawn after every move (#3962).
+  for (const [look, isIt] of [
+    ['tk-mm-node', (r) => !r.isContainer],
+    ['tk-mm-frame', (r) => r.isContainer],
+  ]) {
+    const its = model.rects.filter(isIt);
+    if (its.length === 0) continue;
+    const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', its.map(({ x, y, w, h }) => `M${x} ${y}h${w}v${h}h${-w}z`).join(''));
+    path.setAttribute('class', look);
+    svg.appendChild(path);
   }
   const vp = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');
   vp.setAttribute('x', String(model.viewportRect.x));

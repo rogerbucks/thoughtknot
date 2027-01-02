@@ -112,6 +112,7 @@ test('other lanes that are chosen take the place of the kept ones, and Automatic
   const kept = () => optionsOf(fx.ws.inner(), 'jobs').lanes;
   await fx.drag('gate', fx.lane('Doing'));
   assert.equal(kept(), fx.stage.id);
+  await fx.press('options');
   await fx.press('chip-group');
   await fx.press('group-by-tags');
   await rest();
@@ -210,6 +211,7 @@ test('without such a field the lanes are the tags, and an item with two is in bo
 
 test('other lanes can be chosen, and a lane folds', async (t) => {
   const fx = await openBoard(t);
+  await fx.press('options');
   await fx.press('chip-group');
   await fx.press('group-by-tags');
   await rest();

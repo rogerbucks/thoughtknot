@@ -28,7 +28,7 @@ async function inSpace(app, code, appSettings, job) {
       keyProvider: { openDb: () => space.db },
     });
     store = new SqliteVaultStore(space.root, { coordinator, disablePrivate: true });
-    return await job({ store, settingsStore: settingsOfSpace(appSettings, app, code) });
+    return await job({ store, settingsStore: settingsOfSpace(appSettings) });
   } finally {
     store?.close();
     space.close();

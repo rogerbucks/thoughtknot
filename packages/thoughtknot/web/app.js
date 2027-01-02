@@ -4,6 +4,7 @@
 
 import { routeConnector } from '/lib/router.mjs';
 import { bindCanvasKeys } from './canvas-keys.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { attachContainerNav } from './container-nav-bar.js';
 import {
   buildPromotedNoteRecord,
@@ -619,6 +620,9 @@ function connectEvents() {
       return;
     }
     if (evt?.type === 'save-now') return void saveNow(evt).catch(() => {});
+    if (evt && ['notes_changed', 'external_change'].includes(evt.type) && evt.zone === state.zone)
+      stage2Workspace?.changedElsewhere(evt);
+    if (evt?.type === 'notes_changed') return;
     refreshStatus().catch(() => {});
     if (evt && (evt.type === 'save' || evt.type === 'delete') && evt.zone === state.zone && !state.activeStroke) {
       loadTopicData().catch(() => {});
@@ -1273,6 +1277,14 @@ async function reverseConnector(rel) {
   setStatus(say('reversed', { from: after.from, to: after.to }));
 }
 
+/** Says what was deleted, with Undo, as the note screen does. Only while that delete is still the last change. */
+function tellDeleted(message) {
+  setStatus(message);
+  const entry = state.undoStack.at(-1);
+  const onUndo = () => (state.undoStack.at(-1) === entry ? runUndo() : null);
+  showUndoToast({ doc: document, hostEl: el.btnUndo.closest('.stage'), message, onUndo, durationMs: 10_000 });
+}
+
 async function deleteSelected() {
   if (!state.selectedId) return;
   const item = state.items.find((i) => i.id === state.selectedId);
@@ -1290,7 +1302,7 @@ async function deleteSelected() {
       redo: () => deleteRecord('relations', snap.id),
     });
     await loadTopicData();
-    setStatus(say('deletedLink', { name: snap.label || snap.id }));
+    tellDeleted(say('deletedLink', { name: snap.label || snap.id }));
     return;
   }
 
@@ -1314,7 +1326,7 @@ async function deleteSelected() {
       },
     });
     await loadTopicData();
-    setStatus(
+    tellDeleted(
       say(attachedRels.length ? 'deletedWithLinks' : 'deletedNote', {
         name: snap.name || snap.id,
         count: attachedRels.length,
@@ -1334,7 +1346,7 @@ async function deleteSelected() {
       redo: () => deleteRecord('boardels', snap.id),
     });
     await loadTopicData();
-    setStatus(say('deletedInk', { id: snap.id }));
+    tellDeleted(say('deletedInk', { id: snap.id }));
   }
 }
 
@@ -1964,8 +1976,8 @@ bindCanvasKeys(window, {
   isShown: () => !el.canvasWrap.hidden && !state.isRecordPage,
   tool: () => state.tool,
   hasSelection: () => Boolean(state.selectedId),
-  undo: () => (state.isRecordPage ? null : runUndo()),
-  redo: () => (state.isRecordPage ? null : runRedo()),
+  undo: runUndo,
+  redo: runRedo,
   select: () => {
     setTool('select');
     setStatus(say('selectMode'));
@@ -3188,14 +3200,14 @@ function fieldsOfOpenNote() {
 }
 
 /** Opens a note, in the other vault when it is there, and with `isEvidence` the panel that says what speaks against it. */
-async function openNoteIn(id, zone = state.zone, { isEvidence = false } = {}) {
+async function openNoteIn(id, zone = state.zone, { isEvidence = false, at = null } = {}) {
   if (zone !== state.zone) {
     el.zoneSelect.value = zone;
     await el.zoneSelect.onchange();
   }
   el.btnViewStage2?.click();
   if (isEvidence && stage2Workspace) stage2Workspace.inner().local.wantResearch = id;
-  return stage2Workspace?.focusContainer(id);
+  return stage2Workspace?.focusContainer(id, at);
 }
 
 const stage2Workspace = el.stage2Wrap
@@ -3216,6 +3228,8 @@ const stage2Workspace = el.stage2Wrap
         saving: keeping.saving,
         kept: keeping.kept,
         isPanelTaken: () => Boolean(state.isRecordPage),
+        // After the page was read again by itself, such as when private notes closed, the user stays where they were.
+        startsWith: (zone) => (zone === 'private' || next.isInNotes === undefined ? 'all' : null),
         onNewTopic: () => el.btnNewTopic.click(),
         // Settings, Help and Sign out stand at the foot of it.
         onSide: (width) => {
@@ -3234,7 +3248,10 @@ const stage2Workspace = el.stage2Wrap
         unlock: () => el.btnVaultLock.click(),
         // On a phone the row of views is hidden while a note is open, so it is in the note's own menu.
         menu: () =>
-          [el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview, el.btnVaultLock, el.btnSettings]
+          [
+            ...[el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview],
+            ...[el.btnVaultLock, el.btnSettings, state.authenticated ? el.btnAuth : null],
+          ]
             .filter((b) => b && !b.hidden)
             .map((b) => ({ label: b.textContent.replace('⚙ ', ''), run: () => b.click() }))
             .concat(fieldsOfOpenNote()),
@@ -3314,6 +3331,7 @@ startShell({
   openFound: openHit,
   readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
   openNote: openNoteIn,
+  openSpot: (id, at) => openNoteIn(id, state.zone, { at }),
   zones: ['research', 'private'],
   isOverNotes: () => state.surface === 'stage2',
   isReady: () => Boolean(state.authenticated && document.querySelector('dialog[open]') === null),

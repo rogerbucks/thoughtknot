@@ -69,6 +69,8 @@ export function modelOf(ctx, id, kept = null, { isWhole = false } = {}) {
         totals: [],
         groups: [],
         asAt: null,
+        // The change that the rows are from. `asAt` can be later, when only the totals were read again.
+        rowsAt: null,
       },
       ...{ pages: new Map(), links: new Map(), views: new Set(), drafts, why: null },
       // `turn` goes up when what is shown is out of date, and `fresh` is the turn that the pages are from.
@@ -254,7 +256,7 @@ async function readPage(ctx, model, start) {
       for (const one of out.rows) if (one.row === row) one[field.id] = value;
     // The first answer of a turn, or one after somebody else changed the table, makes the other pages out of date.
     if (model.fresh !== turn || model.asAt !== out.as_at) model.pages.clear();
-    model.fresh = turn;
+    Object.assign(model, { fresh: turn, rowsAt: out.as_at });
     takeHead(model, out);
     model.pages.set(start, out.rows);
     dropFar(model, start);
@@ -316,6 +318,52 @@ export async function readHead(ctx, model) {
   const isMoved = placesOf(out.groups) !== placesOf(model.groups);
   if (isMoved || out.all !== model.all || out.count !== model.count) reload(ctx, model);
   else takeHead(model, out);
+}
+
+/**
+ * Somebody may have changed a table elsewhere: reads those on the screen again that did change. `isOwn` is for a change from
+ * this browser, which the window that made it has already. A table that the user types in waits until they leave it.
+ */
+export async function freshen(ctx, { isOwn = false } = {}) {
+  const all = [...(ctx.local.dataTables?.values() ?? [])];
+  const isShown = (model) => [...model.views].some((view) => !view.isGone());
+  const shown = all.filter((one) => one.fields && !one.kept && !one.isLeft && !one.isBehind && isShown(one));
+  let isLeft = false;
+  for (const model of shown) {
+    const { turn } = model;
+    const out = await askRows(ctx, model, { limit: 1, region: regionToSend() }).catch(() => null);
+    if (!out || turn !== model.turn || model.isLeft || model.isBehind) continue;
+    // What is being saved here would be drawn over. It is looked at again once that is done.
+    if (model.pending.size > 0) {
+      isLeft = true;
+      continue;
+    }
+    if (out.as_at === (isOwn ? model.asAt : model.rowsAt)) continue;
+    if (model.edit) model.isBehind = true;
+    else reload(ctx, model);
+  }
+  return isLeft;
+}
+
+const FRESH_MS = 300;
+
+/** Gives what to call when notes may have changed elsewhere. Coming back to the window counts too, as in Antigravity. */
+export function watchTables(ctx) {
+  const { doc } = ctx;
+  let waiting = null;
+  let isOwn = true;
+  const look = ({ by = null } = {}) => {
+    if (!ctx.local.dataTables?.size) return;
+    isOwn &&= by === ctx.device;
+    waiting ??= setTimeout(() => {
+      const how = { isOwn };
+      [waiting, isOwn] = [null, true];
+      void freshen(ctx, how).then((isLeft) => isLeft && look({ by: how.isOwn ? ctx.device : null }));
+    }, FRESH_MS);
+  };
+  doc.addEventListener?.('visibilitychange', () => doc.visibilityState === 'visible' && look());
+  doc.defaultView?.addEventListener?.('focus', () => look());
+  return look;
 }
 
 /** The same table as a board or a chart elsewhere on the screen reads its rows again, and so does the table of such a view. */

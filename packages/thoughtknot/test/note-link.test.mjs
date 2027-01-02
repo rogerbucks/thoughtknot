@@ -2,7 +2,10 @@
 // Links to an exact spot in the words of a note: kept, found again after edits, and private things kept private (#3506).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
+import { isPress } from '../web/app-actions.js';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
+import { followLinks } from '../web/note-link.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -208,7 +211,6 @@ test('a note that was added can be undone after a link to it was copied, without
 
 test('the link of a note opens it, and an unknown spot says so and changes nothing', async (t) => {
   const { fx, copied, follow, chosen } = await onScreen(t);
-  await fx.press('more');
   await fx.press('note-link');
   assert.deepEqual(copied, ['http://127.0.0.1:1/app?note=jobs']);
   const before = fx.db.db.prepare('SELECT COUNT(*) AS n FROM revisions').get().n;
@@ -216,6 +218,19 @@ test('the link of a note opens it, and an unknown spot says so and changes nothi
   assert.deepEqual([fx.ws.getActiveContainerId(), chosen()], ['jobs', null]);
   assert.match(fx.said(), /something that is not there/);
   assert.equal(fx.db.db.prepare('SELECT COUNT(*) AS n FROM revisions').get().n, before);
+});
+
+test('the button for the link is always in the bar, and its key does the same', async (t) => {
+  const { fx, copied } = await onScreen(t);
+  const { appActions } = await import('../web/app-actions.js');
+  const key = { key: 'Ç', code: 'KeyC', altKey: true, shiftKey: true };
+  assert.equal(appActions.find('note.link').keys.join(), 'alt+shift+c');
+  assert.ok(appActions.every().some(({ id, keys }) => id === 'note.link' && keys.some((one) => isPress(key, one))));
+  await appActions.run('note.link');
+  await new Promise((go) => setTimeout(go));
+  assert.deepEqual(copied, ['http://127.0.0.1:1/app?note=jobs']);
+  await fx.ws.load();
+  assert.ok(fx.byKey('note-link'), 'without a menu open');
 });
 
 test('the link of some words lights them up, and says what they were when they changed', async (t) => {
@@ -263,16 +278,18 @@ test('where the browser does not copy, the address is shown', async (t) => {
   clipboard.writeText = async () => {
     throw new Error('not allowed');
   };
-  await fx.press('more');
   await fx.press('note-link');
   assert.match(fx.said(), /Copy this link: http:\/\/127\.0\.0\.1:1\/app\?note=jobs/);
 });
 
-test('a private note offers no link, because a link opens the research notes', async (t) => {
-  const { fx } = await onScreen(t);
+test('a private note has no link, because a link opens the research notes, and its button says so', async (t) => {
+  const { fx, copied } = await onScreen(t);
   fx.zone = 'private';
-  await fx.press('more');
-  assert.equal(fx.byKey('note-link'), undefined);
+  fx.ws.inner().renderStage();
+  assert.equal(fx.byKey('note-link').getAttribute('aria-disabled'), 'true');
+  await fx.press('note-link');
+  assert.match(fx.said(), /A private note has no link/);
+  assert.deepEqual(copied, []);
 });
 
 test('a highlight and a drawing have links of their own, and each is selected when it is opened', async (t) => {
@@ -336,4 +353,33 @@ test('a comment in the private notes offers no link', async (t) => {
   fx.zone = 'private';
   ctx.openComments('gate');
   assert.equal(fx.byKey(`link-${comment.id}`), undefined);
+});
+
+test('a link in the words opens its note here, and says so when that note is gone', () => {
+  const [opened, said, stopped] = [[], [], []];
+  let press;
+  const ctx = {
+    local: { nodes: [{ id: 'diary', title: 'Diary' }] },
+    hostEl: { contains: () => true },
+    doc: { defaultView: { addEventListener: (name, run) => void (press = run) } },
+    openNote: (...given) => opened.push(given),
+    setStatus: (words) => said.push(words),
+  };
+  followLinks(ctx);
+  const pressOn = (dataset, button = 0) =>
+    press({
+      button,
+      target: { closest: () => (dataset ? { dataset } : null) },
+      preventDefault: () => stopped.push('browser'),
+      stopPropagation: () => stopped.push('page'),
+    });
+  pressOn({ note: 'diary', at: 'spot-1' });
+  pressOn({ note: 'diary' });
+  assert.deepEqual(opened, [['diary', { at: 'spot-1' }], ['diary', { at: null }]]); // prettier-ignore
+  assert.equal(stopped.length, 4);
+  pressOn({ note: 'gone' });
+  assert.match(said.join(), /is not here/);
+  pressOn(null);
+  pressOn({ note: 'diary' }, 1);
+  assert.equal(opened.length, 2, 'the other buttons are for the browser');
 });

@@ -17,6 +17,8 @@ import { notFit } from './field-words.js';
 import { checkTotal, fieldsIn, isFormula, parseFormula } from './formula-parse.js';
 import { formulaShown, formulaTyped, numberShown, readLocal, signsOf } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
+import { SCORE, factsIn } from './record-facts.js';
+import { scoreOf } from './record-scores.js';
 import { placesShown } from './note-views.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { region } from './region.js';
@@ -42,7 +44,14 @@ const say = wordsFor('noteFieldsData', {
   no: 'No',
 });
 
+/** What a note holds for its fields. A record has what it says of itself among them, such as how bad a risk is (#3930). */
 export const propsOf = (node) => {
+  const facts = factsIn(node);
+  if (!facts) return storedProps(node);
+  const score = scoreOf(node);
+  return { ...storedProps(node), ...facts, ...(score === null ? {} : { [SCORE]: score }) };
+};
+const storedProps = (node) => {
   try {
     const props = typeof node?.properties_json === 'string' ? JSON.parse(node.properties_json) : node?.properties_json;
     return props && typeof props === 'object' ? props : {};
@@ -104,7 +113,8 @@ export function fieldsFor(ctx, nodes) {
   const has = (node, f) =>
     blanksOf(ctx, node.id).has(f.id) ||
     (formulaOf(f) ? isOnNote(node, f) : Boolean(waitingFormula(node, f)) || !isEmptyValue(storedOf(node, f)));
-  const here = ctx.local.fields.filter((f) => nodes.some((node) => has(node, f)));
+  // A day that stands for the date of each kind is that date again, so it is only there where it was chosen.
+  const here = ctx.local.fields.filter((f) => !f.isBoth && nodes.some((node) => has(node, f)));
   const linked = new Map();
   for (const f of here.filter((one) => one.kind === 'duration')) {
     for (const [i, id] of [f.settings.start, f.settings.end].entries()) if (id) linked.set(id, [f, i]);

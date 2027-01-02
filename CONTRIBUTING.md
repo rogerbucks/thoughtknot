@@ -17,8 +17,9 @@ ThoughtKnot lives in `packages/thoughtknot/` (a local-first Node 24+ PWA and Tie
 - **Every change goes through a pull request.** No one pushes straight to `main`. Merge commits only — never squash or
   rebase.
 - **Auto-merge lands green pull requests.** Add your `agent:` label (`agent:claude` or `agent:antigravity`) and mark the
-  pull request ready when checks pass. The Auto-merge workflow merges it once CI is green, so never merge directly. One
-  that touches a risky area (`scripts/review-gate.mjs`) also waits for Claude's review to pass.
+  pull request ready when checks pass. The Auto-merge workflow merges it once CI is green, so never merge directly. A
+  gated pull request (touching release, workflow, or guard paths in `scripts/review-gate.mjs`, or carrying the
+  `claude-review` label) also waits for Claude's review to pass.
 - **UK spelling** in code, comments, messages and the interface.
 - **Plain language for every reader, ADHD readers included.** Keep sentences short and direct, lead with the point, and
   use lists and tables where they help. Leave out filler words.
@@ -112,8 +113,9 @@ Every workflow defaults to a read-only token (`contents: read`). Only the jobs b
 
 | Workflow | Job | Writes | Why |
 | --- | --- | --- | --- |
-| `claude-review` | `release` | contents, pull requests (plus `actions: read`) | Turns auto-merge on for a risky pull request once its review has passed. |
-| `dependabot-merge` | `merge` | contents, pull requests (plus `actions: read`) | Turns auto-merge on (merge commits) for Dependabot and ready owner pull requests, or labels a risky one `awaiting-review`. |
+| `claude-review` | `flag-quota` | pull requests | Labels a gated pull request `claude-quota-fallback` (leaving `awaiting-review` set) if Claude hits plan or rate quota. |
+| `claude-review` | `release` | contents, pull requests (plus `actions: read`) | Turns auto-merge on for a gated or `claude-review`-labelled pull request once its review has passed. |
+| `dependabot-merge` | `merge` | contents, pull requests (plus `actions: read`) | Turns auto-merge on (merge commits) for Dependabot and ready owner pull requests, or labels a gated/`claude-review` one `awaiting-review`. |
 | `lock-conversations` | `lock` | pull requests | Locks each pull request's conversation, as only collaborators contribute. |
 | `main-guard` | `guard` | actions, contents, pull requests | Starts CI and `stuck-prs` on `main` after bot merges, and holds or releases auto-merge while `main` fails. |
 | `project-status` | `sync` | issues | Clears `in-progress` and syncs linked GitHub Project status on issue/PR events. |

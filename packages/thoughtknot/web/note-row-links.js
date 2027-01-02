@@ -3,6 +3,7 @@
 // itself: the server keeps them beside it, and only the user's own window can ask for them.
 
 import { canHaveFields } from './field-values.js';
+import { showsFields } from './note-fields-shown.js';
 import { askLinks, goToRow, linkBox, nameOfLink } from './data-table-pick.js';
 import {
   changeOf,
@@ -82,7 +83,8 @@ function drawUnread(ctx, again) {
 /** The fields of a note that link to rows. They come once they are read, and what was there stays until then. */
 export function renderRowLinks(ctx, node) {
   if (!canLink(ctx, node)) return null;
-  ctx.readsItself = true;
+  // While fields are hidden nobody sees them, so a move need not draw the whole note again for them.
+  if (showsFields()) ctx.readsItself = true;
   const known = knownOf(ctx, node.id);
   known.box = mk(ctx.doc, 'div', 'tk-f-links');
   const redraw = () => keepFocus(ctx.doc, known.box, draw);

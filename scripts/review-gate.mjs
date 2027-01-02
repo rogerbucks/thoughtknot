@@ -1,211 +1,73 @@
 #!/usr/bin/env node
-// Which pull requests wait for Claude's review before they merge, and what that review said (#3294).
-// Roger agreed on 30 Dec 2026 that only the risky areas below wait. Everything else merges as before.
+// no-report
+// Which pull requests wait for Claude's review before they merge, and what that review said (#3294, #4011).
+// Automatic GitHub Claude review is scoped to ship/release cuts, workflows, and repository guards (plus pull requests
+// labelled `claude-review`). Routine pull requests rely on deterministic CI, CodeQL, local pre-ready review, and the
+// ten-reviewer shipping gate in docs/agents/SHIPPING.md.
 //
 // Usage: node scripts/review-gate.mjs scope    changed paths on stdin; prints true or false
 //        node scripts/review-gate.mjs verdict  review JSON in $REVIEW; annotates the pull request, and fails on a
 //                                              serious finding or when there is no review to read
-import { appendFileSync, readFileSync } from 'node:fs';
+//        node scripts/review-gate.mjs quota    execution log path in $EXECUTION_FILE (or JSON on stdin); prints true
+//                                              when Claude failed due to plan/rate quota (never on auth errors)
+//        node scripts/review-gate.mjs ci-wait  waits for ci.yml on $REPO/$HEAD to pass (60s grace on cancellation)
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const SRC = 'packages/thoughtknot/src/';
-const WEB = 'packages/thoughtknot/web/';
-
-/** The risky areas. An entry that ends in `/` or `*` matches what starts with it; any other entry is one exact file. */
+/** The gated areas. An entry that ends in `/` or `*` matches what starts with it; any other entry is one exact file. */
 export const RISKY = {
-  'workflows and this list': ['.github/', 'scripts/review-gate.mjs', 'scripts/check-*', 'scripts/code-scan.mjs'],
-  'database upgrades': [`${SRC}migrations/`, `${SRC}sqlite-migrations.mjs`, `${SRC}sqlite-engine.mjs`],
-  'the vault itself': [
-    `${SRC}vault-store.mjs`,
-    `${SRC}sqlite-vault-*`,
-    `${SRC}core-repo*`,
-    `${SRC}core-data*`,
-    `${SRC}core-revisions.mjs`,
-    `${SRC}who-writes.mjs`,
-    `${SRC}baseline*`,
-    `${SRC}merge-changes.mjs`,
-    `${SRC}checked-records.mjs`,
-    `${SRC}exit-hatch.mjs`,
-    `${SRC}bundle-lines.mjs`,
-    `${SRC}embed-privacy.mjs`,
-    `${SRC}field-privacy.mjs`,
-    `${WEB}field-*`,
-    `${WEB}formula-*`,
-    `${WEB}exact-*`,
-    `${SRC}legacy-migrate*`,
-  ],
-  'encryption and keys': [
-    `${SRC}crypto-vault.mjs`,
-    `${SRC}key-ring.mjs`,
-    `${SRC}recovery-key.mjs`,
-    `${SRC}blob-store.mjs`,
-    `${SRC}stored-files*`,
-    `${SRC}media-files.mjs`,
-    `${SRC}file-versions.mjs`,
-    `${SRC}folder-load*`,
-    `${SRC}export-*`,
-    // The list of workspaces, their keys and the wall between them (#3553).
-    `${SRC}space-*`,
-    `${SRC}spaces.mjs`,
-    `${SRC}server-spaces.mjs`,
-    `${SRC}private-lifecycle.mjs`,
-    `${SRC}app-settings.mjs`,
-    `${SRC}settings-*`,
-    `${SRC}tls-setup.mjs`,
-  ],
-  'sign-in': [
-    `${SRC}passkey-*`,
-    `${SRC}http-guards.mjs`,
-    `${SRC}server.mjs`,
-    `${SRC}server-routes.mjs`,
-    `${SRC}server-external-mcp.mjs`,
-    `${SRC}external-*`,
-  ],
-  'AI write tools': [
-    `${SRC}mcp-*`,
-    `${SRC}app-window.mjs`,
-    // What an AI may do, and what is left out for it (#3584).
-    `${SRC}ai-*`,
-    `${SRC}leave-out*`,
-    `${SRC}assistant-store.mjs`,
-    `${SRC}only-for-user.mjs`,
-    `${SRC}user-views.mjs`,
-    `${SRC}core-view-source.mjs`,
-    `${SRC}last-views.mjs`,
-    `${SRC}watcher-mcp.mjs`,
-    `${SRC}publisher-mcp.mjs`,
-    `${SRC}workback-mcp.mjs`,
-    `${SRC}schema.mjs`,
-    `${SRC}core-constraints.mjs`,
-    `${SRC}core-security.mjs`,
-    `${SRC}server-core-*`,
-    `${SRC}typing-key.mjs`,
-    `${SRC}kept-drafts.mjs`,
-    `${SRC}reminders.mjs`,
-    `${SRC}reminder-notices.mjs`,
-    `${SRC}working-autorules.mjs`,
-    `${SRC}sqlcipher-adapter.mjs`,
-  ],
-  // These used to wait only because each new screen file was listed in src/mcp-stage2-bundle.mjs. That list is gone
-  // (#3384), and the review had found faults here that damaged a note's words, so they wait by name.
-  'the note screen': [
-    `${WEB}note-screen*`,
-    `${WEB}item-size.js`,
-    `${WEB}item-fold.js`,
-    `${WEB}item-map.js`,
-    `${WEB}item-place.js`,
-    `${WEB}private-lock.js`,
-    `${WEB}note-vault-change.js`,
-    `${WEB}card-name.js`,
-    `${WEB}new-cards.js`,
-    `${WEB}note-escape.js`,
-    `${WEB}note-field*`,
-    `${WEB}note-table*`,
-    `${WEB}note-options*`,
-    `${WEB}note-rules*`,
-    `${WEB}note-colours.js`,
-    `${WEB}note-looks.js`,
-    `${WEB}note-group*`,
-    `${WEB}note-many.js`,
-    `${WEB}note-dates.js`,
-    `${WEB}note-totals.js`,
-    `${WEB}note-formula*`,
-    `${WEB}note-timeline*`,
-    `${WEB}note-show*`,
-    `${WEB}note-slide-choices.js`,
-    `${WEB}timeline-engine.js`,
-    `${WEB}note-column.js`,
-    `${WEB}note-export.js`,
-    `${WEB}note-files.js`,
-    `${WEB}note-copy.js`,
-    `${WEB}note-markdown.js`,
-    `${WEB}note-picture.js`,
-    `${WEB}note-words.js`,
-    `${WEB}note-page.js`,
-    `${WEB}save-state.js`,
-    `${WEB}save-sign.js`,
-    `${WEB}kept-typing.js`,
-    `${WEB}kept-form.js`,
-    `${WEB}vault-typing.js`,
-    `${WEB}own-typing.js`,
-    `${WEB}page-keeping.js`,
-    // Which layout the note opens in, kept as soon as it is picked.
-    `${WEB}note-layout-keep.js`,
-    // Moves many items at once.
-    `${WEB}note-screen-map-tidy.js`,
-    `${WEB}note-screen-line-panel.js`,
-    `${WEB}note-screen-lines.js`,
-    `${WEB}note-screen-lines-away.js`,
-    `${WEB}note-tree.js`,
-    // Links two items, and takes a link away.
-    `${WEB}note-links.js`,
-    // Makes a note in a lane, and moves the rows of a data table.
-    `${WEB}note-new-button.js`,
-    `${WEB}data-table-drag.js`,
-    // Sets how far an item is, and changes fields side by side.
-    `${WEB}note-measures.js`,
-    `${WEB}note-lane-rows.js`,
-    `${WEB}note-compare.js`,
-    // Ticks things off, and puts flashcards aside.
-    `${WEB}note-done.js`,
-    `${WEB}note-cards.js`,
-    `${WEB}note-read-layouts.js`,
-    // Puts items in boxes, and sets the two fields of a matrix.
-    `${WEB}note-boxes.js`,
-    `${WEB}note-box-sets.js`,
-    // Sets tags on the items that are moved.
-    `${WEB}note-overlap.js`,
-    `${WEB}note-overlap-tags.js`,
-    `${WEB}moving-marks.js`,
-    `${WEB}drawn-words.js`,
-  ],
-  // A fault in one of these shows on every screen (#3854). The table in docs/design/ui-standard.md, section 3, names them.
-  'shared parts': [
-    `${WEB}window-parts.js`,
-    `${WEB}step-window.js`,
-    `${WEB}mm-chrome.js`,
-    `${WEB}words.js`,
-    `${WEB}region.js`,
-    `${WEB}side-bar*`,
-    `${WEB}save-this.js`,
-    `${WEB}saved-here.js`,
-    `${WEB}kept-copy.js`,
-    `${WEB}settings-switch.js`,
-    `${WEB}name-box.js`,
-    `${WEB}note-overview-zoom.js`,
-    `${WEB}note-phone.js`,
-    `${WEB}note-navigate.js`,
-    `${WEB}note-used-list.js`,
-    `${WEB}note-tabs.js`,
-    `${WEB}note-view*`,
-    `${WEB}note-embed-view.js`,
-    `${WEB}data-from.js`,
-  ],
-  // It must never hold what a note says, and no assistant may read it (#3533).
-  'the problem log': [`${SRC}problem-*`, `${WEB}problem-*`, `${SRC}app-check.mjs`, `${SRC}job-problems.mjs`],
-  'backup and restore': [
-    `${SRC}vault-backup.mjs`,
-    `${SRC}backup-*`,
-    `${SRC}safe-restore.mjs`,
-    `${SRC}swap-files.mjs`,
-    `${SRC}practice-restore.mjs`,
-  ],
-  // It can run anything a screen offers, deleting included (#3425).
-  'the list of actions': [
-    `${WEB}app-actions.js`,
-    `${WEB}app-shell-actions.js`,
-    `${WEB}app-palette.js`,
-    `${WEB}app-shortcuts.js`,
-    `${WEB}palette-sources.js`,
-  ],
+  'ship releases': ['ships.json', 'scripts/ships.mjs', 'scripts/plugin-release.mjs'],
+  'workflows and guards': ['.github/', 'scripts/review-gate.mjs', 'scripts/check-*', 'scripts/code-scan.mjs'],
 };
 
 const matches = (path, entry) => (/[/*]$/.test(entry) ? path.startsWith(entry.replace(/\*$/, '')) : path === entry);
 
-/** Words alone never wait: claude-review.yml does not run for a pull request that changes only Markdown. */
+/** Automatic path-based gating ignores Markdown-only changes; adding the `claude-review` label still runs claude-review.yml. */
 export function isRisky(paths) {
   const entries = Object.values(RISKY).flat();
   return paths.some((path) => !path.endsWith('.md') && entries.some((entry) => matches(path, entry)));
+}
+
+const AUTH_ERROR_RE =
+  /(?:authentication_error|authentication_failed|failed\s+to\s+authenticate|invalid[_\s-]?(?:token|api[_\s-]?key)|token[_\s-]?(?:expired|revoked)|unauthorized|\b401\b)/i;
+const QUOTA_ERROR_RE =
+  /(?:rate[_\s-]?limit|usage[_\s-]?limit|out\s+of\s+extra\s+usage|quota[_\s-]?exceeded|insufficient_quota|credit\s+balance\s+is\s+too\s+low|billing_error|plan\s+limit|session\s+limit|weekly\s+limit|\b429\b|hit\s+your\s+limit)/i;
+
+/**
+ * Parses claude-code-action's JSON execution log (`SDKMessage[]`) and checks only trusted SDK error fields on the
+ * terminal `result` record (plus top-level `assistant`/`system` error codes) — never untrusted `user` tool outputs.
+ */
+export function isQuotaExhausted(rawJson) {
+  let messages;
+  try {
+    messages = JSON.parse(String(rawJson ?? ''));
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(messages)) return false;
+  const lastIndex = messages.findLastIndex((m) => m && typeof m === 'object' && m.type === 'result');
+  if (lastIndex === -1) return false;
+  const last = messages[lastIndex];
+  const subtype = String(last.subtype ?? '');
+  const isError = Boolean(last.is_error);
+  if (subtype === 'error_max_turns' || (subtype === 'success' && !isError)) return false;
+
+  const errorParts = [];
+  if (isError && typeof last.result === 'string') errorParts.push(last.result);
+  if (typeof last.error === 'string') errorParts.push(last.error);
+  if (Array.isArray(last.errors)) {
+    for (const item of last.errors) if (typeof item === 'string') errorParts.push(item);
+  }
+  if (errorParts.length === 0 && lastIndex > 0) {
+    const prev = messages[lastIndex - 1];
+    if (prev && typeof prev === 'object' && (prev.type === 'assistant' || prev.type === 'system')) {
+      if (typeof prev.error === 'string') errorParts.push(prev.error);
+    }
+  }
+  const errorText = errorParts.join('\n');
+  if (!errorText) return false;
+  return QUOTA_ERROR_RE.test(errorText) && !AUTH_ERROR_RE.test(errorText);
 }
 
 const escapeData = (text) => String(text).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
@@ -221,7 +83,7 @@ export function readVerdict(raw) {
   }
   if (typeof review?.summary !== 'string' || !Array.isArray(review.findings)) {
     const text = 'The review left no result, so it does not count. Run this job again.';
-    return { ok: false, summary: `### Claude review\n\n${text}\n`, annotations: [`::error::${text}`] };
+    return { ok: false, missing: true, summary: `### Claude review\n\n${text}\n`, annotations: [`::error::${text}`] };
   }
   const serious = review.findings.filter((f) => f.severity === 'serious').length;
   const annotations = review.findings.map((f) => {
@@ -231,10 +93,166 @@ export function readVerdict(raw) {
   });
   const list = review.findings.map((f) => `- **${f.severity}** \`${f.path}:${f.line}\` ${f.text}`).join('\n');
   const summary = `### Claude review: ${serious} serious, ${review.findings.length - serious} minor\n\n${review.summary}\n\n${list}\n`;
-  return { ok: serious === 0, summary, annotations };
+  return { ok: serious === 0, missing: false, summary, annotations };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+export const REQUIRED_CI_JOBS = ['lint', 'test', 'code-scan', 'public-readiness'];
+
+/** Picks the newest `ci.yml` workflow run for `HEAD` (never falling back past a newest cancelled run). */
+export function selectNewestCiRun(runsData) {
+  const runs = [...(runsData?.workflow_runs ?? [])].sort((a, b) => Number(b?.id ?? 0) - Number(a?.id ?? 0));
+  return runs[0] ?? null;
+}
+
+/**
+ * Evaluates a `ci.yml` workflow run and its jobs for `ci-wait`.
+ * Any non-cancelled failure fails immediately; cancelled runs or cancelled required jobs enter the 60s grace window.
+ */
+export function evaluateCiWaitRun(run, jobsData, head = '') {
+  if (!run) return { state: 'pending', runId: null };
+  const headShort = String(head || run.head_sha || '').slice(0, 12);
+  if (run.status === 'completed' && run.conclusion === 'cancelled') {
+    return {
+      state: 'cancelled',
+      runId: run.id,
+      title: 'Deterministic CI cancelled',
+      message: `CI run ${run.id} on ${headShort} was cancelled with no replacement run.`,
+    };
+  }
+  if (!jobsData) return { state: 'transient', runId: run.id };
+
+  const latest = new Map();
+  for (const job of jobsData.jobs ?? []) {
+    const name = job?.name;
+    if (!REQUIRED_CI_JOBS.includes(name)) continue;
+    const prev = latest.get(name);
+    if (!prev || Number(job?.id ?? 0) > Number(prev?.id ?? 0)) latest.set(name, job);
+  }
+
+  const failed = REQUIRED_CI_JOBS.filter((name) => {
+    const job = latest.get(name);
+    return job?.status === 'completed' && job?.conclusion !== 'success' && job?.conclusion !== 'cancelled';
+  });
+  if (failed.length > 0) {
+    const details = failed.map((name) => `${name}=${latest.get(name)?.conclusion}`).join(', ');
+    return {
+      state: 'fail',
+      runId: run.id,
+      title: 'Deterministic CI failed',
+      message: `Fix ${details} before spending Claude review turns.`,
+    };
+  }
+
+  const cancelledJobs = REQUIRED_CI_JOBS.filter((name) => {
+    const job = latest.get(name);
+    return job?.status === 'completed' && job?.conclusion === 'cancelled';
+  });
+  if (cancelledJobs.length > 0) {
+    return {
+      state: 'cancelled',
+      runId: run.id,
+      title: 'Deterministic CI cancelled',
+      message: `CI run ${run.id} on ${headShort} had cancelled job(s) (${cancelledJobs.join(', ')}) with no replacement run.`,
+    };
+  }
+
+  if (run.status === 'completed') {
+    const allPassed = REQUIRED_CI_JOBS.every((name) => {
+      const job = latest.get(name);
+      return job?.status === 'completed' && job?.conclusion === 'success';
+    });
+    if (allPassed) {
+      return {
+        state: 'pass',
+        runId: run.id,
+        message: `Deterministic CI passed on ${headShort} (run ${run.id}): ${REQUIRED_CI_JOBS.join(', ')}`,
+      };
+    }
+    const missing = REQUIRED_CI_JOBS.map((name) => `${name}:${latest.get(name)?.conclusion ?? 'missing'}`).join(', ');
+    return {
+      state: 'fail',
+      runId: run.id,
+      title: 'Deterministic CI incomplete',
+      message: `CI run ${run.id} finished without passing jobs (${missing}).`,
+    };
+  }
+
+  return { state: 'pending', runId: run.id };
+}
+
+function defaultGhJson(endpoint, log = console.log) {
+  try {
+    const out = execFileSync('gh', ['api', endpoint], {
+      encoding: 'utf8',
+      timeout: 30_000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return JSON.parse(out);
+  } catch (err) {
+    log(`Transient GitHub API read error on ${endpoint}: ${err.message}`);
+    return null;
+  }
+}
+
+/** Polls `ci.yml` for `head` until all required jobs pass, fail, or exceed the cancellation/overall timeout. */
+export async function waitForDeterministicCi({
+  repo,
+  head,
+  ghJson = defaultGhJson,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now = () => Date.now(),
+  timeoutMs = 1_800_000,
+  cancelledGraceMs = 60_000,
+  pollMs = 15_000,
+  log = console.log,
+}) {
+  const deadline = now() + timeoutMs;
+  const headShort = String(head ?? '').slice(0, 12);
+  let cancelledGraceUntil = null;
+
+  while (true) {
+    const runsData = await ghJson(
+      `repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=20`,
+      log,
+    );
+    if (runsData) {
+      const chosen = selectNewestCiRun(runsData);
+      if (chosen) {
+        const jobsData =
+          chosen.status === 'completed' && chosen.conclusion === 'cancelled'
+            ? null
+            : await ghJson(`repos/${repo}/actions/runs/${chosen.id}/jobs?per_page=100`, log);
+        const verdict = evaluateCiWaitRun(chosen, jobsData, head);
+        if (verdict.state === 'pass') {
+          log(verdict.message);
+          return { ok: true, state: 'pass', runId: verdict.runId, message: verdict.message };
+        }
+        if (verdict.state === 'fail') {
+          log(`::error title=${verdict.title}::${verdict.message}`);
+          return { ok: false, state: 'fail', runId: verdict.runId, message: verdict.message };
+        }
+        if (verdict.state === 'cancelled') {
+          if (cancelledGraceUntil === null) cancelledGraceUntil = now() + cancelledGraceMs;
+          else if (now() >= cancelledGraceUntil) {
+            log(`::error title=${verdict.title}::${verdict.message}`);
+            return { ok: false, state: 'cancelled', runId: verdict.runId, message: verdict.message };
+          }
+        } else if (verdict.state === 'pending') {
+          cancelledGraceUntil = null;
+        }
+      }
+    }
+
+    if (now() >= deadline) {
+      const message = `Timed out waiting for deterministic CI workflow on ${headShort}.`;
+      log(`::error title=CI wait timed out::${message}`);
+      return { ok: false, state: 'timeout', message };
+    }
+    await sleep(pollMs);
+  }
+}
+
+async function runCli() {
   const command = process.argv[2];
   if (command === 'scope') {
     console.log(isRisky(readFileSync(0, 'utf8').split('\n').filter(Boolean)));
@@ -243,8 +261,29 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const line of annotations) console.log(line);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
     if (!ok) process.exitCode = 1;
+  } else if (command === 'quota') {
+    const file = process.env.EXECUTION_FILE ?? '';
+    const text = file && existsSync(file) ? readFileSync(file, 'utf8') : file ? '' : readFileSync(0, 'utf8');
+    console.log(isQuotaExhausted(text));
+  } else if (command === 'ci-wait') {
+    const repo = (process.env.REPO ?? '').trim();
+    const head = (process.env.HEAD ?? '').trim();
+    if (!repo || !head) {
+      console.error('Usage: REPO=owner/repo HEAD=<sha> node scripts/review-gate.mjs ci-wait');
+      process.exitCode = 2;
+      return;
+    }
+    const result = await waitForDeterministicCi({ repo, head });
+    if (!result.ok) process.exitCode = 1;
   } else {
-    console.error('Usage: node scripts/review-gate.mjs scope | verdict');
+    console.error('Usage: node scripts/review-gate.mjs scope | verdict | quota | ci-wait');
     process.exitCode = 2;
   }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  runCli().catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  });
 }

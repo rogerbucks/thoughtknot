@@ -44,6 +44,7 @@ const EXPECTED_LIVE_MISSION = [
   'now',
   'goals',
   'outcomes',
+  'objectives',
   'strategic_goals',
   'outcome_specs',
   'recurring_items',
@@ -66,13 +67,13 @@ function makeResearchRepo() {
   return { dir, studioDb, repo: new CoreRepository(studioDb) };
 }
 
-test('type-registry covers all 47 collections with 100% allowlist parity and all 16 live Mission stores r/w', () => {
-  assert.equal(BUILTIN_TYPES.length, 47);
-  assert.equal(ALL_COLLECTIONS.length, 47);
-  assert.equal(new Set(ALL_COLLECTIONS).size, 47);
+test('type-registry covers all 48 collections with 100% allowlist parity and all 17 live Mission stores r/w', () => {
+  assert.equal(BUILTIN_TYPES.length, 48);
+  assert.equal(ALL_COLLECTIONS.length, 48);
+  assert.equal(new Set(ALL_COLLECTIONS).size, 48);
   assert.equal(WORKSPACE_COLLECTIONS.length, 17);
   assert.equal(LATER_COLLECTIONS.length, 10);
-  assert.equal(MISSION_COLLECTIONS.length, 15);
+  assert.equal(MISSION_COLLECTIONS.length, 16);
   assert.equal(RESTORED_COLLECTIONS.length, 27);
   assert.equal(MISSION_COLLECTIONS.includes('goals'), false);
   assert.equal(ALL_COLLECTIONS.includes('goals'), true);
@@ -102,7 +103,7 @@ test('type-registry covers all 47 collections with 100% allowlist parity and all
     assert.equal(APP_WRITABLE_COLLECTIONS.has(store), true, `${store} missing from APP_WRITABLE_COLLECTIONS`);
   }
 
-  assert.equal(listTypes({ trusted: true }).length, 36);
+  assert.equal(listTypes({ trusted: true }).length, 37);
   assert.equal(TRUSTED_COLLECTIONS.has('decisions'), true);
   for (const store of EXPECTED_LIVE_MISSION) {
     assert.equal(TRUSTED_COLLECTIONS.has(store), true, `${store} must be trust-gated by default`);
@@ -112,10 +113,10 @@ test('type-registry covers all 47 collections with 100% allowlist parity and all
   }
   assert.equal(listTypes({ revChecked: true }).length, 16);
   assert.equal(listTypes({ citable: 'research' }).length, 5);
-  assert.equal(listTypes({ citable: 'planning' }).length, 15);
+  assert.equal(listTypes({ citable: 'planning' }).length, 16);
 });
 
-test('backup-import covers all 47 collections and explicitly reports unknown collections', () => {
+test('backup-import covers all 48 collections and explicitly reports unknown collections', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-typereg-backup-'));
   try {
     const store = new VaultStore(dir, { autoLockMs: 0 });
@@ -134,8 +135,8 @@ test('backup-import covers all 47 collections and explicitly reports unknown col
     collections.bogus_future_store = [{ id: 'x1', title: 'Ignored' }];
 
     const dry = applyBackupImport(store, { format: 'thoughtknot-backup', version: 2, collections }, { dryRun: true });
-    assert.equal(dry.counts.totalInFile, 47);
-    assert.equal(dry.counts.add, 47);
+    assert.equal(dry.counts.totalInFile, 48);
+    assert.equal(dry.counts.add, 48);
     assert.equal(dry.counts.skipped, 0);
     assert.equal(dry.counts.skippedCollections, 1);
     assert.deepEqual(dry.skippedCollections, [
@@ -147,7 +148,7 @@ test('backup-import covers all 47 collections and explicitly reports unknown col
       { format: 'thoughtknot-backup', version: 2, collections },
       { dryRun: false },
     );
-    assert.equal(applied.counts.added, 47);
+    assert.equal(applied.counts.added, 48);
     assert.equal(applied.counts.skippedCollections, 1);
     assert.ok(store.get('research', 'goals', 'rec-goals'));
     assert.ok(store.get('research', 'spend_one_off', 'rec-spend_one_off'));
@@ -324,8 +325,8 @@ test('buildMcpAppHtml inlines window.__TK_TYPE_REGISTRY__, stays free of unsafe 
   vm.runInNewContext(scriptSrc, sandbox);
   const reg = sandbox.window.__TK_TYPE_REGISTRY__;
   assert.ok(reg, 'sandbox must expose window.__TK_TYPE_REGISTRY__');
-  assert.equal(reg.BUILTIN_TYPES.length, 47);
-  assert.equal(reg.listTypes({ liveMission: true }).length, 16);
+  assert.equal(reg.BUILTIN_TYPES.length, 48);
+  assert.equal(reg.listTypes({ liveMission: true }).length, 17);
   assert.equal(reg.getQueryableFieldKeys().has('owner'), true);
 
   for (const name of [

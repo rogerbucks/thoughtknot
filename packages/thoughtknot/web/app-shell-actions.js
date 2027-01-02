@@ -10,6 +10,7 @@ import { createExportAll } from './export-all.js';
 import { createFolderLoad } from './folder-load.js';
 import { createKeptTyping } from './kept-typing.js';
 import { lessAction, startLess } from './less-on-screen.js';
+import { fieldsAction, startFieldsShown } from './note-fields-shown.js';
 import { startSwipes, swipesAction } from './note-swipes.js';
 import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
@@ -136,7 +137,7 @@ function startGuide({ doc, list, palette, setStatus, readNotes, openNote, isOver
     const button = doc.getElementById(id);
     if (button) button.onclick = () => help.open();
   }
-  if (globalThis.window?.__TK_UI_PREFS__) (startLess(common), startSwipes());
+  if (globalThis.window?.__TK_UI_PREFS__) (startLess(common), startSwipes(), startFieldsShown());
   startPlainSigns(doc);
   // Asking before the user is signed in would open the sign-in window a second time.
   const offer = () => {
@@ -157,7 +158,7 @@ function storageOf({ storage = null }) {
 }
 
 /** A link in the words of a note to another note opens it (#3589). Before the note's own keys and clicks, which would edit. */
-function followNoteLinks(doc, openNote, setStatus) {
+function followNoteLinks(doc, { openNote, openSpot }, setStatus) {
   doc.addEventListener?.(
     'click',
     (ev) => {
@@ -165,7 +166,8 @@ function followNoteLinks(doc, openNote, setStatus) {
       if (!link) return;
       ev.preventDefault();
       ev.stopPropagation();
-      Promise.resolve(openNote(link.dataset.note)).catch((err) => setStatus(err.message));
+      const { note, at } = link.dataset;
+      Promise.resolve(at && openSpot ? openSpot(note, at) : openNote(note)).catch((err) => setStatus(err.message));
     },
     true,
   );
@@ -350,11 +352,12 @@ export function startShell(host, list = appActions) {
     theme,
     lessAction(),
     swipesAction(),
+    fieldsAction(),
     ...problems,
     keysAction,
     helpAction,
   ]);
-  followNoteLinks(doc, openNote, setStatus);
+  followNoteLinks(doc, host, setStatus);
 
   // Over a window that asks for something, such as a passphrase, it stays shut. Settings has a search of its own.
   const canOpen = () => {

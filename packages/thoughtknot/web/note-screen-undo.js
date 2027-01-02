@@ -3,6 +3,7 @@
 import { takeAll } from './note-views-held.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { menuRow, mk } from './note-screen-menus.js';
+import { isScreen } from './app-screens.js';
 import { isOthers } from './other-records.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
@@ -137,6 +138,7 @@ export function createDoors({ api, userApi, getZone = () => null, saving = null 
     /** Asks for something that takes more words than an address can hold. It changes no note, so it is no step. */
     ask: (url, body) => (userApi() ?? api)(`${url}?by=${device}`, { method: 'POST', body }),
     newStep: newName,
+    device,
     /** For changes that go on for a while, such as typing: they share a step, and nothing else has to wait for them. */
     inOwnStep: (name) => (url, opts) => userApi()(named(url, opts, name), opts),
     /** Whether an action is going on. */
@@ -194,8 +196,8 @@ export async function refresh(ctx) {
   // The rest of the app keeps its own copies, and saving an old one would bring the change back.
   await ctx.onChecked().catch(() => {});
   const { local } = ctx;
-  // The list of other records is not stored, and it closes by itself when nothing is left in it.
-  if (isOthers(local.activeContainerId)) return;
+  // The list of other records is not stored, and it closes by itself when nothing is left in it. A screen of the app always stays.
+  if (isOthers(local.activeContainerId) || isScreen(local.activeContainerId)) return;
   if (local.activeContainerId && !local.nodes.some((n) => n.id === local.activeContainerId)) {
     ctx.openNote(ctx.backTo()?.id || local.rootNodeId, { back: true });
   }

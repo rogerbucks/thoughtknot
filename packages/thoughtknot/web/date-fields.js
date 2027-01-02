@@ -19,6 +19,7 @@ export const dayIn = (node, field) => (field && canHaveFields(node) ? dayOf(rawO
 /**
  * The fields that say when: `start`, and `end` for a schedule, which is a date or how many days it takes. Without a
  * choice it is the date that most of the items have, or the start that belongs to it. `start` is null where there is none.
+ * `plan` is the day that an item was meant to end on (#3840), and only there when it was chosen.
  */
 export function pickDates(ctx, kept, nodes) {
   const { fields } = ctx.local;
@@ -37,7 +38,8 @@ export function pickDates(ctx, kept, nodes) {
   const start = dates.find((f) => f.id === kept.start) ?? usual();
   const link = links.find((one) => one.start === start) ?? null;
   const own = fields.find((f) => f.id === kept.end && canEnd(f) && f !== start);
-  return { start, end: own ?? link?.end ?? null, link };
+  const plan = dates.find((f) => f.id === kept.plan) ?? null;
+  return { start, end: own ?? link?.end ?? null, link, ...(plan && { plan }) };
 }
 
 /** The places of a note from the first date to the last, with those without one at the end. */

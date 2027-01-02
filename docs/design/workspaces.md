@@ -46,11 +46,11 @@ workspace. The screen never says L1, L2 or vault for a workspace. The words on s
 | Search, links, tables, embeds | Stop at the wall | Cross freely |
 | Assistants | Given one by one | See what [their level and kinds of work](ai-levels.md) allow in the workspace they were given |
 
-**In one workspace only:** notes, tables, fields, tags, themes, files, history, the Bin, comments, watchers, reminders, mail and
-alert connections, recent searches, typing that isn't saved yet, and which assistants may use it.
+**In one workspace only:** notes, tables, fields, tags, themes, files, history, the Bin, comments, watchers, reminders,
+recent searches, typing that isn't saved yet, and which assistants may use it.
 
-**For the whole app:** sign-in, passkeys, text size, language, shortcuts, the local AI model, and the words that mark text as
-private. An assistant could test one word at a time against that last list, so refusals are limited and the user is told.
+**For the whole app:** sign-in, passkeys, text size, language, shortcuts, the local AI model, the mail key with its mailbox and alert
+addresses, and the words that mark text as private. An assistant could test one word at a time against that last list, so refusals are limited and the user is told.
 
 ## The wall
 
@@ -254,10 +254,12 @@ This is a check by the app. [GUIDE.md](../../packages/thoughtknot/GUIDE.md) says
 
 ### Mail, alerts and watchers
 
-- Mail keys, mailbox, alert addresses and watchers are filed under the workspace's code, in a new file that older versions don't touch. What is set today belongs to the first, and stays where it is.
-  A new one has none. A missing setting means none, never the first one's.
-- The file is `space-settings.json` (`src/space-settings.mjs`). All of it is sealed with the app key, because a mailbox can name a
-  client. The model on this Mac and the words that mark private text are the same for all.
+- **The mail key, the mailbox and the alert addresses are set once, in Settings, for all workspaces.** Roger decided this on
+  2 January 2027 (#3967). A watcher stays in its own workspace, and so does the name of the mailbox that it reads. Only the user
+  chooses that mailbox.
+- The tools in any workspace but the first are not told the name of the mailbox or the addresses in Settings, because those can
+  name a client (`src/space-settings.mjs`).
+- Ship 4 could keep a mail key for one workspace, in `space-settings.json`. That file is not read any more, and not removed.
 - **The watcher job goes through all of them,** after the first one, each with its own settings (`src/space-jobs.mjs`). It leaves
   alone what is archived, shut or not updated yet. One that fails doesn't stop the others, and is named by its code. The job never
   updates a format. The list keeps no due times: only the web app may write it, and a look in each one is quick.

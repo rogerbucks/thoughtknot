@@ -7,14 +7,13 @@ Every AI tool reads this page before it starts. Roger decides anything it does n
 | Who                                   | Does                                                                                                       | Branches                  | Label               |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------- |
 | **Roger**                             | Plans, and makes the real decisions                                                                        | —                         | —                   |
-| **Claude** (Anthropic)                | Primary coder. Builds features and fixes, drives each pull request to green, and runs read-only PR reviews | `claude/`                 | `agent:claude`      |
-| **Sara** (Google Gemini, Antigravity) | Researcher, MCP App UI tester, and secondary coder. Gives independent second opinions when asked           | `sara/` or `antigravity/` | `agent:antigravity` |
+| **Claude** (Anthropic)                | Secondary coder. Takes only the work Roger assigns, and runs read-only PR reviews                          | `claude/`                 | `agent:claude`      |
+| **Sara** (Google Gemini, Antigravity) | Primary coder and researcher, and MCP App UI tester. Drives each pull request to green                     | `sara/` or `antigravity/` | `agent:antigravity` |
 | **Grok** (xAI)                        | Helps with research, as an MCP user                                                                        | None                      | —                   |
 
-- **Claude hands over to Sara on Saturday 2 January 2027 at 3 PM, Brisbane time,** once Ship 3 is cut, or sooner if
-  Claude's usage runs low. From then on Sara is primary coder and builds from Ship 4 on. Claude is secondary coder, and
-  still gets Ship 2 to PROD, finishes what is half-built for Ship 3, and runs the safety and privacy reviews.
-- **The handover can come at short notice,** so the state of the work is always in GitHub: the order of work in the
+- **Sara is the primary coder** since Ship 5 went to PROD (Roger, Saturday 2 January 2027). Claude handed over, and now takes
+  only what Roger assigns. What is open, and what comes next, is on the handover page, #3827.
+- **A handover can come at short notice,** so the state of the work is always in GitHub: the order of work in the
   [roadmap](../design/roadmap.md), open issues on the [board](https://github.com/users/rogerbucks/projects/2), and work in
   progress in draft pull requests. Each says what is done, what is next and what waits for Roger. Push at the end of each
   step.
@@ -50,12 +49,19 @@ The tools cannot talk directly, so GitHub is the shared channel.
 
 ## Reviews
 
-- **Claude's review** runs on each pull request that changes more than docs, when it is ready
-  (`claude-review.yml`). It is advice, except in the risky areas listed in `scripts/review-gate.mjs`, where it runs
-  again on each push and nothing merges until it passes.
+- **Claude's review** (`claude-review.yml`) runs automatically once deterministic CI is green on pull requests that touch
+  the gated release, workflow, and guard paths in `scripts/review-gate.mjs` (`ships.json`, `.github/`, `scripts/check-*`,
+  `scripts/code-scan.mjs`, `scripts/review-gate.mjs`) or carry the opt-in `claude-review` label. Nothing in those gated
+  pull requests merges until the review passes (or, if Claude hits plan/rate quota and flags `claude-quota-fallback`,
+  until either `gh run rerun <id> --failed` passes after quota resets or Roger accepts a SHA-matched backup review recorded
+  on the linked issue, clears `awaiting-review`/`claude-quota-fallback`, and merges — see
+  [HANDBOOK.md](HANDBOOK.md)).
+- **Local pre-ready review:** run `npm run push:ready` to chain deterministic pre-push checks with a local read-only
+  `agy -p` diff review before pushing and marking a draft pull request ready (`.githooks/pre-push` itself stays offline).
 - **High-risk PRs need fresh eyes before marking ready:** before marking ready any PR touching SQLCipher/migrations,
   Tier 1 (`private.sqlite`), auth/passkeys, MCP scope/tokens, watchers, or backup/restore, run
-  `.claude/agents/reviewer.md` (`model: opus`, `effort: high`) — or ask Antigravity for an independent second opinion.
+  `.agents/agents/reviewer.md` (`model: pro`) or `.claude/agents/reviewer.md` (`model: opus`, `effort: high`) — or add
+  the `claude-review` label for an independent second opinion.
 - **A reviewer comments and never pushes.** The pull request's owner fixes what is found.
 
 ## Rules every tool keeps

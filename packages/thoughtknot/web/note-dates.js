@@ -13,6 +13,7 @@ import { hasFormula, rawOf } from './note-fields-data.js';
 import { counted, setAllOnMany } from './note-many.js';
 import { itemsIn, optionsOf, saveOptions, setOptions, sortOf } from './note-options.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { canKeep, isFact } from './record-facts.js';
 import { region } from './region.js';
 import { placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
@@ -21,6 +22,8 @@ const say = wordsFor('note-dates', {
   field: 'Date',
   start: 'Starts on',
   end: 'Ends on, or takes',
+  plan: 'Compare with the planned end',
+  noPlan: 'Nothing',
   auto: 'Automatic',
   autoIs: 'now {name}',
   oneDay: 'one day each',
@@ -37,6 +40,7 @@ const say = wordsFor('note-dates', {
   formula: '{name} is worked out by a formula',
   formulaHere: '{name} is worked out by a formula here',
   noFields: 'This has no fields',
+  noFact: 'This kind of record has no {name}',
 });
 
 export const isDated = (mode) => mode === 'calendar' || mode === 'schedule';
@@ -46,11 +50,24 @@ const today = () => dayOf(region().today());
 /** The dates that a note goes by. */
 export const datesOf = (ctx, id, nodes) => pickDates(ctx, optionsOf(ctx, id).dates, nodes);
 
+/**
+ * The dates that one item goes by. A goal has a day to be ready by and none to start on, so on a line of time that is its day
+ * (#3930). So is the end of a record that has no start yet.
+ */
+function datesFor(node, dates) {
+  const { start, end } = dates;
+  if (!isFact(start) || end?.kind !== 'date' || !canKeep(node, end)) return dates;
+  const isByEnd = !canKeep(node, start) || (dayIn(node, start) === null && dayIn(node, end) !== null);
+  return isByEnd ? { ...dates, start: end, end: null, link: null } : dates;
+}
+const firstDay = (node, dates) => dayIn(node, datesFor(node, dates).start);
+
 /** What is no number of days is kept as it is, and counts as one. */
 const lengthOf = ({ fits, value }) => (fits && value !== null ? Number(value) : 1);
 
 /** How many days an item takes. One without an end, or with an end before its start, takes one. */
-function daysOf(node, { end }, start) {
+function daysOf(node, dates, start) {
+  const { end } = datesFor(node, dates);
   if (!end || start === null || !canHaveFields(node)) return 1;
   const days = isLength(end) ? lengthOf(readValue(end, rawOf(node, end))) : (dayIn(node, end) ?? start) - start + 1;
   return Number.isFinite(days) && days >= 1 ? Math.ceil(days) : 1;
@@ -60,8 +77,8 @@ const itemsWith = (dates, places, nodesById) =>
   places.flatMap((placement) => {
     const node = nodesById.get(placement.child_id);
     if (!node) return [];
-    const start = dayIn(node, dates.start);
-    return [{ node, placement, start, days: daysOf(node, dates, start) }];
+    const start = firstDay(node, dates);
+    return [{ node, placement, start, days: daysOf(node, dates, start), planned: dayIn(node, dates.plan) }];
   });
 
 /** All items of a note, also those that its filter leaves out, so that filtering never changes which date it goes by. */
@@ -77,7 +94,7 @@ const nodesIn = (ctx, id) => {
 export function datedItems(ctx, id) {
   const nodes = nodesIn(ctx, id);
   const dates = datesOf(ctx, id, nodes);
-  const items = nodes.map((node) => ({ node, start: dayIn(node, dates.start) })).filter(({ start }) => start !== null);
+  const items = nodes.map((node) => ({ node, start: firstDay(node, dates) })).filter(({ start }) => start !== null);
   return { field: dates.start, items: items.map((one) => ({ ...one, days: daysOf(one.node, dates, one.start) })) };
 }
 
@@ -202,6 +219,7 @@ export function dayUnder(what, under, x) {
 function whyNot(field, nodes) {
   if (formulaOf(field)) return say('formula', field);
   if (nodes.some((node) => !canHaveFields(node))) return say('noFields');
+  if (nodes.some((node) => !canKeep(node, field))) return say('noFact', field);
   return nodes.some((node) => hasFormula(node, field)) ? say('formulaHere', field) : null;
 }
 
@@ -215,7 +233,8 @@ const clearsBoth = (node, { start, link }) =>
  * What an item gets for another start. Its end goes along, unless a formula works that out. Where a duration links the
  * two, the server does that, and how long it takes is no date and stays: also without a date, for when it gets one again.
  */
-function startAt(node, dates, day) {
+function startAt(node, given, day) {
+  const dates = datesFor(node, given);
   const { start, end, link } = dates;
   const set = [[start, day === null ? null : dateOf(day)]];
   const was = dayIn(node, start);
@@ -243,12 +262,22 @@ export function dropOnDay(ctx, what, { day, by }) {
   if (!dates?.start) return null;
   const { start, link } = dates;
   // Those without a date can't be some days later. They stay as they are.
-  const nodes = by === undefined ? what.nodes : what.nodes.filter((node) => dayIn(node, start) !== null);
-  const why = whyNot(start, nodes);
+  const nodes = by === undefined ? what.nodes : what.nodes.filter((node) => firstDay(node, dates) !== null);
+  const used = [...new Set(nodes.map((node) => datesFor(node, dates).start))];
+  const why = used
+    .map((field) =>
+      whyNot(
+        field,
+        nodes.filter((node) => datesFor(node, dates).start === field),
+      ),
+    )
+    .find(Boolean);
   if (why) return { say: why, run: null };
   const items = counted(nodes.length);
   const isBoth = day === null && nodes.some((node) => clearsBoth(node, dates));
-  const name = isBoth ? say('both', { start: start.name, end: link.end.name }) : start.name;
+  const name = isBoth
+    ? say('both', { start: start.name, end: link.end.name })
+    : used.map((field) => field.name).join(', ');
   // A row of a data table is saved in its own way.
   const byNote = async (setFor, message) => {
     await keepDates(ctx, from, start);
@@ -257,10 +286,10 @@ export function dropOnDay(ctx, what, { day, by }) {
   const { save = byNote } = what;
   if (by !== undefined) {
     const how = say(by > 0 ? 'moveOne' : 'moveBack', { count: Math.abs(by) });
-    const one = nodes.length === 1 ? dayIn(nodes[0], start) : null;
+    const one = nodes.length === 1 ? firstDay(nodes[0], dates) : null;
     const label = one === null ? how : say('set', { name, day: region().day(dateOf(one + by)) });
     // One that has lost its date since stays without.
-    const setFor = (node) => (dayIn(node, start) === null ? [] : startAt(node, dates, dayIn(node, start) + by));
+    const setFor = (node) => (firstDay(node, dates) === null ? [] : startAt(node, dates, firstDay(node, dates) + by));
     return { say: label, run: () => save(setFor, say('didMove', { items, how })) };
   }
   const setFor = (node) => startAt(node, dates, day);
@@ -283,11 +312,12 @@ export function fillDates(ctx, note, layout, box) {
       void setOptions(ctx, note.id, ({ dates }) => ({ dates: { ...dates, [part]: id } }));
     };
     const isAuto = !fields.some((f) => f.id === kept[part]);
+    const automatic = part === 'plan' ? say('noPlan') : say('auto');
     const used = now[part];
     const hint = used ? say('autoIs', used) : part === 'end' ? say('oneDay') : null;
     box.append(
       menuHeading(doc, heading),
-      menuRow(doc, { key: `dates-${part}-auto`, label: say('auto'), hint: isAuto ? hint : null, checked: isAuto, run: set(null) }), // prettier-ignore
+      menuRow(doc, { key: `dates-${part}-auto`, label: automatic, hint: isAuto && part !== 'plan' ? hint : null, checked: isAuto, run: set(null) }), // prettier-ignore
       ...fields.map((f) =>
         menuRow(doc, { key: `dates-${part}-${f.id}`, label: f.name, checked: kept[part] === f.id, run: set(f.id) }),
       ),
@@ -295,6 +325,8 @@ export function fillDates(ctx, note, layout, box) {
   };
   list('start', isSchedule ? say('start') : say('field'), local.fields.filter((f) => f.kind === 'date')); // prettier-ignore
   if (isSchedule) list('end', say('end'), local.fields.filter((f) => canEnd(f) && f !== now.start)); // prettier-ignore
+  const plans = local.fields.filter((f) => f.kind === 'date' && f !== now.start && f !== now.end);
+  if (isSchedule && plans.length > 0) list('plan', say('plan'), plans);
 }
 
 /** What the chip above the items says, or null while there is no date field. */

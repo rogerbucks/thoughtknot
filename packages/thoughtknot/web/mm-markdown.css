@@ -67,7 +67,7 @@ html[data-theme='dark'] {
 .tk-md-h4 {
   margin: 0.9em 0 0.35em;
   color: var(--tk-ink);
-  font-weight: 700;
+  font-weight: var(--tk-heads-bold, 700);
   line-height: 1.28;
 }
 
@@ -381,4 +381,9 @@ html[data-theme='dark'] {
   border-top: 1px solid var(--tk-border);
   max-height: 260px;
   overflow-y: auto;
+}
+
+/* Always bolder than the words around it, however bold the user has those. */
+.tk-md-strong {
+  font-weight: min(800, calc(var(--tk-words-bold, 400) + 300));
 }

@@ -1,6 +1,7 @@
 // Keeps the views of a note (#3851). What changes how a note looks goes in a draft of the open view, until the user saves it.
 // What a note keeps for all its views goes beside the note at once, as it always did.
 
+import { isScreen } from './app-screens.js';
 import {
   FIRST,
   IN_NOTE,
@@ -12,6 +13,7 @@ import {
   openViewId,
   parse,
   setOpenView,
+  itemsHome,
   sourceOf,
   viewAt,
 } from './note-views.js';
@@ -49,8 +51,10 @@ export async function change(ctx, row, patch) {
   return next;
 }
 
-export async function remove(ctx, row) {
-  await ctx.userApi()(at(ctx, row), { method: 'DELETE', body: {} });
+/** With `isAsSeen`, it is refused when another window changed the row since it was read here. */
+export async function remove(ctx, row, { isAsSeen = false } = {}) {
+  const body = isAsSeen ? { expected_rev: row.rev } : {};
+  await ctx.userApi()(at(ctx, row), { method: 'DELETE', body });
   if (LISTS[row.owner_id]) hold(ctx, { ...row, deleted_at: 'now' });
 }
 
@@ -78,7 +82,7 @@ export async function keepBeside(ctx, id, patch) {
 /** Remembers which view is open, so that the note opens with it on every device. */
 export function keepLast(ctx, id) {
   const user = ctx.userApi();
-  if (!user) return;
+  if (!user || isScreen(id)) return;
   const { id: view } = openView(ctx, id);
   const body = { note: id, view: view === FIRST ? null : view };
   // It is no change of the note, so a failure says nothing. The next one that is opened is told again.
@@ -138,13 +142,16 @@ export async function keepInView(ctx, id, given, look) {
 export async function keepLook(ctx, id, viewId, look, { isSame, isFound = false }) {
   const given = viewAt(ctx, id, viewId);
   const source = sourceOf(ctx, id, given);
-  if (!given.draft && (isFound || isBlank(ctx, source?.isHere ? source.id : id)))
+  if (
+    !given.draft &&
+    (isFound || ((!source?.isHere || itemsHome(source, id) !== id) && isBlank(ctx, itemsHome(source, id))))
+  )
     return keepInView(ctx, id, given, look);
   const view = await asNew(ctx, id, given);
   const next = { ...view.draft, ...look };
   for (const key of Object.keys(next)) if (isSame(key, next, view.look)) delete next[key];
   const row = draftRow(ctx, id, view.id);
-  if (Object.keys(next).length === 0) return row ? void (await remove(ctx, row)) : undefined;
+  if (Object.keys(next).length === 0) return row ? void (await remove(ctx, row, { isAsSeen: true })) : undefined;
   // What a newer app keeps in it stays.
   const kept = row ? parse(row.deltas_json) : {};
   for (const key of Object.keys(lookIn(kept))) delete kept[key];

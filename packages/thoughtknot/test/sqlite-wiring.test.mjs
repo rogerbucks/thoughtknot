@@ -130,6 +130,20 @@ test('Tier 2 research.sqlite replaces :8788 proxy, supports CRUD+backup, and pus
     const { csrf } = login.json();
     const authed = { cookie, 'x-thoughtknot-csrf': csrf, 'content-type': 'application/json' };
 
+    // 0. A change in one window is told to the others: which vault and from which browser, and nothing of what it was.
+    const other = attachSseClient(server, cookie);
+    const sent = await dispatch(server, {
+      method: 'POST',
+      url: '/api/core/research/nodes?by=browser-one',
+      headers: authed,
+      body: { id: 'told', role: 'element', kind: 'note', title: 'Not told', topic: 'garden' },
+    });
+    assert.equal(sent.status, 201, JSON.stringify(sent.json()));
+    await dispatch(server, { url: '/api/core/research/nodes/told', headers: { cookie } });
+    const told = other.events.filter(({ type }) => type === 'notes_changed');
+    assert.deepEqual(told, [{ type: 'notes_changed', zone: 'research', by: 'browser-one' }]);
+    other.disconnect();
+
     // 1. /api/sqlcipher/* works natively on research.sqlite without any :8788 daemon.
     const caps = await dispatch(server, { url: '/api/sqlcipher/capabilities', headers: { cookie } });
     assert.equal(caps.status, 200);

@@ -8,13 +8,28 @@ ThoughtKnot now lives in `packages/thoughtknot/` (Node 24+ PWA and Tier 2 MCP Ap
 
 ## Run the tests cheaply
 
+- `npm run test:one -- <file...>` — targeted inner-loop run via `scripts/dev-fast.mjs test` (`run-ceiling.mjs` +
+  `quiet-reporter.mjs`, `<2s` feedback on single test files).
+- `npm run check:fast` — single-command preflight via `scripts/dev-fast.mjs check`: runs fast mechanical changed-file
+  checks (`<= 385` lines under `packages/thoughtknot/src/`, `<= 100` lines/function, zero `innerHTML`/`outerHTML`/
+  `insertAdjacentHTML`/`window.prompt(`, `web/index.html` vs `web/mcp-shell.html` parity) followed by `lint`,
+  `format:check`, `check-classification.mjs --all`, `check-data-guard.mjs --all`, `db:rehearsal`, and `test:ai`.
+- `node scripts/dev-fast.mjs ship-packet [base-ref]` — writes a compact changed-file & mechanical-check digest for tiered
+  ship reviewers.
+- `node packages/thoughtknot/src/tk-cli.mjs <cmd>` — forward-compatible Tier 2 CLI (`spaces`, `search`, `list`,
+  `get`, `propose-note`, `propose-record`, `intake-run`, `link`, `review-diff`) routed through `src/space-plugin.mjs` /
+  `src/space-router.mjs` + `src/mcp-handlers.mjs` (never raw SQLite; `private.sqlite` unreachable; Finance views and AI
+  trust levels enforced; writes stamped `not checked`). Uses the connection for assistants without a secret;
+  supports `--in <workspace-code>`, `--fields <comma-list>`, single-encoded `--json`, `--limit`/`--offset`, and optional
+  `--summarize` / `--review-diff` via loopback/Tailscale `OmlxClient` that degrades cleanly offline.
 - `npm run test:ai` — the whole suite, quietly. One line when all pass (`ok N tests`). For each failure: `file:line name`,
   a short expected and actual (cut at 200 characters), and the first stack frame in our code. Tests' own logging is
   dropped.
 - `npm test` — the same suite, verbosely.
 - `npm run db:rehearsal --workspace packages/thoughtknot` — database rehearsal check (also run by `pre-push`).
-- Never run bare `node --test`: only `npm test`, `npm run test:ai`, and `npm test --workspace packages/thoughtknot` are
-  capped by `scripts/run-ceiling.mjs`. Its line `run-ceiling: stopped the run …` means a test runs away: fix the test.
+- Never run bare `node --test`: only `npm test`, `npm run test:ai`, `npm run test:one -- <file...>`, and
+  `npm test --workspace packages/thoughtknot` are capped by `scripts/run-ceiling.mjs`. Its line
+  `run-ceiling: stopped the run …` means a test runs away: fix the test.
 
 ## Which model, and when to use a helper
 
@@ -28,8 +43,17 @@ Roger approved this plan on 22 Dec 2026: great quality at lower cost.
 | Fixed, scripted checks, and the review of each pull request | Hydrogen / flash      | Sonnet (default) |
 | Read-only checks that are easy to verify, and wide searches | flash or flash_lite   | Haiku (default)  |
 
-- **Work alone by default.** A helper (subagent) pays off when the work is too big for one conversation, or when a wide
-  search would fill it. Otherwise it costs more and loses detail.
+- **Keep the main session thin (~25K-35K tokens).** Any task reading `>3` files or writing `>150` lines delegates
+  discovery to a read-only `scout`/`research` helper (`flash` / Haiku, returning `<600` tokens) and delegates
+  multi-file worktree edits plus `npm run test:one` / `npm run check:fast` loops to an execution helper (`flash` /
+  Sonnet for routine work, `pro` / Opus for deep architecture or security, returning `<400` tokens). Prefer targeted
+  file edits over full-file rewrites so tool transcripts stay small.
+- **Reuse one ship-review digest:** Run `node scripts/dev-fast.mjs ship-packet` once and feed that digest to the tiered
+  ship reviewers (`2` data/security gates on `pro` / Opus, `8` quality/UX gates on `flash` / Sonnet) rather than
+  re-reading the repository ten times.
+- **Protect the prompt cache:** Never switch models mid-session once context exceeds `50K` tokens (switching models
+  invalidates ~90% of the prompt KV cache; delegate or start a fresh session on the target model instead). Compact or
+  hand off before parking an `>80K`-token session idle for more than `10` minutes.
 - **Name the model for every helper.** Without one it runs on the session's own model. Antigravity uses
   `.agents/agents/`: `scout` searches on `flash`, and `reviewer` looks at a risky change on `pro`. Claude Code uses
   `.claude/agents/`: `scout` searches on Haiku, and `reviewer` looks at a risky change on Opus.
@@ -81,15 +105,24 @@ On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`
   - Before you start, list the files that open pull requests change (`gh api repos/{owner}/{repo}/pulls/N/files`). Take
     work that touches other files first.
   - Merge `main` in once, just before you mark a PR ready. After that, merge it in only for a conflict or when another PR
-    changed the same files, because each push to a risky PR starts a new review.
+    changed the same files, because each push to a gated PR starts a new review.
   - `merge-conflict` on your PR means GitHub runs no checks on it. Merge `main` in and push. The label can take ten
     minutes, so if checks do not start, look at `mergeable_state` yourself.
   - Only one open PR at a time may add a file to `src/migrations/`. Say so in its title.
-  - Put new screen code in a new file, and the app bundle finds it by its imports. Name it `note-screen-…` when it can
-    change what a note holds, so that it waits for the review. Any other name needs a line in `scripts/review-gate.mjs`.
-- **Risky areas wait for the review.** A pull request that touches one (the list is in `scripts/review-gate.mjs`) is
-  labelled `awaiting-review` and merges only after Claude's review of its newest commit passes. Fix a serious finding
-  with a push, or answer it in a comment and run the failed job again. If the review itself is down, Roger decides.
+  - Put new screen code in a new file, and the app bundle finds it by its imports.
+- **Gated areas wait for the review.** A pull request that touches `ships.json` release cuts, `.github/` workflows, or
+  guard scripts (`scripts/review-gate.mjs`), or carries the `claude-review` label, is labelled `awaiting-review` and
+  merges only after deterministic CI and Claude's review of its newest commit pass. Use `npm run push:ready` locally to
+  run deterministic pre-push checks plus a read-only `agy -p` diff review before pushing and marking ready. Fix a serious
+  finding with a push, or answer it in a comment and run the failed job again. If Claude hits plan or rate quota,
+  `claude-review.yml` flags `claude-quota-fallback` while keeping `awaiting-review` set. To unblock a
+  `claude-quota-fallback` PR:
+  - **Backup review & recording:** The pull request owner or coordinator session runs a SHA-matched backup review against
+    that exact `HEAD` commit (`npm run push:ready -- --dry-run`, `agy -p`, or a Codex diff check) and records the exact
+    `HEAD` SHA, verdict, and findings summary on the linked GitHub issue (or PR comment if unlocked, or session handoff).
+  - **Merging:** Either re-run `Claude review` once quota resets (`gh run rerun <id> --failed`), or **Roger** reviews
+    and accepts the SHA-matched backup review, clears `awaiting-review` and `claude-quota-fallback`, and merges. Sessions
+    never merge directly or bypass failing checks.
 - **If auto-merge stays off** after you mark it ready, turn it back to a draft, wait 30 seconds, and mark it ready again.
 
 ## Standing approvals

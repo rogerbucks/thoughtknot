@@ -125,7 +125,7 @@
       padding-inline-start: 10px;
       border-inline-start: 4px solid var(--tk-brand);
       font-size: calc(1.35em * var(--look-head-size, 1));
-      font-weight: 700;
+      font-weight: var(--tk-heads-bold, 700);
     }
   }
 }
@@ -174,7 +174,7 @@
 }
 
 .tk-container-title {
-  font-weight: 600;
+  font-weight: var(--tk-heads-bold, 600);
 }
 
 .tk-container-title:focus-visible {
@@ -349,7 +349,7 @@
 }
 
 .tk-element-title {
-  font-weight: 600;
+  font-weight: var(--tk-heads-bold, 600);
   overflow-wrap: anywhere;
 }
 
@@ -472,6 +472,149 @@ button.tk-chart-bar-row {
 
 .tk-chart-none {
   margin: 8px 0 0;
+}
+
+/* The flow style of a chart (#3840). One row is as high as a name with its amount, so the picture grows with the text. */
+.tk-flow-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 8px;
+  height: calc(var(--tk-rows) * 3em);
+  margin-block: 8px 24px;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+  line-height: 1.3;
+}
+
+.tk-flow-bands {
+  width: 100%;
+  height: 100%;
+  fill: color-mix(in srgb, var(--tk-brand) 35%, transparent);
+  stroke: var(--tk-base);
+  stroke-width: 1px;
+
+  & > path {
+    vector-effect: non-scaling-stroke;
+  }
+
+  &:dir(rtl) {
+    transform: scaleX(-1);
+  }
+}
+
+.tk-flow-side {
+  position: relative;
+}
+
+.tk-flow-end {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--tk-y);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  height: var(--tk-h);
+  min-height: 2px;
+
+  .is-start > & {
+    padding-inline-end: 8px;
+    border-inline-end: 4px solid var(--tk-brand);
+    text-align: end;
+  }
+
+  .is-end > & {
+    padding-inline-start: 8px;
+    border-inline-start: 4px solid var(--tk-brand);
+  }
+
+  & > span {
+    flex: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.tk-flow-name {
+  font-weight: 600;
+}
+
+.tk-flow-text {
+  color: var(--tk-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The line style of a chart (#3840). */
+.tk-line-chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin-block: 16px 24px;
+  padding-inline-end: 8px;
+  color: var(--tk-muted);
+  font-size: calc(12px * var(--tk-text-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-line-scale,
+.tk-line-plot {
+  position: relative;
+  height: 15em;
+}
+
+.tk-line-room {
+  visibility: hidden;
+}
+
+.tk-line-mark {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: var(--tk-y);
+  white-space: nowrap;
+  transform: translateY(50%);
+}
+
+.tk-line-rule {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--tk-y);
+  border-block-end: 1px solid var(--tk-border);
+}
+
+.tk-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--tk-brand);
+  stroke-width: 2px;
+
+  & > path {
+    vector-effect: non-scaling-stroke;
+  }
+
+  &:dir(rtl) {
+    transform: scaleX(-1);
+  }
+}
+
+.tk-line-dot {
+  position: absolute;
+  inset-inline-start: calc(var(--tk-x) - 4px);
+  bottom: calc(var(--tk-y) - 4px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tk-brand);
+}
+
+.tk-line-ends {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 /* Embedded Map chips & previews */
@@ -625,7 +768,7 @@ p.tk-container-lead-text {
   background: transparent;
   color: var(--tk-ink, inherit);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--tk-heads-bold, 600);
   text-align: start;
   cursor: pointer;
 }

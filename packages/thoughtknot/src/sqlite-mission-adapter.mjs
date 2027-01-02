@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { agreeWithRow } from './checked-records.mjs';
+import { agreeWithRow, named } from './checked-records.mjs';
 import { CoreRepository } from './core-repo.mjs';
 import { EnvKeyProvider, createResearchKeyProvider } from './key-ring.mjs';
 import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
@@ -13,7 +13,7 @@ import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { parseRevEtag } from './rev-etag.mjs';
 import { goOnEmptying } from './core-repo-bin-empty.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
-import { sanitizeFts } from './sqlite-vault-helpers.mjs';
+import { wordsToFind } from './search-lines.mjs';
 import { createVaultBackup, listVaultBackups } from './vault-backup.mjs';
 import { noteSaved } from './who-writes.mjs';
 
@@ -36,7 +36,7 @@ function nodeToMissionItem(node, storeName) {
     store: storeName,
     etag: `rev:${node.rev}`,
     rev: node.rev,
-    payload: { ...agreeWithRow(payload, node), id: node.id },
+    payload: { ...agreeWithRow(named(payload, node), node), id: node.id },
   };
 }
 
@@ -122,7 +122,7 @@ export class SqliteMissionAdapter {
     if (exProps._mission_store !== store && exProps._legacy_collection !== store) {
       throw new Refusal('not_found', `Mission record not found: ${store}/${id}`);
     }
-    const prevContent = JSON.parse(existing.content_json || '{}');
+    const prevContent = named(JSON.parse(existing.content_json || '{}'), existing);
     const merged = { ...prevContent, ...(isPlainObject(patch) ? patch : {}), id };
     const updated = this.repo.updateNode(
       id,
@@ -158,21 +158,21 @@ export class SqliteMissionAdapter {
 
   async search({ zone = 'research', query, store = null, limit = 50 }) {
     assertTier2Zone(zone);
-    const clean = sanitizeFts(query);
-    if (!clean) return { query, count: 0, items: [] };
+    const words = wordsToFind(this.studioDb.db, query);
+    if (!words) return { query, count: 0, items: [] };
     const cap = Math.min(Math.max(1, Number(limit) || 50), 200);
     const sql = store
       ? `SELECT n.* FROM nodes_fts f JOIN nodes n ON n.rowid = f.rowid
-         WHERE nodes_fts MATCH ? AND n.deleted_at IS NULL
+         WHERE ${words.sql} AND n.deleted_at IS NULL
            AND (json_extract(n.properties_json, '$._mission_store') = ?
              OR json_extract(n.properties_json, '$._legacy_collection') = ?)
          LIMIT ?`
       : `SELECT n.* FROM nodes_fts f JOIN nodes n ON n.rowid = f.rowid
-         WHERE nodes_fts MATCH ? AND n.deleted_at IS NULL
+         WHERE ${words.sql} AND n.deleted_at IS NULL
          LIMIT ?`;
     const rows = store
-      ? this.studioDb.db.prepare(sql).all(clean, store, store, cap)
-      : this.studioDb.db.prepare(sql).all(clean, cap);
+      ? this.studioDb.db.prepare(sql).all(...words.params, store, store, cap)
+      : this.studioDb.db.prepare(sql).all(...words.params, cap);
     const items = rows.map((n) => {
       const props = JSON.parse(n.properties_json || '{}');
       return nodeToMissionItem(n, store || props._mission_store || props._legacy_collection || n.kind);

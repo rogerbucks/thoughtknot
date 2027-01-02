@@ -1,33 +1,26 @@
-// Where the filter and the colours of a note are set, in Options, and the chips that say what is on (#3346).
+// Where the filter and the colours of a note are set, in Options, (#3346). What is on is in note-options-on.js.
 
 import { isNumberKind, readValue } from './field-values.js';
 import { notFit } from './field-words.js';
-import { boxesText } from './note-box-sets.js';
 import { COLOURS, canMarkWords, colourName } from './note-colours.js';
 import { fieldsFor, whenReleased } from './note-fields-data.js';
-import { datesText, fillDates, goesByDates } from './note-dates.js';
+import { fillDates, goesByDates } from './note-dates.js';
 import { GROUPED_LAYOUTS, TAGS, partsFor } from './note-groups.js';
 import {
   changeColours,
   changeFilter,
   changeRule,
-  changeSort,
-  clearFilterOf,
   coloursOf,
   filterOf,
   groupOf,
-  groupedBy,
   leftIn,
   setGroup,
-  sortOf,
 } from './note-options.js';
 import { CHECKED, NAME, kindOf, needs, opsFor, partsOf, ruleWords, testOf } from './note-rules.js';
-import { directionInside } from './note-sort.js';
 import { numberShown, readLocal, readingLine, signsOf } from './note-typed.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
-import { hiddenButton } from './note-left-out.js';
-import { placesShown, showsRows } from './note-views.js';
+import { placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteRulesPanel', {
@@ -63,24 +56,6 @@ const say = wordsFor('noteRulesPanel', {
   whichPartOf: 'Which part of {name}',
   automatic: 'Automatic',
   noGroups: 'No groups',
-  change: '{label}: {text}. Change',
-  sorted: 'Sorted by',
-  sortedBy: 'Sorted by {name}, {way}',
-  sortedAndMore: 'Sorted by {name}, {way}, and {count} more',
-  stopSorting: 'Stop sorting',
-  filters: { one: '{count} filter', other: '{count} filters' },
-  filterChip: '{words} · {left} of {all}',
-  filterAll: '{words} · all {all}',
-  filter: 'Filter',
-  clearFilters: 'Clear the filters',
-  lanes: 'Lanes',
-  lanesBy: 'Lanes by {name}',
-  groupedBy: 'Grouped by {name}',
-  stopGrouping: 'Stop grouping',
-  groups: 'Groups',
-  dates: 'Dates',
-  colourRules: { one: '{count} colour rule', other: '{count} colour rules' },
-  colours: 'Colours',
 });
 
 export function picker(doc, { key, label, value, options, save }) {
@@ -355,9 +330,16 @@ export function fillColours(ctx, note, isTable) {
 /** What something is grouped by, and what else it can be. `set` gets a field and which part of it counts, or null. */
 export function groupRules({ doc }, { now, fields, set, none = say('noGroups') }) {
   const box = [];
+  box.push(menuRow(doc, { key: 'group-none', label: none, checked: !now, run: () => set(null) }));
+  for (const field of fields) {
+    const checked = now?.field === field;
+    const run = () => set(checked ? null : { field });
+    box.push(menuRow(doc, { key: `group-by-${field.id}`, label: field.name, checked, run }));
+  }
+  // Under the list, so that what was pressed stays under the pointer.
   const parts = now ? partsFor(now.field) : [];
   if (parts.length > 0) {
-    const seg = mk(doc, 'div', 'tk-nm-seg');
+    const seg = mk(doc, 'div', 'tk-nm-seg tk-o-under');
     seg.setAttribute('role', 'group');
     seg.setAttribute('aria-label', say('whichPartOf', { name: now.field.name }));
     for (const [part, label] of parts) {
@@ -365,12 +347,6 @@ export function groupRules({ doc }, { now, fields, set, none = say('noGroups') }
       seg.append(menuRow(doc, { key: `group-part-${part ?? 'all'}`, label, checked: now.part === part, run }));
     }
     box.push(seg);
-  }
-  box.push(menuRow(doc, { key: 'group-none', label: none, checked: !now, run: () => set(null) }));
-  for (const field of fields) {
-    const checked = now?.field === field;
-    const run = () => set(checked ? null : { field });
-    box.push(menuRow(doc, { key: `group-by-${field.id}`, label: field.name, checked, run }));
   }
   return box;
 }
@@ -393,64 +369,4 @@ export function fillGroup(ctx, note, layout) {
       ...(layout === 'board' ? { none: say('automatic') } : {}),
     }),
   );
-}
-
-function chip(ctx, { tab, text, label, clear, panel = 'options' }) {
-  const { doc, ui, screen } = ctx;
-  const box = mk(doc, 'span', 'tk-o-chip');
-  const open = (el) => {
-    if (panel === 'options') ui.showOptions(tab);
-    screen.panels.open(panel, el);
-  };
-  box.append(barButton(doc, { key: `chip-${tab}`, label: say('change', { label, text }), text, run: open }));
-  if (clear)
-    box.append(barButton(doc, { key: `chip-${tab}-off`, label: clear.label, iconName: 'close', run: clear.run }));
-  return box;
-}
-
-/** The chips above the items: how they are sorted, filtered and coloured. */
-export function renderChips(ctx, { activeNode, eff }) {
-  // A table says it above its rows, and its columns are no fields of notes.
-  if (showsRows(ctx, activeNode)) return [];
-  const { id } = activeNode;
-  const chips = [];
-  const [first, ...more] = sortOf(ctx, id);
-  if (first && eff.layout_mode !== 'spatial') {
-    const by = { name: first.field.name, way: directionInside(first), count: more.length };
-    const text = say(more.length > 0 ? 'sortedAndMore' : 'sortedBy', by);
-    const run = () => void changeSort(ctx, id, () => []);
-    chips.push(chip(ctx, { tab: 'sort', label: say('sorted'), text, clear: { label: say('stopSorting'), run } }));
-  }
-  const count = leftIn(ctx, id);
-  if (count) {
-    const { rules } = filterOf(ctx, id);
-    const on = rules.filter((rule) => testOf(rule, []));
-    const words = on.length === 1 ? ruleWords(on[0]) : say('filters', { count: on.length });
-    const isAll = count.left === count.all;
-    const text = say(isAll ? 'filterAll' : 'filterChip', { words, left: count.left, all: count.all });
-    const run = () => void clearFilterOf(ctx, id);
-    chips.push(chip(ctx, { tab: 'filter', label: say('filter'), text, clear: { label: say('clearFilters'), run } }));
-    chips.push(...hiddenButton(ctx));
-  }
-  const group = groupedBy(ctx, id);
-  if (group && GROUPED_LAYOUTS.includes(eff.layout_mode)) {
-    const isBoard = eff.layout_mode === 'board';
-    const text = say(isBoard ? 'lanesBy' : 'groupedBy', { name: group.field.name });
-    const run = () => void setGroup(ctx, id, null);
-    // A board always has lanes.
-    const clear = isBoard ? null : { label: say('stopGrouping'), run };
-    chips.push(chip(ctx, { tab: 'group', label: isBoard ? say('lanes') : say('groups'), text, clear }));
-  }
-  // Which boxes there are is chosen with the layout.
-  if (group?.layout && group.layout === eff.layout_mode)
-    chips.push(chip(ctx, { tab: 'boxes', panel: 'layout', ...boxesText(group) }));
-  const dates = goesByDates(eff.layout_mode) ? datesText(ctx, id, eff.layout_mode) : null;
-  if (dates) chips.push(chip(ctx, { tab: 'group', label: say('dates'), text: dates }));
-  const colours = coloursOf(ctx, id).filter((rule) => testOf(rule, []) && COLOURS[rule.colour]);
-  if (colours.length > 0) {
-    const signs = colours.map((rule) => COLOURS[rule.colour]).join(' ');
-    const words = colours.length === 1 ? ruleWords(colours[0]) : say('colourRules', { count: colours.length });
-    chips.push(chip(ctx, { tab: 'colours', label: say('colours'), text: `${signs} ${words}` }));
-  }
-  return chips;
 }

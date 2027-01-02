@@ -1,6 +1,7 @@
 // A layout that is picked is kept as a change of the open view (#3851), so the note still opens that way, and the saved view
 // stays as it was. In a note with nothing in it, it is kept at once.
 
+import { isScreen, noteOpen } from './app-screens.js';
 import { layoutName } from './layout-picker.js';
 import { setOptions } from './note-options.js';
 import { canHaveViews, openView, placesShown, shownNote } from './note-views.js';
@@ -23,10 +24,7 @@ const SHOWN_MS = 8000;
 export function pickLayout(ctx, mode) {
   const { local } = ctx;
   const { activeContainerId: id } = local;
-  const note = shownNote(
-    ctx,
-    local.nodes.find((n) => n.id === id),
-  );
+  const note = shownNote(ctx, noteOpen(local));
   const was = note?.default_layout ?? 'flow';
   // Never without a word: a table and a chart have no place for what is drawn on an item.
   const items = placesShown(local, id);
@@ -40,7 +38,8 @@ export function pickLayout(ctx, mode) {
     return { layout: mode };
   };
   void setOptions(ctx, id, change).then(() => {
-    if (mode === was || local.activeContainerId !== id || openView(ctx, id).draft) return;
+    // On a screen of the app nothing is stored, so Undo would take back something else.
+    if (isScreen(id) || mode === was || local.activeContainerId !== id || openView(ctx, id).draft) return;
     const { doc, hostEl } = ctx;
     const message = say('kept', { note: note.title || say('untitled'), layout: layoutName(mode) });
     showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });

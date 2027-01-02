@@ -546,12 +546,12 @@ test('an address from before opens the first workspace, and links from a new one
 });
 
 /** web/space-address.js on a page with this address. */
-function addressOn(pathname, answer = {}) {
+function addressOn(pathname, answer = {}, oks = []) {
   const asked = [];
   const code = fs.readFileSync(path.join(WEB, 'space-address.js'), 'utf8');
   const fetchOnPage = async (url) => {
     asked.push(url);
-    return { ok: true, json: async () => ({ csrf: `token of ${url}`, ...answer }) };
+    return { ok: oks.shift() ?? true, json: async () => ({ csrf: `token of ${url}`, ...answer }) };
   };
   const world = vm.createContext({ location: { pathname }, fetch: fetchOnPage });
   vm.runInContext(code, world);
@@ -581,6 +581,28 @@ test('a page sends requests for notes to its own workspace, and each with the ri
   assert.equal(first.page('/app'), '/app');
 });
 
+test('requests that start together wait for one answer, and a new sign-in does not wait for the old one (#4004)', async () => {
+  for (const page of ['/app', '/s/abcdefghijkl/app']) {
+    const { space, asked } = addressOn(page);
+    const given = await Promise.all(Array.from({ length: 30 }, () => space.token('/api/core/research/nodes')));
+    assert.equal(asked.length, 1, page);
+    assert.deepEqual([...new Set(given)], [`token of ${asked[0]}`]);
+  }
+
+  const { space } = addressOn('/app');
+  const before = space.token('/api/events');
+  space.signedIn('new');
+  assert.equal(await space.token('/api/events'), 'new');
+  await before;
+});
+
+test('after an answer that failed, the next request asks again', async () => {
+  const { space, asked } = addressOn('/app', {}, [false]);
+  assert.deepEqual(await Promise.all([space.token('/api/events'), space.token('/api/events')]), ['', '']);
+  assert.equal(await space.token('/api/events'), 'token of /api/status');
+  assert.equal(asked.length, 2);
+});
+
 test('a page without a workspace in its address works as before', async () => {
   const { space, asked } = addressOn('/app');
   assert.equal(space.at('/api/core/research/nodes'), '/api/core/research/nodes');
@@ -601,7 +623,7 @@ test('the page and the server agree on what belongs to a workspace, and no scree
   assert.equal(read('app.js').match(/(?:\bfetch|new EventSource)\(space\.at\(/g).length, 2);
 });
 
-test("a new workspace doesn't see the mail settings of the first one", async (t) => {
+test('a new workspace uses the mail settings of the app, and its tools are not told the names in them', async (t) => {
   const { app, page, first, appSettings } = await start(t);
   appSettings.updateSettings({ fastmailMailbox: 'Mango mail', watcherAllowedEmails: ['me@example.com'] });
   const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
@@ -617,7 +639,7 @@ test("a new workspace doesn't see the mail settings of the first one", async (t)
   assert.match((await a.at('/api/zones/research/watchers')).text, /Mango feed/);
   assert.doesNotMatch((await (await page(first)).at('/api/zones/research/watchers')).text, /Mango feed/);
   const run = await a.at('/api/zones/research/watchers/feed/run', { method: 'POST' });
-  assert.match(run.text, /token/i, 'it has no key of its own yet, and never uses the one of the first');
+  assert.match(run.text, /token/i, 'no key is set in Settings');
 });
 
 test('a problem at the start that passes does not need a new start of the app', async (t) => {

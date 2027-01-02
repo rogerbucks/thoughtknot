@@ -212,15 +212,28 @@ export function drawWordInk(doc, el, drawings) {
   watcher?.observe(el);
 }
 
+const read = new WeakMap();
+/** The points of a line that is stored. They are read once, and nobody changes them (#3962). */
+function pointsIn(row) {
+  const { path_json: path } = row;
+  if (typeof path !== 'string') return path;
+  const was = read.get(row);
+  if (was?.path === path) return was.points;
+  const points = Object.freeze(JSON.parse(path));
+  read.set(row, { path, points });
+  return points;
+}
+
 /** The lines of a drawing as they are needed here. */
 export function linesOf(strokes, drawing) {
   return strokes
     .filter((one) => one.ink_node_id === drawing && !one.deleted_at)
     .sort((a, b) => a.seq - b.seq || (a.stroke_id < b.stroke_id ? -1 : 1))
-    .map(({ stroke_id: id, path_json: path, color, width, pen, front, seq, ref_w: w, ref_h: h }) => ({
+    .map((row) => [row, pointsIn(row)])
+    .map(([{ stroke_id: id, color, width, pen, front, seq, ref_w: w, ref_h: h }, points]) => ({
       id,
       place: front ?? seq,
-      points: typeof path === 'string' ? JSON.parse(path) : path,
+      points,
       size: { width: w || 1, height: h || 1 },
       color,
       width,

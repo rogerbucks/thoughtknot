@@ -74,7 +74,7 @@ export function openUsed(ctx, node, anchor) {
       hint: [String(link.kind || 'related').replaceAll('_', ' '), whereItIs(local, link.node.id)]
         .filter(Boolean)
         .join(', '),
-      run: () => goToItem(ctx, link.node.id),
+      run: () => ctx.openNote(link.node.id),
     });
   section(say('linksTo'), linkLines(linksTo, 'to'));
   section(say('linkedFrom'), linkLines(linkedFrom, 'from'));

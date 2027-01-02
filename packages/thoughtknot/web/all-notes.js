@@ -73,15 +73,19 @@ function openWays(local) {
   const wanted = [...local.newItems].filter((id) => !local.openedForNew?.has(id));
   local.openedForNew = new Set(local.newItems);
   if (local.bringIntoView) wanted.push(local.bringIntoView);
-  if (wanted.length === 0) return;
-  const ways = new Set(wanted);
+  // The notes that hold a match of a search, which the user asked to see.
+  const found = local.openFound ?? [];
+  local.openFound = null;
+  if (wanted.length + found.length === 0) return;
+  const ways = new Set([...wanted, ...found]);
   for (const id of ways) {
     for (const p of local.placements) if (p.child_id === id && !p.deleted_at) ways.add(p.parent_id);
     const from = local.placedIn?.get(id);
     if (from) ways.add(from);
   }
   // Only the title of what was looked for has to show. A new note is open, to be typed in.
-  if (!local.newItems.has(local.bringIntoView)) ways.delete(local.bringIntoView);
+  if (!local.newItems.has(local.bringIntoView) && !found.includes(local.bringIntoView))
+    ways.delete(local.bringIntoView);
   for (const path of local.setInAll?.keys() ?? [])
     if (ways.has(local.childAt.get(placeIdIn(path)))) local.setInAll.delete(path);
   local.openInAll = new Set([...(local.openInAll ?? []), ...ways]);

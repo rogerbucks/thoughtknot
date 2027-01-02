@@ -8,8 +8,6 @@ const say = wordsFor('deviceHistory', {
   access: 'Accessibility view',
   arbux: 'Arbux',
   auto: 'As the device',
-  bodySize: '{side}: body size',
-  bodyWeight: '{side}: body weight',
   'blue-white': 'Blue White',
   changed: 'Changed the setting "{name}"',
   changedMore: {
@@ -21,7 +19,6 @@ const say = wordsFor('deviceHistory', {
   dark: 'Dark',
   darkTheme: 'Dark theme',
   'deep-forest': 'Deep Forest',
-  headWeight: '{side}: heading weight',
   less: 'Less on screen',
   letters: 'Lettering',
   light: 'Light',
@@ -35,16 +32,19 @@ const say = wordsFor('deviceHistory', {
   round: 'Round',
   signs: 'Icons',
   slight: 'Slightly rounded',
-  smallSize: '{side}: small size',
-  smallWeight: '{side}: small weight',
   'soft-paper': 'Soft Paper',
   square: 'Square',
   swipes: 'Swipes',
   system: 'Device',
   textSize: 'Text size',
+  words: 'How bold words are',
+  heads: 'How bold headings are',
+  fields: 'Fields of a note',
+  usual: 'The usual',
+  firm: 'Firmer',
+  bold: 'Bold',
   themeMode: 'Light or dark',
   uiZoom: 'UI Zoom',
-  usual: 'The usual',
   'warm-linen': 'Warm Linen',
 });
 
@@ -54,7 +54,10 @@ const PREFS_KEY = 'tk-studio:ui-prefs';
 /** These are left out of what the browser keeps while they are the usual ones. */
 const USUAL = Object.freeze(
   Object.fromEntries(
-    ['textSize', 'corners', 'letters', 'signs', 'access', 'less', 'swipes'].map((key) => [key, undefined]),
+    ['textSize', 'corners', 'letters', 'signs', 'access', 'less', 'swipes', 'words', 'heads', 'fields'].map((key) => [
+      key,
+      undefined,
+    ]),
   ),
 );
 const MOST = 200;
@@ -62,11 +65,9 @@ const MOST = 200;
 const [ONE_PRESS_MS, SAME_SETTING_MS] = [1500, 60_000];
 
 const percent = (n) => `${Math.round(n * 100)}%`;
-const px = (n) => `${n}px`;
 const isOn = (value) => say(value === true ? 'on' : 'off');
 const chosen = (value) => (say.has(value) ? say(value) : String(value));
 const plain = (key, show) => ({ name: () => say(key), show });
-const onSide = (side, key, show) => ({ name: () => say(key, { side: say(side) }), show });
 /** Every setting that is followed, and how its value reads. Of any other one nothing is kept. */
 const NAMED = Object.freeze({
   textSize: plain('textSize', percent),
@@ -80,15 +81,9 @@ const NAMED = Object.freeze({
   access: { ...plain('access', isOn), base: false },
   less: { ...plain('less', isOn), base: false },
   swipes: { ...plain('swipes', isOn), base: true },
-  ...Object.fromEntries(
-    ['light', 'dark'].flatMap((side) => [
-      [`${side}FontSize`, onSide(side, 'bodySize', px)],
-      [`${side}FontWeight`, onSide(side, 'bodyWeight', String)],
-      [`${side}HeadWeight`, onSide(side, 'headWeight', String)],
-      [`${side}SmallSize`, onSide(side, 'smallSize', px)],
-      [`${side}SmallWeight`, onSide(side, 'smallWeight', String)],
-    ]),
-  ),
+  words: plain('words', chosen),
+  heads: plain('heads', chosen),
+  fields: { ...plain('fields', isOn), base: false },
 });
 
 const valueOf = (prefs, key) => prefs[key] ?? NAMED[key].base ?? null;

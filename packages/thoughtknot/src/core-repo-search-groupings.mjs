@@ -10,6 +10,7 @@ import { whoWrites } from './who-writes.mjs';
 import { onlyReadable } from './search-readable.mjs';
 import { Refusal } from './schema.mjs';
 import { extractSearchableText } from './type-registry.mjs';
+import { wordsToFind } from './search-lines.mjs';
 import { sanitizeFtsQuery } from './vault-fts.mjs';
 
 export {
@@ -110,16 +111,16 @@ function buildFilterWhere(opts, normKinds) {
   return { sql: where.join(' AND '), params };
 }
 
-function buildSearchWhere(filter, needle, activeFields, flat) {
+function buildSearchWhere(db, filter, needle, activeFields, flat) {
   const where = ['deleted_at IS NULL', "kind != 'altitude_band'"];
   const params = [...filter.params];
   where.push(flat || !needle ? filter.sql : `((${filter.sql}) OR ${maybePiece()})`);
-  const fts = needle ? sanitizeFtsQuery(needle) : '';
-  if (fts) {
+  const words = needle ? wordsToFind(db, needle) : null;
+  if (words) {
     const ftsOr = [
-      'rowid IN (SELECT f.rowid FROM nodes_fts f JOIN nodes n ON n.rowid = f.rowid WHERE nodes_fts MATCH ? AND n.deleted_at IS NULL)',
+      `rowid IN (SELECT f.rowid FROM nodes_fts f JOIN nodes n ON n.rowid = f.rowid WHERE ${words.sql} AND n.deleted_at IS NULL)`,
     ];
-    params.push(fts);
+    params.push(...words.params);
     if (activeFields.includes('tags')) {
       const like = `%${needle.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
       ftsOr.push("id IN (SELECT node_id FROM node_tags WHERE LOWER(tag) LIKE ? ESCAPE '\\')");
@@ -158,7 +159,7 @@ function readableRows(studioDb, found, needle) {
 /** Every item with the words in it, newest first. */
 function findMatches(studioDb, { opts, normKinds, needle, activeFields, caseSensitive, flat }) {
   const filter = buildFilterWhere(opts, normKinds);
-  const { whereSql, params } = buildSearchWhere(filter, needle, activeFields, flat);
+  const { whereSql, params } = buildSearchWhere(studioDb.db, filter, needle, activeFields, flat);
   // A drawing can hold hundreds of pieces, so notes are read first and pieces never crowd them out.
   const found = studioDb.db.prepare(`SELECT * FROM nodes WHERE ${whereSql} ORDER BY ${maybePiece()}, updated_at DESC`);
   const rows = readableRows(studioDb, found.iterate(...params), needle);

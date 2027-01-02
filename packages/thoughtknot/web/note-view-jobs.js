@@ -2,6 +2,7 @@
 // step of Undo, and none of them asks first.
 
 import { layoutName } from './layout-picker.js';
+import { isLive } from './live-search.js';
 import { filterOf, groupOf, setOptions } from './note-options.js';
 import { ruleWords, testOf } from './note-rules.js';
 import { undoThis } from './note-screen-undo.js';
@@ -13,6 +14,9 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('noteViewJobs', {
   saved: '“{name}” is saved.',
+  savedOther: '“{name}” is saved as you saw it. Another window changed it too, and that change is still on its tab.',
+  madeOther: '“{name}” is a new view. Another window changed the first one too, and that change is still on its tab.',
+  notBack: 'Another window changed “{name}” too. This is how it is now. Press Put it back again to drop that as well.',
   made: '“{name}” is a new view.',
   isBack: '“{name}” is back as it was saved.',
   removed: '“{name}” was removed.',
@@ -109,10 +113,22 @@ function after(views, view) {
   return next && !next.isOld ? (view.at + next.at) / 2 : Math.max(...views.filter((one) => !one.isOld).map((one) => one.at)) + 1; // prettier-ignore
 }
 
-const putOff = async (ctx, id, viewId) => {
+/**
+ * Takes what was tried off a view, and says whether it is gone. What another window changed since was never seen here, so that
+ * stays on the tab.
+ */
+async function putOff(ctx, id, viewId) {
   const row = draftRow(ctx, id, viewId);
-  if (row) await remove(ctx, row);
-};
+  if (!row) return true;
+  try {
+    await remove(ctx, row, { isAsSeen: true });
+    return true;
+  } catch (err) {
+    if (err.status !== 409 && err.code !== 'conflict') throw err;
+    takeAll(ctx);
+    return false;
+  }
+}
 
 /** Makes a view with this layout and all items in it. Its name can be typed over at once. */
 export const addView = (ctx, layout) =>
@@ -134,7 +150,8 @@ export function showFrom(ctx, from, { name = '', isNew = false } = {}) {
   if (from === null) return Promise.resolve();
   return job(ctx, async () => {
     const views = viewsOf(ctx, id);
-    const { look } = viewsOf(ctx, from).find((view) => view.isFirst);
+    // Records have no layout of their own to start with.
+    const look = isLive(from) ? { layout: 'table' } : viewsOf(ctx, from).find((view) => view.isFirst).look;
     const deltas = { v: 1, ...look, from, at: after(views, views.at(-1)) };
     const row = await make(ctx, id, 'app:view', deltas, { name: freeName(ctx, id, name.slice(0, MOST_NAME)) });
     opensNew(ctx, id, row);
@@ -146,8 +163,8 @@ export const saveView = (ctx) =>
     const view = await asNew(ctx, id, given);
     if (!view.draft) return null;
     await keepInView(ctx, id, view, view.draft);
-    await putOff(ctx, id, view.id);
-    return say('saved', { name: nameOf(viewAt(ctx, id, view.id)) });
+    const isGone = await putOff(ctx, id, view.id);
+    return say(isGone ? 'saved' : 'savedOther', { name: nameOf(viewAt(ctx, id, view.id)) });
   });
 
 /** The name that is filled in for what a view shows now. */
@@ -159,23 +176,26 @@ export async function keepAsNew(ctx, id, view, wanted) {
   const icon = view.icon ? { icon: view.icon } : {};
   const look = { ...view.look, ...view.draft, ...icon };
   const row = await make(ctx, id, 'app:view', { v: 1, ...look, at: after(viewsOf(ctx, id), view) }, { name });
-  await putOff(ctx, id, view.id);
-  return row;
+  const isGone = await putOff(ctx, id, view.id);
+  return { row, isGone };
 }
+
+/** What is said about a new view. */
+export const madeWords = (name, isGone) => say(isGone ? 'made' : 'madeOther', { name });
 
 /** Makes a view of what shows now, beside the one it was tried in. That one goes back to what was saved. */
 export const saveAsNew = (ctx) =>
   job(ctx, async (id, view) => {
-    const row = await keepAsNew(ctx, id, view, nameToKeep(ctx, id, view));
+    const { row, isGone } = await keepAsNew(ctx, id, view, nameToKeep(ctx, id, view));
     opensNew(ctx, id, row);
-    return say('made', { name: row.name });
+    return madeWords(row.name, isGone);
   });
 
 export const putBack = (ctx) =>
   job(ctx, async (id, view) => {
     if (!view.draft) return null;
-    await putOff(ctx, id, view.id);
-    return say('isBack', { name: nameOf(view) });
+    const isGone = await putOff(ctx, id, view.id);
+    return say(isGone ? 'isBack' : 'notBack', { name: nameOf(view) });
   });
 
 /** Changes what the tab itself has: its name, its sign or its place. The first one has a row for that once it is needed. */

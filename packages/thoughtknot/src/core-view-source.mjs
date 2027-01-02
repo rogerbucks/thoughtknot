@@ -2,6 +2,7 @@
 // user reads. The note itself always shows what is in it, so nothing of this is in its options, which assistants read.
 import { Refusal, isPlainObject } from './schema.mjs';
 import { DRAFT_OWNER, VIEW_OWNER } from './user-views.mjs';
+import { isLive, readLive } from '../web/live-search.js';
 
 const readAs = (raw) => {
   if (typeof raw !== 'string') return raw;
@@ -12,6 +13,8 @@ const readAs = (raw) => {
   }
 };
 const sourceIn = (raw) => readAs(raw)?.from ?? null;
+/** What a source is about: the note or the table itself, or the topic that a live search looks in (#3930). */
+const aboutOf = (from) => (isLive(from) ? (readLive(from)?.topic ?? null) : from);
 
 /** It holds items, and they are its own, or it is a data table with its rows. A topic only lists. */
 const canBeSource = (db, id) =>
@@ -23,6 +26,22 @@ const canBeSource = (db, id) =>
       )
       .get(id),
   );
+
+const isTopic = (db, id) =>
+  Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL
+           AND (kind = 'topics' OR json_extract(properties_json, '$._legacy_collection') = 'topics')`,
+      )
+      .get(id),
+  );
+
+/** Only the kinds of records that a live search knows, of all topics or of one that is there. */
+function canBeLive(db, from) {
+  const live = readLive(from);
+  return Boolean(live) && (live.topic === null || isTopic(db, live.topic));
+}
 
 /** What a row says that it shows. One that is there already stays when its source is gone, and waits for it to come back. */
 export function assertSource(db, { noteId, ownerId, deltas, was = null }) {
@@ -36,14 +55,17 @@ export function assertSource(db, { noteId, ownerId, deltas, was = null }) {
   }
   const from = sourceIn(deltas);
   if (from === null || from === sourceIn(was)) return;
-  if (typeof from === 'string' && from !== noteId && canBeSource(db, from)) return;
+  const isGood = isLive(from)
+    ? canBeLive(db, from)
+    : typeof from === 'string' && from !== noteId && canBeSource(db, from);
+  if (isGood) return;
   throw new Refusal('not_found', 'What the view should show is not there any more.');
 }
 
 /** Whether what was kept of a row, such as an entry in its history, says that it showed one of these. */
 function showedOne(value, ids) {
   const text = typeof value === 'string' && value.startsWith('{') ? readAs(value) : null;
-  if (text) return ids.has(text.from);
+  if (text) return ids.has(aboutOf(text.from));
   return Boolean(value) && typeof value === 'object' && Object.values(value).some((one) => showedOne(one, ids));
 }
 
@@ -81,6 +103,19 @@ export function rulesAbout(db, table) {
   };
 }
 
+/** How many saved views of notes that stay show something that is in the Bin. They go for good with it. */
+export function viewsOfBin(db) {
+  const inBin = new Set(db.prepare('SELECT id FROM nodes WHERE deleted_at IS NOT NULL').pluck().all());
+  const rows = db
+    .prepare(
+      `SELECT id, target_container_id AS note, deltas_json FROM view_overrides WHERE ${IS_VIEW} AND deleted_at IS NULL`,
+    )
+    .all();
+  const going = rows.filter((row) => !inBin.has(row.note) && inBin.has(sourceIn(row.deltas_json)));
+  // A change that isn't saved yet can be what shows it, and counts as its view.
+  return new Set(going.map((row) => readAs(row.deltas_json).of ?? row.id)).size;
+}
+
 /**
  * A view of something that is gone for good goes for good with it: its filter and its name can repeat what was in there. One
  * that shows something else by now stays, without the history in which it did.
@@ -99,7 +134,7 @@ export function dropSourced(db, ids) {
   // A draft that was saved or put back says nothing of the source, and its view can have another one since.
   const didShow = (row) => showed.has(row.id) || showed.has(readAs(row.deltas_json)?.of);
   const goes = rows.filter(
-    (row) => gone.has(sourceIn(row.deltas_json)) || (row.deleted_at && !waits(row) && didShow(row)),
+    (row) => gone.has(aboutOf(sourceIn(row.deltas_json))) || (row.deleted_at && !waits(row) && didShow(row)),
   );
   // A draft, a pin and a pointer are of the view.
   const withThem = db.prepare(

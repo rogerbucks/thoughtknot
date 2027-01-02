@@ -5,6 +5,7 @@ import { describeEntry, rowsOfEntry, stacksOf } from './core-repo-steps.mjs';
 import { readRow } from './core-repo-undo-rows.mjs';
 import { isUser, nameStep, stands } from './core-repo-undo.mjs';
 import { toTell } from './leave-out-options.mjs';
+import { whoWrites } from './who-writes.mjs';
 import { shortLine } from '../web/short-line.js';
 
 const MOST = 30;
@@ -21,7 +22,10 @@ function lineOf(db, ctx, rows) {
   const { parts } = partsOfRows(db, told);
   const part = parts.find((one) => isWords(one) && (isUser(ctx) || one.name === 'Words'));
   if (!part) return null;
-  const line = shortLine(...[part.was, part.now].map((text) => toTell(db, text)));
+  // Before it is cut, because half a link can't be told from other words, and would go out with the title in it.
+  const { leaveOut } = whoWrites();
+  const asTold = (text) => (leaveOut ? leaveOut(toTell(db, text)) : toTell(db, text));
+  const line = shortLine(...[part.was, part.now].map(asTold));
   return line.was || line.now ? { part: part.name, ...line } : null;
 }
 

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { scopeActiveContainer } from '../web/stage2-scope.js';
 import { ALL_AREAS } from '../web/research-scope.js';
 import { othersOf, recordAt } from '../web/other-records.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -107,7 +108,7 @@ test('the list of other records offers nothing that needs a note, and its record
   for (const key of ['add', 'new-note', 'layout', 'more-freeze', 'note-link']) assert.ok(fx.byKey(key), key);
   await fx.press('others');
   await rest();
-  const gone = ['add', 'p-add', 'new-note', 'layout', 'options', 'present', 'more-freeze', 'note-link', 'note-delete'];
+  const gone = ['add', 'p-add', 'new-note', 'layout', 'options', 'present', 'more-freeze', 'note-delete'];
   assert.deepEqual(gone.filter((key) => fx.byKey(key)), []); // prettier-ignore
   assert.ok(fx.byKey('more-undo') && fx.byKey('more-bin'), 'the rest of the menu stays');
   const { runSlash } = await import('../web/stage2-workspace-actions.js');
@@ -207,4 +208,15 @@ test('a topic with only other records says so, and says when a filter hides them
   local.focusFilter = { ...local.focusFilter, kind: 'event' };
   fx.ws.inner().renderStage();
   assert.match(none(), /Nothing here matches/);
+});
+
+test('a topic where the filter hides only some other records does not say that nothing matches', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  local.focusFilter = { ...local.focusFilter, kind: 'risks' };
+  const { shown } = scopeActiveContainer(fx.ws.inner());
+  assert.ok(shown.others > 0 && shown.hiddenOthers > 0);
+  local.peekingAll = true;
+  const all = scopeActiveContainer(fx.ws.inner()).shown;
+  assert.deepEqual([all.others, all.hiddenOthers], [shown.others + shown.hiddenOthers, 0]);
 });

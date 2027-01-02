@@ -12,11 +12,10 @@ date or a ship elsewhere differs, this page wins.
 
 - Every ship reaches 🟠 TEST first, with made-up notes. The dates below are for TEST, by 6 PM Brisbane time.
 - 🟢 PROD comes later, and only when Roger says so. See [SHIPPING.md](../agents/SHIPPING.md).
-- **Ship 3 is in 🟢 PROD,** since Fri 1 Jan. It was cut that afternoon and holds Ships 1 and 2 too. Ship 4 is cut at 12 noon on
-  its day. What has merged by then is in. The rest goes into the next ship, so a ship leaves on time.
+- **Ships 1 to 5 are in 🟢 PROD,** Ship 5 since Sat 2 Jan. What has merged when a ship is cut is in it. The
+  rest goes into the next ship.
 - **From Ship 3, only three kinds of fault hold PROD.** See [what holds PROD](../agents/SHIPPING.md#what-holds-prod).
-- **Dates after Ship 3 depend on Sara,** who builds from Ship 4 on. Roger decided on 1 January 2027 that Claude hands over on Sat
-  2 Jan at 3 PM. See [ROLES.md](../agents/ROLES.md).
+- **Claude built Ships 4 and 5. Sara builds from Ship 6,** and starts with Finance. See #3827 and [ROLES.md](../agents/ROLES.md).
 - **Coding does not wait for Roger to approve a mock-up.** Roger reviews each ship in TEST, and what needs to change goes into
   the next one. A mock-up is an optional preview. Roger's OK is still needed before PROD, and before anything that can't be undone.
 
@@ -24,7 +23,8 @@ date or a ship elsewhere differs, this page wins.
 Thu 31 Dec   1  Tables and maps                       in PROD, with 3
 Fri 1 Jan    2  Notes, storage, basic AI and Review   in PROD, with 3
 Fri 1 Jan    3  Movement, languages, data             in PROD
-Sun 3 Jan    4  Workspaces and research steps         depends on Sara
+Sat 2 Jan    4  Workspaces and research steps         in PROD
+Sat 2 Jan    5  Side bar, saved views, Strategy       in PROD
 Later           Website and demo                      moved later by Roger
 ```
 
@@ -38,8 +38,9 @@ old numbers.**
 | 1 | 1 | Since Thu 31 Dec |
 | 2 | 2, 3, 4, 5, and the parts of 6 and 8 that were finished | Since Fri 1 Jan |
 | 3 | The rest of 6, then 7 and 9. What is left of 8 is paused | Since Fri 1 Jan, and in PROD |
-| 4 | 10 and 11 | Sun 3 Jan, if Sara can |
-| 5 | 12, the website | No date. Roger moved the website later on 1 January |
+| 4 | 10 and 11 | Since Fri 1 Jan, and in PROD |
+| 5 | New: what was finished after Ship 4 (#3851, #3841, #3962), and Strategy with the other main screens (#3930) | Since Sat 2 Jan, and in PROD |
+| No number | 12, the website | No date. Roger moved the website later on 1 January |
 
 ## What each ship holds
 
@@ -64,15 +65,16 @@ goes into Ship 4 or later. Faults found in it are in #3877 (from its reviews) an
 | Ship | Merged | To do |
 |---|---|---|
 | 3, movement and drawing | Move, change shape, frames, joints, groups with a timeline of their own, and moving styles (#3402). A timeline that starts and stops what moves (#3402). Merge shapes (#3495). A background for a note (#3401) | Video and sound clips (#3402). Pictures as textures (#3495) |
-| 3, from Roger's try-out of Ship 2 | One press selects, a double press or Enter opens, the top of the page stays still, and areas, groups and notes look different in a list (#3835). A press outside lets go, a Move button, and the look inside a closed group stays out of the way (#3848). The pyramid, the pen and + buttons in every layout in Notes, and a clear sign for linked notes (#3853). A note's border takes in its words and drawings | The pen and + buttons on the other screens (#3884). On a Board, the + button picks a lane (#3853) |
+| 3, from Roger's try-out of Ship 2 | One press selects, a double press or Enter opens, the top of the page stays still, and areas, groups and notes look different in a list (#3835). A press outside lets go, a Move button, and the look inside a closed group stays out of the way (#3848). The pyramid, the pen and + buttons in every layout in Notes, and a clear sign for linked notes (#3853). A note's border takes in its words and drawings | Done after the cut: the pen and + buttons on the other screens (#3884), and the + button picks a lane on a Board (#3853) |
 | 3, languages | Right-to-left menus (#3471). Every text in Arabic, German, Japanese and Simplified Chinese, as drafts (#3472) | A fluent person checks each language, which is a draft until then. Roger put this at the end of the order (#3472). Top-to-bottom writing (#3454). The rest of theming (#3380) |
 | 3, review and files | Review of looks, movement and rules. The sources behind each reason, and how sure it is (#3457). Replacing a file while the earlier one is kept, and the history of settings (#3509). Faster search and zoom in large notes | |
 | Reliability, paused for Sara to pick up | | Checks on a Mac and in Safari's engine (#3535). Keep it fast: a version that makes the app clearly slower is stopped (#3538) |
-| 3, data (#3542, [design](data-tables.md)) | Data tables: make, show, change, import and export them, link their rows, and give a row a note. Show one as a board, calendar, schedule, pivot or chart, and freeze a place on a dated copy. Every table, column and row that is added or removed is in History | Dragging a row to another lane or day, a bar for each group, the assistants' tool after its privacy review, and changing a note table into a data table |
+| 3, data (#3542, [design](data-tables.md)) | Data tables: make, show, change, import and export them, link their rows, and give a row a note. Show one as a board, calendar, schedule, pivot or chart, and freeze a place on a dated copy. Every table, column and row that is added or removed is in History Dragging a row to another lane or day and a bar for each group are merged (#3922). Still to do: the assistants' tool after its privacy review, and changing a note table into a data table |
 | 4, data (#3840) | Group a data table, and sort it by several columns | |
 | 4, Workspaces (#3553, [design](workspaces.md)) | Separate, walled-off groups for different purposes, each with its own workflow. Built and switched on. Screens call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-glossary-one-word-for-each-thing) | |
-| 4, AI trust levels (#3584, [design](ai-levels.md)) | The user sets how far each AI is trusted, for each kind of work. Built, and switched on together with Workspaces | The Finance mark on a topic, and who was allowed what in History. A privacy review of its own. The local AI that reads private notes is later, without a date |
-| 4, research steps (#3573, [design](research-steps.md)) | Links that support or contradict a note, with a reason. Hypothesis, finding and thesis, likelihood and confidence. Evidence against a note stays until the user answers it. Switched off until all parts are in | Private notes as evidence, after a privacy review. What an assistant may suggest, the view of the steps, and the switch in Settings |
+| 4, AI trust levels (#3584, [design](ai-levels.md)) | The user sets how far each AI is trusted, for each kind of work. Built, and switched on together with Workspaces The Finance mark on a topic and who was allowed what in History are merged. The local AI that reads private notes is later, without a date |
+| 4, research steps (#3573, [design](research-steps.md)) | Links that support or contradict a note, with a reason. Hypothesis, finding and thesis, likelihood and confidence. Evidence against a note stays until the user answers it. Off by default All seven parts are merged. Off until the user turns them on in Settings |
+| 5, views and speed (#3851, #3841, #3962) | A side bar, saved views with tabs, Overview, "Save this" at any level, "Data from", data tables with views, shared parts and one word for each thing, a much faster canvas, lists that fill themselves, and Strategy with the other main screens (#3930) | |
 | Later, website (#3561, [design](website.md)) | | A read-only public website from chosen notes, first thoughtknot.app, and a demo with made-up data. Nothing goes online without Roger's yes |
 
 There is no version number to wait for. The first aim is working storage and basic AI: assistants can find, read and add
@@ -97,19 +99,19 @@ agreed place keeps its order against other agreed places in the same run of work
 
 | No. | What | Place |
 |---|---|---|
-| 1 | **Roger's first day with Ship 3 in PROD:** the Publisher page, buttons on every view, one way to search, and Private setup in Settings (#3884) | Agreed |
-| 2 | **Ship 4:** Workspaces (#3553), AI trust levels (#3584) and research steps (#3573) | Agreed |
-| 3 | **Finish Ship 3:** the rest of theming (#3380), and the data pieces: drag a row to another lane or day, and a bar for each group (#3542) | Agreed |
+| 1 | **Merged.** **Roger's first day with Ship 3 in PROD:** the Publisher page, buttons on every view, one way to search, and Private setup in Settings (#3884) | Agreed |
+| 2 | **In PROD.** **Ship 4:** Workspaces (#3553), AI trust levels (#3584) and research steps (#3573) | Agreed |
+| 3 | **Merged.** **Finish Ship 3:** the rest of theming (#3380), and the data pieces: drag a row to another lane or day, and a bar for each group (#3542) | Agreed |
 | 4 | Faults and smaller pieces from Ship 3 (#3877), the assistants' tool for data tables after its privacy review, and changing a note table into a data table (#3542) | Proposed |
 | 5 | **Antigravity and `/app` open on Strategy,** and Notes fills the window instead of a pop-up. Dashboard, Strategy, Plan & Execute, Finance, Governance, Research, References, Watchers and Publish stay listed by name, in the latest design (#3911). The first ship after Ship 4. A quick step that moves no screen over | Agreed |
-| 6 | **Shared parts** for every new screen (#3854), one word for each thing (#3860), and clues on empty screens (#3859). Before saved views | Agreed |
-| 7 | **Saved views** (#3851), then **Data from** (#3841), with the rest of #3870 | Agreed, #3870 proposed |
-| 8 | **The older `/app` screens move, ship 1:** every area but Finance, with the views and functions that are missing, and the user picks the start page. Strategy is built first (#3930, #3349). After saved views, by Roger's choice. See [the order](#the-app-functions-in-order) | Agreed |
-| 9 | **Ship 2: Finance** moves, once its numbers match the old cards to the cent and each AI has its own finance setting (#3930) | Agreed |
+| 6 | **Shared parts and words merged. Clues still to do.** **Shared parts** for every new screen (#3854), one word for each thing (#3860), and clues on empty screens (#3859). Before saved views | Agreed |
+| 7 | **In PROD.** **Saved views** (#3851), then **Data from** (#3841), with the rest of #3870 | Agreed, #3870 proposed |
+| 8 | **In PROD.** **The older `/app` screens move, ship 1:** every area but Finance, with the views and functions that are missing, and the user picks the start page. Strategy is built first (#3930, #3349). After saved views, by Roger's choice. See [the order](#the-app-functions-in-order) | Agreed |
+| 9 | **For Sara, next.** **Ship 2: Finance** moves, once its numbers match the old cards to the cent and each AI has its own finance setting (#3930) | Agreed |
 | 10 | **Discussion paper,** after research steps and the Ship 3 leftovers (#3855) | Agreed |
 | 11 | **Reliability:** checks on a Mac and in Safari's engine (#3535), and stopping a version that makes the app slower (#3538) | Proposed |
 | 12 | **From trying the app:** connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a drawing belongs to (#3834), and moving research areas (#3849). Into Ship 4 if there is room | Proposed |
-| 13 | **Data, first gains:** charts by group (#3840), then a summary and checks for each column (#3845). See [the data order](#data-for-analysis-in-order) | Agreed |
+| 13 | **Charts by group merged.** **Data, first gains:** charts by group (#3840), then a summary and checks for each column (#3845). See [the data order](#data-for-analysis-in-order) | Agreed |
 | 14 | **One row, or picked rows, in another note** (part of #3870) | Proposed |
 | 15 | **Comments, notes and evidence beside the page** (#3857). Roger agreed to it for the moment, and the details are open | Proposed |
 | 16 | **Properties** (#3847), **calculations** (#3844), **full pivots, charts and colour rules** (#3840, #3579), then **ask your data** (#3846) | Agreed |

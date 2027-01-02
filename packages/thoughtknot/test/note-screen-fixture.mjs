@@ -76,7 +76,16 @@ export function makeVault(t, { area = false } = {}) {
 export async function openRealScreen(
   t,
   at = 'garden',
-  { assistant = false, bridge = false, area = false, from = null, beside = null, scope = null, width = null } = {},
+  {
+    assistant = false,
+    bridge = false,
+    area = false,
+    from = null,
+    beside = null,
+    scope = null,
+    width = null,
+    start = null,
+  } = {},
 ) {
   // `from` is another screen: its vault and browser, opened again. `beside` is a private vault, and what the app gives for it.
   const { db, repo, dir } = from ?? makeVault(t, { area });
@@ -161,6 +170,7 @@ export async function openRealScreen(
       userApi: () => (assistant ? null : serve(true)),
       checkUrl: (id) => `http://127.0.0.1:1/app?note=${id}`,
       onChecked: async () => refreshed.push(1),
+      ...(start ? { startsWith: () => start } : {}),
       ...(beside ? { privateNotes: beside.host } : {}),
     },
   });
@@ -192,7 +202,7 @@ export async function openRealScreen(
     };
   }
   await ws.load();
-  await ws.focusContainer(at);
+  if (at) await ws.focusContainer(at);
   const all = (el = hostEl) => el.children.flatMap((c) => [c, ...all(c)]);
   const words = (el) => [el, ...all(el)].map((x) => x._text).join(' ');
   const byKey = (key) => all().find((el) => el.dataset.k === key);
@@ -243,7 +253,15 @@ export async function openRealScreen(
       el.closest('.tk-tree-host').dispatch('click', { target: el });
       return click(el);
     },
-    press: (key) => click(byKey(key)),
+    press: async (key) => {
+      // What can be done with a changed view is in the menu of its tab.
+      if (/^view-(save|save-new|put-back|show)$/.test(key)) {
+        // The menu is there once the name is typed.
+        byKey('view-name')?.onkeydown({ key: 'Enter' });
+        await click(byKey('view-menu'));
+      }
+      return click(byKey(key));
+    },
     select: (id) => click(all().find((el) => el.dataset.nodeId === id && !el.classList.contains('is-root'))),
     said: () => words(toast()),
     details: () => words(inspectorEl),

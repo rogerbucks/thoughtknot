@@ -10,6 +10,7 @@ import { windowPass } from '../src/app-window.mjs';
 import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { createField } from '../src/core-repo-fields.mjs';
+import { setFinanceTopics } from '../src/finance-topics.mjs';
 import { guardOptions, placeToTell } from '../src/leave-out-options.mjs';
 import { updateViewOverride } from '../src/core-repo-crud.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
@@ -603,4 +604,45 @@ test('settings sent as a text with spaces in it are checked like any other', asy
   }
   const saved = researchDb.db.prepare('SELECT deltas_json FROM view_overrides WHERE id = ?').pluck().get(id);
   assert.deepEqual(JSON.parse(saved), { zoom: 1 });
+});
+
+test("a view that looks in a finance topic is not in the app's own window beside such an AI (#3930)", async (t) => {
+  const { dir, repo, call } = start(t);
+  const window_pass = windowPass(path.join(dir, 'config'));
+  const more = { properties_json: { _legacy_collection: 'topics', _legacy_id: 'nest' } };
+  repo.createNode({ id: 'nest', role: 'container', kind: 'topics', title: 'Zebra', topic: 'nest', ...more }, HUMAN);
+  const view = { target_container_id: 'everything', owner_id: 'app:view', persistence: 'saved' };
+  for (const [name, from] of [
+    ['One', '*live:risks@nest'],
+    ['All', '*live:risks'],
+  ])
+    repo.createViewOverride({ ...view, name, deltas_json: { v: 1, from } }, HUMAN);
+  const names = async () => {
+    const { text } = await call('thoughtknot_core_request', { path: '/view-overrides?owner_id=app:view', window_pass });
+    return [/"One"|@nest/.test(text), /"All"/.test(text)];
+  };
+  assert.deepEqual(await names(), [true, true]);
+  setFinanceTopics(repo.db ?? repo.studioDb, ['nest'], [{ id: 'nest', title: 'Zebra' }]);
+  assert.deepEqual(await names(), [false, true]);
+});
+
+test('a record keeps its own word for what its row is not named after (#3930)', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-terms-'));
+  const coordinator = new StudioSqliteCoordinator({ vaultRoot: dir, ownerRole: 'server', keyHex: 'c3'.repeat(32) });
+  t.after(() => (coordinator.close(), fs.rmSync(dir, { recursive: true, force: true })));
+  const { missionAdapter: kept, researchRepo: repo } = coordinator;
+  const patch = async (store, id, change) => {
+    const { etag } = await kept.get({ store, id });
+    await kept.patch({ store, id, patch: change, expectedEtag: etag });
+    return (await kept.get({ store, id })).payload;
+  };
+  await kept.create({ store: 'glossary', payload: { id: 'g1', term: 'Loam', definition: 'soil' } });
+  assert.equal((await kept.get({ store: 'glossary', id: 'g1' })).payload.term, 'Loam');
+  await patch('glossary', 'g1', { category: 'x' });
+  await patch('glossary', 'g1', { term: 'Compost' });
+  assert.equal((await patch('glossary', 'g1', { category: 'y' })).term, 'Compost');
+  // A goal is named after its title, which can be changed in Notes too.
+  await kept.create({ store: 'goals', payload: { id: 'dig', title: 'Dig' } });
+  repo.updateNode('dig', repo.getNode('dig').rev, { title: 'Dig deep' }, HUMAN);
+  assert.equal((await kept.get({ store: 'goals', id: 'dig' })).payload.title, 'Dig deep');
 });

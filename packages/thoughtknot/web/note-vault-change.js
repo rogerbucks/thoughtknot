@@ -75,6 +75,7 @@ const goingOn = (ctx) => {
     local.timelineSaved,
     local.arranging,
     local.catchingUp,
+    local.watcherSaved,
     ink.queue,
     ink.saving,
   ];

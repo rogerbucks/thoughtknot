@@ -104,7 +104,7 @@ class PluginDoor {
         ? { settingsStore: settings }
         : {
             pageBase: `/s/${entry.code}`,
-            settingsStore: settingsOfSpace(settings, this.app, entry.code),
+            settingsStore: settingsOfSpace(settings),
             getSetupStatus: () => ({ needsSetup: false, issues: [] }),
           };
       const ownScope = scope && { ...scope, vaultRoot: null };

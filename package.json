@@ -17,14 +17,17 @@
     "plugin:install": "node scripts/plugin-release.mjs install",
     "plugin:rollback": "node scripts/plugin-release.mjs rollback",
     "plugin:status": "node scripts/plugin-release.mjs status",
+    "push:ready": "node scripts/push-ready.mjs",
     "try": "node scripts/try-test.mjs",
     "practise-restore": "node packages/thoughtknot/src/practice-restore.mjs",
     "recovery-key": "node packages/thoughtknot/src/recovery-key.mjs",
     "lint": "eslint . --max-warnings 0",
     "test": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 packages/thoughtknot/test/*.test.mjs test/*.test.js",
+    "test:one": "node scripts/dev-fast.mjs test",
     "test:ai": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 --test-reporter=./scripts/quiet-reporter.mjs packages/thoughtknot/test/*.test.mjs test/*.test.js",
+    "check:fast": "node scripts/dev-fast.mjs check",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check --log-level warn ."
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

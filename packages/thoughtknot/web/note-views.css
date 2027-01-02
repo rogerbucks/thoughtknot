@@ -40,6 +40,7 @@
 }
 
 .tk-note-screen .tk-view-tab {
+  position: relative;
   flex: 0 1 auto;
   min-width: 0;
   padding: 0 10px;
@@ -77,11 +78,16 @@
   text-align: center;
 }
 
-/* The view was changed and not saved. A screen reader hears it in the name of the tab. */
+/* The view was changed and not saved. A screen reader hears it in the name of the tab. It is on the corner of the picture and
+   takes no room, so the other tabs stay where they are. */
 .tk-view-dot {
-  flex: none;
-  width: 9px;
-  height: 9px;
+  position: absolute;
+  inset-block-start: calc(50% - 15px);
+  inset-inline-start: 25px;
+  box-sizing: content-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--tk-card);
   border-radius: 50%;
   background: var(--tk-warn);
 }
@@ -106,6 +112,7 @@
   color: var(--tk-muted);
 }
 
+/* The line of one of the app's own screens (#3930). It is there for as long as the screen is open. */
 .tk-view-said {
   display: flex;
   flex-wrap: wrap;
@@ -179,13 +186,6 @@
   background: var(--tk-base);
 }
 
-@container note-screen (min-width: 701px) {
-  /* A message stands under the tabs, and not over them. */
-  .tk-views:not([hidden]) ~ .tk-undo-toast {
-    top: calc(var(--note-bar, 60px) + 62px);
-  }
-}
-
 @container note-screen (max-width: 700px) {
   .tk-views {
     order: 8;
@@ -209,9 +209,22 @@
   /* The line is above the tabs, so that they stay where the thumb is. */
   .tk-view-said {
     order: -1;
+    /* One row that can be pushed along, also with large text, so that the screen itself keeps its room. */
+    flex-wrap: nowrap;
+    overflow-x: auto;
     padding: 4px 12px;
     border-top: 0;
     border-bottom: 1px solid var(--tk-border);
+  }
+
+  .tk-view-said > * {
+    flex: none;
+  }
+
+  /* What can be done comes first there, and the words after it. */
+  .tk-view-told {
+    order: 1;
+    margin-inline-end: 0;
   }
 
   .tk-note-screen .tk-view-said .tk-nb {

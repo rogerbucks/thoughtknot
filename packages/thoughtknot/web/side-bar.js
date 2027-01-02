@@ -2,6 +2,8 @@
 // groups and notes, as a tree. It never holds a filter or a link, because those are in the tabs and beside the note.
 
 import { allResearch } from './common-words.js';
+import { ALWAYS, SCREEN_IDS, screenIcon, screenSources, screenTitle } from './app-screens.js';
+import { liveNodes } from './live-search.js';
 import { openPalette } from './app-palette.js';
 import { nameBox, watchPress } from './name-box.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
@@ -69,6 +71,7 @@ export function bindSideBar(ctx, parts) {
     head: add('div', 'tk-side-head'),
     way: add('div', 'tk-side-way'),
     pins: add('div', 'tk-side-pins'),
+    screens: add('div', 'tk-side-screens'),
   };
   ctx.side.list = add('nav', 'tk-side-tree');
   ctx.side.list.addEventListener('keydown', (ev) => onKey(ctx, ev));
@@ -127,6 +130,8 @@ function arrowOf(ctx, { id, path, title, isOpen }) {
     run: () => setOpen(ctx, id, !isOpen),
   });
   arrow.setAttribute('aria-expanded', String(isOpen));
+  // With words beside every picture there is no room for the names of the notes.
+  arrow.dataset.tkNoWords = '';
   return arrow;
 }
 
@@ -153,7 +158,7 @@ function boxFor(ctx, { id, path, node, saved }) {
   const end = (text) => {
     side.naming = null;
     drawSideBar(ctx);
-    if (text !== null) (saved ? renameSaved : nameRow)(ctx, id, text, was);
+    (saved ? renameSaved : nameRow)(ctx, id, text, was);
   };
   const after = () => findRow(side.list, path)?.querySelector('.tk-side-name')?.focus();
   const { isPressed } = side;
@@ -222,6 +227,27 @@ function openWay(ctx, tree, openId) {
   ))
     opened.set(id, true);
   keepSide(ctx);
+}
+
+/** Strategy, References and Watchers always show, as the first source and watcher are made there. Another screen does once there is something in it, so that the list stays short. */
+const isInUse = ({ local }, id) =>
+  ALWAYS.includes(id) ||
+  id === local.activeContainerId ||
+  screenSources(id).some((from) => liveNodes(local, from).length > 0);
+
+/** The screens that the app itself keeps, such as Strategy (#3930). */
+function drawScreens(ctx) {
+  const { doc, side, local } = ctx;
+  side.screens.textContent = '';
+  if (local.nodes.length === 0) return;
+  for (const id of SCREEN_IDS.filter((one) => isInUse(ctx, one))) {
+    const text = screenTitle(id);
+    const run = () => goTo(ctx, id);
+    const more = { iconName: screenIcon(id), cls: 'tk-side-top' };
+    const row = barButton(doc, { key: `side-${id}`, label: text, text, run, ...more });
+    if (id === local.activeContainerId) row.setAttribute('aria-current', 'page');
+    side.screens.append(row);
+  }
 }
 
 function drawTree(ctx) {
@@ -307,6 +333,7 @@ export function drawSideBar(ctx) {
     drawPins(ctx, (pin) =>
       ctx.userApi() ? [dotsFor(ctx, { pin }, { key: `side-more-pin-${pin.row.id}`, name: pin.title })] : [],
     );
+    drawScreens(ctx);
     drawTree(ctx);
   });
   back?.();

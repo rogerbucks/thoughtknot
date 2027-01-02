@@ -16,7 +16,7 @@
 }
 
 .tk-dt-count {
-  flex: 1 1 auto;
+  flex: 1 1 12ch;
   color: var(--tk-muted);
   font-size: 14px;
 }
@@ -313,17 +313,75 @@
   }
 }
 
-/* With large text there is only room for the name and one more column, and an amount needs the most of it. */
+/* With large text there is no room for two columns beside each other, so the next one goes under the name. Every row is as
+   high as two lines of a name and one value, because the places of the rows are worked out from that. */
 @container (max-width: 19em) {
-  .tk-dt-t th.is-name:has(+ .is-number) {
-    width: 29% !important;
+  .tk-dt-t :is(thead, tbody, tfoot) {
+    display: block;
   }
 
-  /* A name has two lines, and every row is as high as that. */
-  .tk-dt-t .tk-t-cell,
-  .tk-t.tk-dt-t .tk-dt-group > :is(th, td) {
-    height: calc(2.6em + 10px);
+  .tk-dt-t :is(thead, tfoot) {
+    position: sticky;
+    z-index: 5;
+  }
+
+  .tk-dt-t thead {
+    inset-block-start: 0;
+  }
+
+  .tk-dt-t :is(thead, tfoot) tr {
+    background: var(--tk-card);
+  }
+
+  .tk-note-screen .tk-dt-t .is-number :is(.tk-t-head, .tk-dt-total) {
+    justify-content: flex-start;
+    align-items: flex-start;
+    text-align: start;
+  }
+
+  .tk-dt-t tfoot {
+    inset-block-end: 0;
+  }
+
+  .tk-dt-t tr {
+    display: grid;
+    grid-template-columns: var(--tk-dt-n-narrow) minmax(0, 1fr);
+  }
+
+  .tk-dt-t tr.tk-dt-gap {
+    display: block;
+  }
+
+  .tk-dt-t .tk-dt-gap td {
+    display: block;
+  }
+
+  .tk-dt-t tr > .tk-dt-n {
+    grid-row: 1 / span 2;
+    width: auto !important;
+  }
+
+  .tk-dt-t tr > :is(th, td):not(.tk-dt-n) {
+    grid-column: 2;
+    box-sizing: border-box;
+    text-align: start;
+  }
+
+  .tk-dt-t :is(.tk-t-cell, .tk-dt-group > :not(.tk-dt-n)) {
+    height: calc(1.3em + 12px);
     line-height: 1.3;
+  }
+
+  .tk-dt-t :is(.tk-t-cell.is-name, .tk-dt-group > .is-name) {
+    height: calc(2.6em + 12px);
+  }
+
+  .tk-dt-t tr > .is-name {
+    border-inline-end: 0;
+  }
+
+  .tk-dt-t tr > .is-name + :is(th, td) {
+    border-block-start: 0;
   }
 
   .tk-dt-t .tk-t-cell.is-name .tk-t-text {

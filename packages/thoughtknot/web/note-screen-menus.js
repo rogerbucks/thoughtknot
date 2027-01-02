@@ -1,4 +1,5 @@
 // Buttons, icons and pop-up panels for the note screen (#3352). On a phone the same panels open as sheets from the bottom.
+import { region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenMenus', {
@@ -203,7 +204,7 @@ export function renderElsewhere(doc, body, { text, url, key }) {
 
 const FOCUSABLE = 'button:not([disabled]):not([hidden]), input, select, [tabindex="0"]';
 
-function findKey(root, key) {
+export function findKey(root, key) {
   // A key can have quotes of its own, such as that of a number in a pivot.
   return key ? root.querySelector?.(`[data-k="${key.replace(/["\\]/g, '\\$&')}"]`) || null : null;
 }
@@ -258,6 +259,8 @@ export function placeBeside({ ui, hostEl }, at, bar = ui.itemBar, { isBelow = fa
 /** Keeps the panels of the screen. Only one is open at a time. While `isBusy`, Escape is for something else. */
 export function createPanels({ doc, hostEl, onChange = null, isBusy = () => false }) {
   const panels = new Map();
+  /** What is in a panel now, for one that shows several things. */
+  const ownNames = new Map();
   let openKey = null;
   let anchorKey = null;
 
@@ -314,15 +317,22 @@ export function createPanels({ doc, hostEl, onChange = null, isBusy = () => fals
     );
   };
 
+  const nameOne = (key, label) => {
+    const panel = panels.get(key);
+    if (panel.getAttribute('aria-label') === label) return;
+    panel.setAttribute('aria-label', label);
+    nameHead(panel.children[0], key, label);
+  };
+
   return {
+    /** Names one panel after what is in it now, until it gets another name. */
+    nameAs(key, label) {
+      ownNames.set(key, label);
+      nameOne(key, label);
+    },
     /** Gives the panels their names again, where the user has chosen another language. */
     rename(nameOf) {
-      for (const [key, panel] of panels) {
-        const label = nameOf(key);
-        if (panel.getAttribute('aria-label') === label) continue;
-        panel.setAttribute('aria-label', label);
-        nameHead(panel.children[0], key, label);
-      }
+      for (const key of panels.keys()) nameOne(key, ownNames.get(key) ?? nameOf(key));
     },
     add(key, label) {
       const panel = mk(doc, 'div', `tk-nm tk-nm-${key}`);
@@ -355,6 +365,16 @@ export function panelButton(screen, doc, key, panel, props) {
   const b = barButton(doc, { key, menu: true, run: (el) => screen.panels.toggle(panel, el), ...props });
   b.dataset.panel = panel;
   return b;
+}
+
+/** A count on the corner of a button, which keeps its size. `label` makes its name from the one without a count. */
+export function showCount(doc, button, count, label) {
+  button.querySelector?.('.tk-nb-count')?.remove();
+  const name = (button.dataset.name ??= button.getAttribute('aria-label'));
+  const full = count > 0 ? label(name) : name;
+  button.setAttribute('aria-label', full);
+  button.title = full;
+  if (count > 0) button.append(mk(doc, 'span', 'tk-nb-count', region().number(count)));
 }
 
 /** Puts the focus on the first of these controls that is in the note and can be used, after that was drawn again. */
