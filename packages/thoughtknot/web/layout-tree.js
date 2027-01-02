@@ -1,6 +1,8 @@
 // Drawing the items of a note by what sits under what (#3488): from the top down, from left to right, or as an outline.
 // The three are one list in lists, and the styles do the rest, so nothing has to be measured. It takes plain data.
 
+import { renderBandedTree } from './layout-tree-bands.js';
+import { buildGenericBands } from './layout-tree-bands-data.js';
 import { renderMini } from './layout-dates.js';
 import { mk } from './note-screen-menus.js';
 import { wordsFor } from './words.js';
@@ -12,7 +14,7 @@ const say = wordsFor('tree', {
   untitled: 'Untitled',
 });
 
-export const WAYS = Object.freeze(['down', 'across', 'outline']);
+export const WAYS = Object.freeze(['down', 'across', 'outline', 'bands']);
 
 /** How many items are under this one, at any depth. */
 export const countUnder = ({ under }) => under.reduce((sum, one) => sum + 1 + countUnder(one), 0);
@@ -60,7 +62,13 @@ export function branchList(doc, all, { callbacks, alsoText }, cls = '') {
  * `branches` are `{ node, placement, also, isFolded, under }`, with the ones under each in `under`, and in `also` the
  * others that it belongs to. `callbacks` also has `onFold(id)`.
  */
-export function renderTreeLayout(doc, { way, branches }, { callbacks }) {
+export function renderTreeLayout(doc, data, how) {
+  const { way, branches } = data;
+  if (way === 'bands') {
+    const model = data.model ?? buildGenericBands({ rootId: 'root', rootTitle: '', branches });
+    return renderBandedTree(doc, model, how);
+  }
+  const { callbacks } = how;
   const wrap = mk(doc, 'div', `tk-tree is-${way}`);
   const scroll = mk(doc, 'div', 'tk-tree-scroll');
   scroll.append(branchList(doc, branches, { callbacks, alsoText: ({ name }) => say('also', { name }) }, 'is-top'));
