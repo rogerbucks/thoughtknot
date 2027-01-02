@@ -26,7 +26,7 @@ async function start(t, more = {}) {
     await fx.settle();
   };
   const press = async (key) => {
-    assert.ok(key.startsWith('view-') || fx.byKey(key), `there is a button ${key}`);
+    assert.ok(fx.byKey(key), `there is a button ${key}`);
     await fx.press(key);
     await fx.settle();
     await fx.settle();
@@ -70,7 +70,7 @@ test('its filter and its layout are those of the view, and the table itself stay
   await fx.settle();
   assert.match(fx.words(fx.board()), /South.*Fern/);
   assert.doesNotMatch(fx.words(fx.board()), /Rose/);
-  assert.match(fx.words(fx.board()), /Sort and filter 1/);
+  assert.match(fx.words(fx.board()), /Filter, 1 rule/);
   await fx.pressKeyed('view-save');
   await fx.open(fx.id);
   assert.deepEqual(fx.column('Plant'), ['Rose', 'Fern', 'Mint']);

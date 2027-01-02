@@ -1,21 +1,15 @@
-// The one menu of a data table for which rows show, in what order and in which groups (#3840, #3990). Its button keeps its size
-// and has a count, and the menu keeps its size too, so that nothing on the screen moves when a choice is made.
+// What a data table is sorted and grouped by (#3840), in one panel: the same choices as for the items of a note.
 
 import { groupRules } from './note-rules-panel.js';
 import { setOptions } from './note-options.js';
 import { sortRules } from './note-options-panel.js';
-import { menuRow, mk } from './note-screen-menus.js';
-import { fillFilter, openPanel } from './data-table-filter.js';
-import { region } from './region.js';
-import { MOST_SORTS, nowOf, waysIn, waysOf } from './data-table-model.js';
+import { menuHeading } from './note-screen-menus.js';
+import { openPanel } from './data-table-filter.js';
+import { MOST_SORTS, waysIn, waysOf } from './data-table-model.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataOrder', {
-  filter: 'Filter',
-  sort: 'Sort',
-  group: 'Group',
-  parts: 'What to change',
-  counted: '{name}: {count}',
+  group: 'Group by',
   none: 'Rows are in the order they were added.',
 });
 
@@ -41,62 +35,22 @@ export const sortByOne = (view, field, down) =>
 const setGroup = ({ ctx, model }, group) =>
   setOptions(ctx, model.id, () => ({ group: group && { field: group.field.id, part: group.part ?? null } }));
 
-const PARTS = {
-  filter: {
-    count: ({ filter }) => filter.rules.length,
-    fill: fillFilter,
-  },
-  sort: {
-    count: ({ sort }) => sort.length,
-    fill(view, body) {
-      const { ctx, model } = view;
-      const change = (fn) => void changeSort(view, fn);
-      const { sort: rules } = waysOf(ctx, model);
-      body.append(...sortRules(ctx, { rules, fields: model.fields, change, none: say('none'), most: MOST_SORTS }));
-    },
-  },
-  group: {
-    count: ({ group }) => (group ? 1 : 0),
-    fill(view, body) {
-      const { ctx, model } = view;
-      const { group: now } = waysOf(ctx, model);
-      body.append(...groupRules(ctx, { now, fields: model.fields, set: (next) => void setGroup(view, next) }));
-    },
-  },
-};
-/** A board and the like has lanes or bars of its own, so there is nothing to group. */
-const partsOf = (view) => Object.keys(PARTS).filter((key) => key !== 'group' || !view.as);
-
-/** How many choices are on, for the button. */
-export const countOn = (view) =>
-  partsOf(view).reduce((sum, key) => sum + PARTS[key].count(waysOf(view.ctx, view.model)), 0);
-
-/** `part` is the one to open with. Otherwise it is the last one that was used. */
-export function openOrder(view, button, part = null) {
+export function openOrder(view, button) {
   const { ctx, model } = view;
-  const { doc, local } = ctx;
-  if (part) local.orderPart = part;
   const fill = (body) => {
-    const parts = partsOf(view);
-    const now = parts.includes(local.orderPart) ? local.orderPart : parts[0];
-    const ways = waysOf(ctx, model);
-    const tabs = mk(doc, 'div', 'tk-nm-seg tk-o-tabs');
-    tabs.setAttribute('role', 'group');
-    tabs.setAttribute('aria-label', say('parts'));
-    for (const key of parts) {
-      const count = PARTS[key].count(ways);
-      const run = () => openOrder(nowOf(view), button, key);
-      const tab = menuRow(doc, { key: `data-part-${key}`, label: say(key), run });
-      tab.classList.toggle('is-on', key === now);
-      tab.setAttribute('aria-pressed', String(key === now));
-      if (count > 0) {
-        tab.setAttribute('aria-label', say('counted', { name: say(key), count }));
-        tab.append(mk(doc, 'span', 'tk-nb-count', region().number(count)));
-      }
-      tabs.append(tab);
-    }
-    body.append(tabs);
-    PARTS[now].fill(view, body);
+    const { sort, group } = waysOf(ctx, model);
+    const { fields } = model;
+    const change = (fn) => void changeSort(view, fn);
+    body.append(
+      ...sortRules(ctx, { rules: sort, fields, change, none: say('none'), most: MOST_SORTS }),
+      // A board has its lanes in place of these.
+      ...(view.as
+        ? []
+        : [
+            menuHeading(ctx.doc, say('group')),
+            ...groupRules(ctx, { now: group, fields, set: (next) => void setGroup(view, next) }),
+          ]),
+    );
   };
-  openPanel(view, 'data-order', button, fill, { isFresh: part !== null });
+  openPanel(view, 'data-order', button, fill);
 }

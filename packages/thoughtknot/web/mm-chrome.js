@@ -13,7 +13,24 @@
     themeMode: 'auto',
     lightTheme: 'blue-white',
     darkTheme: 'midnight-slate',
+    lightFontSize: 13,
+    darkFontSize: 13,
+    lightFontWeight: 400,
+    darkFontWeight: 400,
+    lightHeadWeight: 700,
+    darkHeadWeight: 700,
+    lightSmallSize: 12,
+    darkSmallSize: 12,
+    lightSmallWeight: 600,
+    darkSmallWeight: 600,
     uiZoom: 1,
+  };
+
+  const TYPO_PRESETS = {
+    'crisp-day': { fontSize: 13, fontWeight: 400, headWeight: 700, smallSize: 12, smallWeight: 600 },
+    'anti-glare': { fontSize: 13, fontWeight: 450, headWeight: 700, smallSize: 12, smallWeight: 600 },
+    compact: { fontSize: 12, fontWeight: 400, headWeight: 700, smallSize: 11, smallWeight: 600 },
+    'large-read': { fontSize: 15, fontWeight: 400, headWeight: 700, smallSize: 13, smallWeight: 600 },
   };
 
   const prefs = Object.assign({}, DEFAULTS);
@@ -46,6 +63,16 @@
     else root.setAttribute('data-theme', prefs.themeMode);
 
     const s = root.style;
+    s.setProperty('--mm-font-size-light', prefs.lightFontSize + 'px');
+    s.setProperty('--mm-font-size-dark', prefs.darkFontSize + 'px');
+    s.setProperty('--mm-font-weight-light', String(prefs.lightFontWeight));
+    s.setProperty('--mm-font-weight-dark', String(prefs.darkFontWeight));
+    s.setProperty('--mm-head-weight-light', String(prefs.lightHeadWeight));
+    s.setProperty('--mm-head-weight-dark', String(prefs.darkHeadWeight));
+    s.setProperty('--mm-small-size-light', prefs.lightSmallSize + 'px');
+    s.setProperty('--mm-small-size-dark', prefs.darkSmallSize + 'px');
+    s.setProperty('--mm-small-weight-light', String(prefs.lightSmallWeight));
+    s.setProperty('--mm-small-weight-dark', String(prefs.darkSmallWeight));
 
     const z = Math.max(0.5, Math.min(1.5, Math.round(Number(prefs.uiZoom || 1) * 10) / 10));
     prefs.uiZoom = z;
@@ -60,14 +87,7 @@
   }
 
   // These have their base look in web/ui-access.js.
-  const BASE_LOOK = {
-    textSize: undefined,
-    corners: undefined,
-    letters: undefined,
-    signs: undefined,
-    words: undefined,
-    heads: undefined,
-  };
+  const BASE_LOOK = { textSize: undefined, corners: undefined, letters: undefined, signs: undefined };
 
   window.__TK_UI_PREFS__ = {
     getPrefs: () => Object.assign({}, prefs),
@@ -79,6 +99,17 @@
     },
     setZoom: (z) => {
       prefs.uiZoom = Math.max(0.5, Math.min(1.5, Math.round(Number(z || 1) * 10) / 10));
+      applyPrefs();
+    },
+    applyPreset: (presetId, side) => {
+      const cfg = TYPO_PRESETS[presetId];
+      if (!cfg) return;
+      const cap = (side || activeSide()) === 'dark' ? 'dark' : 'light';
+      prefs[cap + 'FontSize'] = cfg.fontSize;
+      prefs[cap + 'FontWeight'] = cfg.fontWeight;
+      prefs[cap + 'HeadWeight'] = cfg.headWeight;
+      prefs[cap + 'SmallSize'] = cfg.smallSize;
+      prefs[cap + 'SmallWeight'] = cfg.smallWeight;
       applyPrefs();
     },
     resetDefaults: () => {

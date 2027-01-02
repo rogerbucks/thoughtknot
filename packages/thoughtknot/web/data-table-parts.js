@@ -2,13 +2,13 @@
 
 import { announce, isNarrowed, nowOf, reload, rowWhenHere, waysOf } from './data-table-model.js';
 import { openColumn, openColumns, openNewColumn } from './data-table-column.js';
-import { clearFilter } from './data-table-filter.js';
-import { countOn, openOrder, orderKey } from './data-table-order.js';
+import { clearFilter, filterKey, openFilter } from './data-table-filter.js';
+import { openOrder, orderKey } from './data-table-order.js';
 import { aboutWords, allRowsButton, lookFor } from './data-table-find.js';
 import { startBox } from './data-table-edit.js';
 import { isNumber, lostRows, lostWords, nameColumn, sayDone, send } from './data-table-save.js';
 import { totalsFor } from './note-totals.js';
-import { barButton, icon, keepFocus, mk, showCount } from './note-screen-menus.js';
+import { barButton, icon, keepFocus, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
@@ -22,8 +22,12 @@ const say = wordsFor('dataParts', {
   sortedBy: '{name} {how}',
   nth: '{how}, {n} of {count}',
   inGroups: { one: 'in {count} group', other: 'in {count} groups' },
-  order: 'Sort and filter',
-  ordering: '{name}, {count} on',
+  order: 'Sort, group',
+  ordering: 'Sort, group: {count}',
+  sort: 'Sort',
+  sorting: 'Sort: {count}',
+  filter: 'Filter',
+  filtering: { one: 'Filter, {count} rule', other: 'Filter, {count} rules' },
   rows: { one: '{count} row', other: '{count} rows' },
   some: '{count} of {all} rows',
   hides: 'Added a row. The filter or the search hides it while it is empty.',
@@ -172,21 +176,28 @@ function aboutRows({ ctx, model }) {
 
 const countOf = ({ count, all }) => (count === all ? say('rows', { count: all }) : say('some', { count, all }));
 
-/** How many rows there are, the menu for their filter and order, and a new row. Its buttons keep their size and place. */
+/** A board and the like have lanes or bars of their own, so there is nothing to group. */
+const sortOnly = (count) => (count > 0 ? say('sorting', { count }) : say('sort'));
+
+/** How many rows there are, the filter, the order, and a new row. */
 export function drawBar(view) {
   const { ctx, model, bar, isFixed } = view;
   const { doc } = ctx;
   if (!model.fields) return void (bar.hidden = true);
   bar.hidden = false;
-  const on = countOn(view);
+  const { filter: filters, sort, group } = waysOf(ctx, model);
+  const rules = filters.rules.length;
+  const orders = sort.length + (group ? 1 : 0);
   const { count, all } = model;
-  drawOnce(view, bar, [on, count, all, model.fields.length > 0], () => {
+  drawOnce(view, bar, [rules, orders, count, all, model.fields.length > 0], () => {
     bar.append(mk(doc, 'span', 'tk-dt-count', countOf(model)));
     if (isFixed) return;
-    const order = { key: orderKey(view), label: say('order'), text: say('order'), iconName: 'options' };
-    const button = dialogButton(doc, 'data-order', { ...order, run: (el) => openOrder(view, el) });
-    showCount(doc, button, on, (name) => say('ordering', { name, count: on }));
-    bar.append(button);
+    const words = rules > 0 ? say('filtering', { count: rules }) : say('filter');
+    const filter = { key: filterKey(view), label: words, text: words, iconName: 'options' };
+    bar.append(dialogButton(doc, 'data-filter', { ...filter, run: (el) => openFilter(view, el) }));
+    const ordered = view.as ? sortOnly(sort.length) : orders > 0 ? say('ordering', { count: orders }) : say('order');
+    const order = { key: orderKey(view), label: ordered, text: ordered, iconName: 'group' };
+    bar.append(dialogButton(doc, 'data-order', { ...order, run: (el) => openOrder(view, el) }));
     // A board and the like has no columns to change or cells to type in.
     if (view.as) return;
     const all = { key: `data-columns-${model.id}|${view.nth}`, label: say('allColumns'), text: say('columns') };

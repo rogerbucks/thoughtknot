@@ -1,10 +1,10 @@
-// The line under the toolbar of the note screen: what the user has to know of, such as items that are
-// not loaded (#3346). How the items are sorted and filtered is in Options.
+// The line under the toolbar of the note screen: what is on, such as a filter or a sort, and how to turn it off (#3346).
 
 import { keepFocus } from './all-notes.js';
 import { canHoldItems, renderUnsaved } from './note-page.js';
 import { researchLine } from './note-research.js';
 import { dataLine } from './data-from.js';
+import { renderChips } from './note-rules-panel.js';
 import { goneLine } from './note-views-gone.js';
 import { linesAway } from './note-screen-lines-away.js';
 import { lostMarks } from './note-screen-highlights.js';
@@ -53,6 +53,7 @@ export function renderSubline(ctx, view) {
     ...[othersButton(ctx, activeNode, shown?.others)].filter(Boolean).map((one) => barButton(doc, one)),
     ...researchLine(ctx, activeNode),
     ...dataLine(ctx, activeNode),
+    ...renderChips(ctx, view),
     ...renderUnsaved(ctx),
     ...goneLine(ctx, activeNode),
     ...lostMarks(ctx, activeNode),

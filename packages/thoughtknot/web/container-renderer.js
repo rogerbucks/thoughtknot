@@ -18,7 +18,7 @@ import {
 import { foldLeaf } from './item-fold.js';
 import { sizeAll, sizeSlot } from './item-size.js';
 import { getLayout } from './layout-registry.js';
-import { asGroupHeading, canHoldItems, renderNotePage, rootLook } from './note-page.js';
+import { asGroupHeading, canHoldItems, renderNotePage } from './note-page.js';
 import { isGroup } from './note-screen-used.js';
 import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
 import { countInside, isOnlyRow } from './all-notes.js';
@@ -235,7 +235,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   const frame = mk(
     doc,
     'section',
-    `tk-container chrome-${chrome} nest-${nesting} layout-${layoutMode}${readOnly ? ' is-mirror' : ''}${depth === 0 ? rootLook(node) : ''}${collapsed ? ' is-folded' : ''}${group ? ' is-group' : ''}`,
+    `tk-container chrome-${chrome} nest-${nesting} layout-${layoutMode}${readOnly ? ' is-mirror' : ''}${depth === 0 ? ' is-root' : ''}${collapsed ? ' is-folded' : ''}${group ? ' is-group' : ''}`,
   );
   frame.dataset.nodeId = nodeId;
   frame.setAttribute('role', 'group');

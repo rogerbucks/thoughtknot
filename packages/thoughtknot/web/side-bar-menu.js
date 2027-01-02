@@ -83,7 +83,7 @@ export function dotsFor(ctx, of, { key, name }) {
       side.panels.open(PANEL, el);
     },
   });
-  Object.assign(dots.dataset, { panel: PANEL, each: '1', tkNoWords: '' });
+  Object.assign(dots.dataset, { panel: PANEL, each: '1' });
   return dots;
 }
 

@@ -3,7 +3,6 @@
 
 import { helpButton } from './app-help.js';
 import { openPalette } from './app-palette.js';
-import { drawWhatIsOn } from './note-options-on.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
 import { everythingButton } from './less-on-screen.js';
 import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
@@ -338,10 +337,9 @@ export function renderNoteScreen(ctx, screen, view) {
   keepFocus(doc, hostEl, () => {
     renderTopBar(ctx, screen, view);
     renderTabs(ctx);
-    screen.drawSubline = () => keepFocus(doc, hostEl, () => (renderSubline(ctx, view), drawWhatIsOn(ctx, view)));
+    screen.drawSubline = () => keepFocus(doc, hostEl, () => renderSubline(ctx, view));
     renderSubline(ctx, view);
     renderFloats(ctx, screen);
-    drawWhatIsOn(ctx, view);
     const drawLayouts = () => renderLayoutPanel(ctx, screen.body.layout, { ...view, run: screen.run });
     drawLayouts();
     renderLookSection(ctx, ui.lookHost, { eff: view.eff });

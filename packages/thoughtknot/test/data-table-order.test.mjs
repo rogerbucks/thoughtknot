@@ -15,8 +15,6 @@ const ROWS = [
 const order = async (fx, ...keys) => {
   if (!fx.isOpen('data-order')) await fx.tap(fx.bar('data-order-'));
   for (const key of keys) {
-    await fx.press(`data-part-${key.split('-')[0]}`);
-    await settle();
     await fx.press(key);
     await settle();
   }
@@ -45,7 +43,7 @@ test('a table is sorted by one column and then by another, and each can be turne
   await order(fx, 'sort-way-1');
   assert.deepEqual(fx.column('Plant'), ['Rose', 'Mint', 'Sage', 'Fern', 'Moss']);
   assert.match(fx.head('Price').getAttribute('aria-label'), /sorted down, 2 of 2/);
-  assert.match(fx.words(fx.bar('data-order-')), /Sort and filter 2/);
+  assert.match(fx.words(fx.bar('data-order-')), /: 2/);
   // From its heading, a column that is sorted by already turns round and the others stay.
   await fx.tap(fx.head('Price'));
   await fx.press('data-sort-0');

@@ -16,7 +16,6 @@ import { canTakeItems, describeNamesake, noteAround } from './note-screen-used.j
 import { recordStep } from './note-steps.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindDropAndPasteCapture, showUndoToast } from './uxin-capture-and-tabs.js';
-import { isMirroredTopicNode } from './stage2-slash-actions.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('notePage', {
@@ -73,9 +72,6 @@ export function summaryOf(node) {
   const inBlocks = lead && blocksOf(node).some((b) => String(b?.text || '').includes(lead.text));
   return inBlocks ? null : lead;
 }
-
-/** The classes of the open one. A note is a sheet of paper. A topic, and a list that is made from others, is not. */
-export const rootLook = (node) => ` is-root${node._virtual || isMirroredTopicNode(node) ? '' : ' is-sheet'}`;
 
 /** Draws the open note's own part. `view` carries what the tree was drawn with: edges, strokes, zone and callbacks. */
 export function renderNotePage(doc, node, frame, view) {

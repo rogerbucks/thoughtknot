@@ -1,5 +1,4 @@
 // Buttons, icons and pop-up panels for the note screen (#3352). On a phone the same panels open as sheets from the bottom.
-import { region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenMenus', {
@@ -365,16 +364,6 @@ export function panelButton(screen, doc, key, panel, props) {
   const b = barButton(doc, { key, menu: true, run: (el) => screen.panels.toggle(panel, el), ...props });
   b.dataset.panel = panel;
   return b;
-}
-
-/** A count on the corner of a button, which keeps its size. `label` makes its name from the one without a count. */
-export function showCount(doc, button, count, label) {
-  button.querySelector?.('.tk-nb-count')?.remove();
-  const name = (button.dataset.name ??= button.getAttribute('aria-label'));
-  const full = count > 0 ? label(name) : name;
-  button.setAttribute('aria-label', full);
-  button.title = full;
-  if (count > 0) button.append(mk(doc, 'span', 'tk-nb-count', region().number(count)));
 }
 
 /** Puts the focus on the first of these controls that is in the note and can be used, after that was drawn again. */

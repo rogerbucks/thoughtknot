@@ -22,9 +22,7 @@ const say = wordsFor('sideSize', {
 /** What is around the notes, such as the page of the browser app, hears how much room the bar takes. */
 function showWidth(ctx, width = ctx.side.width) {
   const { side, screen } = ctx;
-  // Until the user picks a width it is wider for larger text.
-  if (width === WIDTH.start) side.frame.style.removeProperty?.('--side-width');
-  else side.frame.style.setProperty?.('--side-width', `${width}px`);
+  side.frame.style.setProperty?.('--side-width', `${width}px`);
   side.edge.setAttribute('aria-valuenow', String(Math.round(width)));
   const isBeside = !isAway(ctx) && !isOver(ctx);
   screen?.host.onSide?.(isBeside ? side.bar.offsetWidth + side.edge.offsetWidth : 0);
