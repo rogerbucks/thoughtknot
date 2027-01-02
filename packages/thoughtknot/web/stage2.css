@@ -125,7 +125,7 @@
       padding-inline-start: 10px;
       border-inline-start: 4px solid var(--tk-brand);
       font-size: calc(1.35em * var(--look-head-size, 1));
-      font-weight: 700;
+      font-weight: var(--tk-heads-bold, 700);
     }
   }
 }

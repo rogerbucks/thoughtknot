@@ -314,9 +314,4 @@
   .tk-ink-numbers input {
     width: 100%;
   }
-
-  .tk-note-screen.has-ink-full .tk-undo-toast {
-    top: 64px;
-    bottom: auto;
-  }
 }

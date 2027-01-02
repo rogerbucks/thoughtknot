@@ -523,3 +523,15 @@ test('the number of a place is a small whole number, of a saved view', (t) => {
     assert.throws(() => fx.make('app:pointer', { v: 1, to: 'jobs', of: 'first', ...more }, at), { code: 'schema' });
   assert.throws(() => fx.make('app:pointer', { v: 1, to: 'jobs', of: null, n: 1 }, at), { code: 'schema' });
 });
+
+test('a view that changed since it was seen is not removed', async (t) => {
+  const fx = start(t);
+  const { view } = withViews(fx);
+  updateViewOverride(fx.studioDb, view.id, view.rev, { name: 'Zebra again' }, ME);
+  const remove = (rev) => fx.inWindow(`/view-overrides/${view.id}`, { method: 'DELETE', body: { expected_rev: rev } });
+  const late = await remove(view.rev);
+  assert.equal(late.structuredContent.status, 409);
+  assert.equal(fx.live('app:view').length, 1);
+  await remove(fx.live('app:view')[0].rev);
+  assert.equal(fx.live('app:view').length, 0);
+});
