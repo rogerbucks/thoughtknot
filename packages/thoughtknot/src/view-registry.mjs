@@ -30,7 +30,16 @@ export const BUILTIN_VIEWS = Object.freeze([
     researchScoped: false,
     publishable: true,
     supportsNotes: true,
-    stores: Object.freeze(['goals', 'outcomes', 'strategic_goals', 'now', 'risks', 'issues', 'situations']),
+    stores: Object.freeze([
+      'goals',
+      'outcomes',
+      'objectives',
+      'strategic_goals',
+      'now',
+      'risks',
+      'issues',
+      'situations',
+    ]),
     group: 'workspace',
   }),
   Object.freeze({
