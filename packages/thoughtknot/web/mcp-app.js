@@ -901,8 +901,14 @@
           onToggleDependency: async (rawObj, depId) => {
             try {
               const clean = objShelf.stripObjectiveDisplayFields(rawObj);
-              const cur = objShelf.normalizeDeps(clean.depends_on);
-              const next = cur.includes(depId) ? cur.filter((x) => x !== depId) : [...cur, depId];
+              const depStores = {
+                outcomes: getStoreList('outcomes'),
+                strategicGoals: getStoreList('strategic_goals'),
+                goals: goalsList,
+                schedule: getStoreList('schedule'),
+                objectives: getStoreList('objectives'),
+              };
+              const next = objShelf.toggleObjectiveDependency(clean, depId, depStores);
               const revNum = Number(clean.rev ?? clean.current_version ?? 0);
               const etag = clean.etag || (revNum > 0 ? `rev:${revNum}` : undefined);
               const res = await callTool('thoughtknot_app_save', {
@@ -916,9 +922,17 @@
           },
           onPromoteObjective: async (rawObj) => {
             try {
+              const depStores = {
+                outcomes: getStoreList('outcomes'),
+                strategicGoals: getStoreList('strategic_goals'),
+                goals: goalsList,
+                schedule: getStoreList('schedule'),
+                objectives: getStoreList('objectives'),
+              };
               const { outcomeRecord, updatedObjective, alreadyExists } = objShelf.buildPromotedOutcome(rawObj, {
                 activeTopic: state.activeTopic,
-                existingOutcomes: getStoreList('outcomes'),
+                existingOutcomes: depStores.outcomes,
+                stores: depStores,
               });
               if (!alreadyExists) {
                 const outRes = await callTool('thoughtknot_app_save', {

@@ -10,6 +10,7 @@ import {
   derivePromotedOutcomeId,
   normalizeObjectiveDeps,
   stripObjectiveDisplayFields,
+  toggleObjectiveDependency,
 } from './objectives-logic.js';
 import { windowButton } from './window-parts.js';
 import { wordsFor } from './words.js';
@@ -59,6 +60,7 @@ export {
   derivePromotedOutcomeId,
   normalizeObjectiveDeps as normalizeDeps,
   stripObjectiveDisplayFields,
+  toggleObjectiveDependency,
 };
 
 function buildPrerequisitePicker(doc, item, candidates, onToggleDependency) {

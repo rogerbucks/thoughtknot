@@ -1640,6 +1640,23 @@ test('Strategy Horizon Objectives shelf picks prerequisites, promotes idempotent
   assert.match(collectText(stage), /Horizon Objectives/);
   assert.match(collectText(stage), /Post-Milestone Break/);
 
+  // Picker test: unpicking a prerequisite that was stored as mission code `'M1'` removes `'M1'` cleanly (no ghost token),
+  // and picking it again links canonical ID `'m-1'`.
+  failObjectiveSaveOnce = false;
+  const findPickerBtn = () =>
+    stage.querySelectorAll('button').find((b) => collectText(b).includes('M1 · Primary Milestone'));
+  const unpickBtn = findPickerBtn();
+  assert.ok(unpickBtn, 'Expected M1 prerequisite toggle button in Horizon shelf');
+  await unpickBtn.onclick();
+  await rest();
+  assert.deepEqual([...objectives[0].depends_on], [], 'Unpicking code-based prerequisite must empty depends_on');
+  const repickBtn = findPickerBtn();
+  assert.ok(repickBtn, 'Expected M1 prerequisite toggle button after unpicking');
+  await repickBtn.onclick();
+  await rest();
+  assert.deepEqual([...objectives[0].depends_on], ['m-1'], 'Re-picking prerequisite stores canonical record ID');
+  failObjectiveSaveOnce = true;
+
   // 1st click on Promote: outcome saves, objective save fails once -> surfaces error in status, outcome created once.
   const findPromoteBtn = () =>
     stage.querySelectorAll('button').find((b) => collectText(b).includes('Promote to Mission'));

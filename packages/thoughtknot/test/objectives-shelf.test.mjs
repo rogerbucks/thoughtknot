@@ -144,6 +144,42 @@ test('computeObjectivesRollup matches IDs, mission codes, and titles without clu
   assert.equal(brk2.unlocked, true);
   assert.equal(brk2.met_prereqs, 3);
   assert.equal(brk2.total_prereqs, 3);
+
+  // Chained objectives & collision safety:
+  // 1) Promoted objective A sharing a title with its new `outcomes` mission is NOT ambiguous, and objective B waits until A's mission is done.
+  const promotedA = {
+    id: 'obj-phase-1',
+    title: 'Shared Launch Title',
+    status: 'promoted',
+    promoted_outcome_id: 'outcome-phase-1',
+  };
+  const activeMissionA = { id: 'outcome-phase-1', title: 'Shared Launch Title', status: 'active' };
+  const chainedB = {
+    id: 'obj-phase-2',
+    title: 'Follow-up Retreat',
+    status: 'waiting',
+    depends_on: ['Shared Launch Title'],
+  };
+  const chainWaiting = computeObjectivesRollup({
+    objectives: [promotedA, chainedB],
+    outcomes: [activeMissionA],
+  });
+  assert.equal(chainWaiting.items.find((o) => o.id === 'obj-phase-2').stage, 'waiting');
+  const chainReady = computeObjectivesRollup({
+    objectives: [promotedA, chainedB],
+    outcomes: [{ ...activeMissionA, status: 'done' }],
+  });
+  assert.equal(chainReady.items.find((o) => o.id === 'obj-phase-2').stage, 'ready');
+
+  // 2) Promotion resolves code/title tokens to canonical IDs and avoids colliding with an unrelated outcome of the same slug.
+  const unrelated = [{ id: 'outcome-break', title: 'Unrelated Existing Outcome', status: 'active' }];
+  const promo = buildObjectivePromotion(objectives[0], {
+    existingOutcomes: unrelated,
+    stores: { outcomes: [...completedOutcomes, ...unrelated] },
+  });
+  assert.equal(promo.alreadyExists, false);
+  assert.notEqual(promo.outcomeRecord.id, 'outcome-break', 'Must not hijack an unrelated existing outcome');
+  assert.deepEqual(promo.outcomeRecord.depends_on, ['m-1', 'm-2', 'm-3']);
 });
 
 test('renderObjectivesShelf + collectStudioSnapshot persists clean stored records without display fields on promotion', async () => {

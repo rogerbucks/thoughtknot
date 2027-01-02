@@ -9,4 +9,5 @@ export {
   evaluateObjectiveReadiness,
   normalizeObjectiveDeps,
   stripObjectiveDisplayFields,
+  toggleObjectiveDependency,
 } from '../web/objectives-logic.js';
