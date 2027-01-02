@@ -122,3 +122,26 @@ test('a setting and a button pressed right after it are both kept, and a run com
   assert.deepEqual(held.get('kev').applicability.keywords, ['frost']);
   assert.equal(held.get('kev').enabled, true);
 });
+
+test('what is typed for a new watcher is still there after going away, until it is added', async (t) => {
+  const { fx, ctx, held, press } = await open(t);
+  const type = (key, value) => {
+    const box = fx.byKey(`watcher-${key}`);
+    box.value = value;
+    box.oninput();
+  };
+  await press('watcher-new-custom-https-feed');
+  type('name', 'Frost');
+  for (const url of ['https://w', 'https://weather.example.org/f.xml']) type('url', url);
+  ctx.screen.panels.close();
+  await press('screen-watchers');
+  assert.match(fx.words(fx.byKey('watcher-new-custom-https-feed')), /Not added yet/);
+  await press('watcher-new-custom-https-feed');
+  assert.equal(fx.byKey('watcher-name').value, 'Frost');
+  await press('watcher-add');
+  const [made] = held.values();
+  assert.equal(made.name, 'Frost');
+  assert.deepEqual(made.source.allowed_hosts, ['weather.example.org'], 'and not each half of the address');
+  await press('watcher-back');
+  assert.doesNotMatch(fx.words(fx.byKey('watcher-new-custom-https-feed')), /Not added yet/);
+});

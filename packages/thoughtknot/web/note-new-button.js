@@ -43,6 +43,12 @@ export function newNotePlace(ctx) {
 const isOnBoard = (el) =>
   Boolean(el?.closest('.tk-lane')?.closest('.layout-body-board')) && !el.closest('.tk-embed-box');
 
+/** What a new one is before it is there: a note, or in a list of records the kind that it will be. */
+function blankIn(ctx) {
+  const live = liveToAdd(ctx.local, { into: newNotePlace(ctx)?.id });
+  return live ? { ...BLANK, role: 'element', properties_json: { _legacy_collection: readLive(live).kinds[0] } } : BLANK;
+}
+
 /** The lane of this board that a new note goes in: the one of the selected item, or else the one that was pressed. */
 function laneIn(ctx, note) {
   const { local, ui } = ctx;
@@ -55,7 +61,7 @@ function laneIn(ctx, note) {
   if (!key) return null;
   const group = groupsIn(ctx, note)?.find((one) => one.key === key);
   // A lane that an item can't be dragged to can't get a new one either.
-  return group && setLane(ctx, note, group, BLANK)?.run ? group : null;
+  return group && setLane(ctx, note, group, blankIn(ctx))?.run ? group : null;
 }
 
 /** The note whose lanes a new note can go in: the open one, where that shows the items of this one. */

@@ -2,7 +2,15 @@
 // Pure deterministic work-back graph & readiness classifier (zero external deps, zero Node built-ins).
 // Safe for both Node ESM imports and direct browser/MCP App HTML inlining.
 
-export const WB_MET = new Set(['done', 'complete', 'completed', 'closed', 'resolved', 'shipped', 'archived']);
+/** The words for what was reached. It is done, and a score counts all of it. */
+export const WB_REACHED = new Set([
+  ...['done', 'complete', 'completed', 'closed', 'resolved', 'shipped', 'achieved', 'met'],
+]);
+/** The words for what asks for nothing any more: what was reached, and what was decided, answered or let go. The one list of them. */
+export const WB_MET = new Set([
+  ...WB_REACHED,
+  ...['archived', 'decided', 'accepted', 'superseded', 'rejected', 'answered', 'dismissed', 'cancelled', 'canceled'],
+]);
 export const WB_BLOCKED = new Set(['blocked', 'at_risk', 'slipped', 'waiting', 'gated', 'on_hold']);
 export const WB_UNKNOWN = new Set(['unknown', 'undecided', 'tbd', 'unconfirmed']);
 export const WB_GOAL_STORES = ['goals', 'strategic_goals', 'outcomes'];
@@ -258,13 +266,12 @@ export function traceGoalChain(goal, graph, deadline) {
       const pn = graph.nodesById.get(pid);
       const dur = pn?.durationDays || 1;
       let changed = false;
-      if (pStart && (!lf.has(pid) || pStart < lf.get(pid))) {
-        lf.set(pid, pStart);
-        ls.set(pid, wbAddDays(pStart, -dur));
-        changed = true;
-      } else if (!pStart && pn?.due && !lf.has(pid)) {
-        lf.set(pid, pn.due);
-        ls.set(pid, wbAddDays(pn.due, -dur));
+      // It has to be ready for what comes after it, and on its own day where that is earlier. What is done has no day left.
+      const own = pn && !WB_MET.has(pn.status) ? pn.due : '';
+      const finish = pStart && own ? (own < pStart ? own : pStart) : pStart || pn?.due || '';
+      if (finish && (!lf.has(pid) || finish < lf.get(pid))) {
+        lf.set(pid, finish);
+        ls.set(pid, wbAddDays(finish, -dur));
         changed = true;
       }
       if (changed) {

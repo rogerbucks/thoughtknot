@@ -7,9 +7,8 @@
 //
 // What has no score counts for nothing, rather than for zero, and is named.
 
+import { WB_REACHED, wbKey } from './workback-graph.js';
 import { SCORED, kindWithFacts, objectOf, recordLinks } from './record-facts.js';
-
-const DONE = new Set(['done', 'closed', 'complete', 'completed', 'achieved', 'met']);
 
 const AMOUNT = /^\s*(>=|<=|≥|≤|>|<)?\s*([^\d\s.,+-]{0,3})\s*([+-]?\d[\d,]*(?:\.\d+)?)\s*(\D{0,20})$/;
 
@@ -60,9 +59,9 @@ function ofGoal(record) {
 }
 
 /** What is higher up first. A link or a place between two of them says that the lower one is part of the higher one. */
-const RANK = { strategic_goals: 0, outcomes: 1, goals: 2, outcome_specs: 3 };
+export const RANK = { strategic_goals: 0, outcomes: 1, goals: 2, outcome_specs: 3 };
 /** The links that a user makes between two items. Another kind says something else, such as what has to be done first. */
-const TIES = ['link', 'links_to', 'relates_to', 'supports', 'part_of'];
+export const TIES = ['link', 'links_to', 'relates_to', 'supports', 'part_of'];
 
 /** What is part of what, as pairs of ids: what records say themselves, and then the links and places that the user made. */
 function pairsIn(local, records) {
@@ -107,7 +106,7 @@ export function scoresIn(local) {
     const way = new Set(above).add(id);
     // Two that are part of each other would never end.
     const parts = [...(partsOf.get(id) ?? [])].filter((one) => !way.has(one));
-    const isDone = DONE.has(String(record.status ?? '').toLowerCase());
+    const isDone = WB_REACHED.has(wbKey(record.status));
     let score = null;
     if (kind === 'outcome_specs') score = ofTarget(record);
     else if (isDone) score = { value: 100, how: 'done' };

@@ -14,7 +14,7 @@ import { groupOf, groupedBy, groupsIn, optionsOf, saveOptions } from './note-opt
 import { CHECKED, NAME } from './note-rules.js';
 import { dropInBox } from './note-boxes.js';
 import { dropInTree, treeUnder } from './note-tree.js';
-import { isFact } from './record-facts.js';
+import { canKeep, isFact } from './record-facts.js';
 import { extractNodeTags } from './tags-ui.js';
 import { wordsFor } from './words.js';
 
@@ -28,6 +28,7 @@ const say = wordsFor('noteGroupDrop', {
   byPart: 'This goes by a part of {name}',
   notOneValue: '"{name}" is not one value',
   noDate: 'It has no date yet',
+  noFact: 'This kind of record has no {name}',
   add: 'Add #{tag}',
   takeOff: 'Take off #{old}',
   takeOffHere: 'Take off #{old} where it is',
@@ -96,6 +97,7 @@ function whyNot({ field, part }, group, nodes) {
   if (isFact(field) && field.isFixed) return say('fixed', { name: field.name });
   if (formulaOf(field)) return say('workedOut', { name: field.name });
   if (nodes.some((node) => !canHaveFields(node))) return say('noFields');
+  if (nodes.some((node) => !canKeep(node, field))) return say('noFact', { name: field.name });
   if (nodes.some((node) => hasFormula(node, field))) return say('workedOutHere', { name: field.name });
   if (group.key === '') return null;
   if (part && part !== 'month') return say('byPart', { name: field.name });

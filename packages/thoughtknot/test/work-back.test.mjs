@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { draftsIn } from '../web/note-draft-goals.js';
 import { openWorkBack } from '../web/note-work-back.js';
+import { screenViews } from '../web/app-screens.js';
+import { scoresIn } from '../web/record-scores.js';
 import { openGoals, workBack } from '../web/work-back.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
@@ -178,4 +180,38 @@ test('another date is tried while it is typed, in the same box', async (t) => {
   const after = fx.panel('work-back');
   box.onchange();
   assert.equal(fx.panel('work-back'), after, 'nothing is drawn twice');
+});
+
+test('what is due before its goal needs it has to start for its own day', () => {
+  const goal = record('goals', 'beds', { title: 'Beds', target_date: '2027-02-10', status: 'open' });
+  const spade = (content) => record('now', 'spade', { title: 'Spade', goal_ids: ['beds'], status: 'open', ...content });
+  const start = (content) =>
+    workBack({ nodes: [goal, spade(content)], edges: [] }, ['beds'], { today: '2027-01-02' }).nodes.find(
+      (one) => one.id === 'spade',
+    ).latestStart;
+  const worked = start({});
+  assert.ok(worked > '2027-02-01');
+  assert.equal(start({ due: '2027-01-20' }), '2027-01-19');
+  assert.equal(start({ due: '2027-06-01' }), worked, 'a later day of its own does not help the goal');
+});
+
+test('a step that clears the way makes no loop', () => {
+  const nodes = [
+    record('goals', 'beds', { title: 'Beds', target_date: '2027-02-10', status: 'open' }),
+    record('now', 'dig', { title: 'Dig', goal_ids: ['beds'], status: 'blocked' }),
+    record('now', 'clear', { title: 'Clear', goal_ids: ['beds'], status: 'open', source: 'workback_proposal' }),
+  ];
+  const edges = [
+    { from_id: 'clear', to_id: 'dig', kind: 'derived_from' },
+    { from_id: 'dig', to_id: 'clear', kind: 'depends_on' },
+  ];
+  assert.deepEqual(workBack({ nodes, edges }, ['beds'], { today: '2027-01-02' }).cycles, []);
+});
+
+test('the same words say that something is finished everywhere', () => {
+  const over = screenViews('*screen:dashboard', 'first')[1].look.filter.rules.map((rule) => rule.value);
+  for (const word of ['completed', 'shipped', 'decided', 'done', 'archived']) assert.ok(over.includes(word), word);
+  const is = (status) => scoresIn({ nodes: [record('goals', 'g', { status, progress: 10 })] }).get('g').value;
+  assert.deepEqual(['shipped', 'Completed', 'archived', 'open'].map(is), [100, 100, 10, 10]);
+  assert.deepEqual(openGoals({ nodes: [record('goals', 'g', { status: 'cancelled' })] }), []);
 });

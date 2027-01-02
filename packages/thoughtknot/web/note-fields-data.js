@@ -113,7 +113,8 @@ export function fieldsFor(ctx, nodes) {
   const has = (node, f) =>
     blanksOf(ctx, node.id).has(f.id) ||
     (formulaOf(f) ? isOnNote(node, f) : Boolean(waitingFormula(node, f)) || !isEmptyValue(storedOf(node, f)));
-  const here = ctx.local.fields.filter((f) => nodes.some((node) => has(node, f)));
+  // A day that stands for the date of each kind is that date again, so it is only there where it was chosen.
+  const here = ctx.local.fields.filter((f) => !f.isBoth && nodes.some((node) => has(node, f)));
   const linked = new Map();
   for (const f of here.filter((one) => one.kind === 'duration')) {
     for (const [i, id] of [f.settings.start, f.settings.end].entries()) if (id) linked.set(id, [f, i]);

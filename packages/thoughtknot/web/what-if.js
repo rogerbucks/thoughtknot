@@ -32,8 +32,30 @@ function fieldFor(fields, name, fits) {
   }
 }
 
+/** Runs one of these at a time. A second press while it is being made would make a second one. */
+export async function onceAtATime({ local }, key, job) {
+  const running = (local.toolsRunning ??= new Set());
+  if (running.has(key)) return undefined;
+  running.add(key);
+  try {
+    return await job();
+  } finally {
+    running.delete(key);
+  }
+}
+
+/** Gives a test for whether the user is still where they pressed. Who has gone on is not taken away from there. */
+export function stillAt(ctx) {
+  const [base, open] = [ctx.coreBase(), ctx.local.activeContainerId];
+  return () => ctx.coreBase() === base && ctx.local.activeContainerId === open;
+}
+
+export const addWhatIf = (ctx) => onceAtATime(ctx, 'whatIf', () => makeWhatIf(ctx));
+
 /** Makes the table in the open note, or beside the notes where that one can't hold it, and opens it. One step of Undo. */
-export async function addWhatIf(ctx) {
+async function makeWhatIf(ctx) {
+  const isHere = stillAt(ctx);
+  const base = ctx.coreBase();
   const { doc, hostEl, local } = ctx;
   const own = ownFields(local.fields);
   const isNumber = (field) => field.kind === 'number' && !formulaOf(field);
@@ -57,14 +79,14 @@ export async function addWhatIf(ctx) {
     ],
     tags: local.focusFilter?.tags ?? [],
   };
-  const { table, fields } = await ctx.api(`${ctx.coreBase()}/tables`, { method: 'POST', body });
+  const { table, fields } = await ctx.api(`${base}/tables`, { method: 'POST', body });
   const [now, then, times] = fields.map((field) => `[${field.name}]`);
   const formula = storedFormula(`=(${then} - ${now}) * ${times}`, fields);
   const { name, had } = fieldFor(own, say('difference'), (field) => formulaOf(field) === formula);
   const sum =
     had ??
     (
-      await ctx.api(`${ctx.coreBase()}/fields`, {
+      await ctx.api(`${base}/fields`, {
         method: 'POST',
         body: { name, kind: 'number', settings: { formula } },
       })
@@ -73,7 +95,7 @@ export async function addWhatIf(ctx) {
   const look = { columns: [...fields, sum].map(({ id }) => id), totals: { [sum.id]: 'sum' } };
   await saveOptions(ctx, table.id, () => look, { at: null });
   await ctx.loadStage();
-  ctx.openNote(table.id);
+  if (isHere()) ctx.openNote(table.id);
   const onUndo = undoThis(ctx);
   showUndoToast({ doc, hostEl, message: say('made', { title: table.title }), onUndo, durationMs: SHOWN_MS });
 }

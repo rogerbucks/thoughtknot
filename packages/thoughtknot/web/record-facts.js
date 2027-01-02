@@ -86,6 +86,7 @@ const LABELS = {
   flex_lever: 'What Can Give',
   need: 'Must or Wish',
   score: 'Score',
+  when: 'Due or Target Date',
   target: 'Target',
   category: 'Category',
   channel: 'Channel',
@@ -105,6 +106,11 @@ const FACT = '*fact:';
 const KIND = `${FACT}kind`;
 /** How far a record is. It is worked out in record-scores.js, and never typed. */
 export const SCORE = `${FACT}score`;
+/**
+ * The one day that a record has to be ready by. Work has a due date and a goal a target date, so a list of both can be sorted by
+ * this, and a calendar can show both. It is kept as the date that the record has, and is no fact of its own.
+ */
+export const WHEN = `${FACT}when`;
 /** The kinds that have a score. */
 export const SCORED = Object.freeze(['strategic_goals', 'outcomes', 'outcome_specs', 'goals']);
 /** Whether a field, or the id of one, is a fact of records. The user has not made it, so it has no name or kind to change. */
@@ -162,11 +168,27 @@ export function factsIn(node) {
         : [],
     ),
   ]);
+  const own = facts[`${FACT}${dateOf(kind)}`];
+  if (own !== undefined) facts[WHEN] = own;
   read.set(node, facts);
   return facts;
 }
 
+const dateOf = (kind) => ['due', 'target_date'].find((key) => FACTS_OF[kind]?.[key] === 'date') ?? null;
+/** What a field of records is called in a record of this kind, as its name there. Null where such a record has none. */
+function keyIn(kind, id) {
+  if (!kind || !isFact(id)) return null;
+  const key = id === WHEN ? dateOf(kind) : keyOf(id);
+  const how = key && Object.hasOwn(FACTS_OF[kind], key) ? FACTS_OF[kind][key] : null;
+  return how && (id === WHEN || idOf(key, how) === id) ? key : null;
+}
+/** Whether an item can have a value in this field. A field of the user can be put on any note, and a fact only on its own kinds. */
+export const canKeep = (node, field) =>
+  !isFact(field) || keyIn(kindWithFacts(node), String(field?.id ?? field)) !== null;
+
 const asField = (field, choices) => ({ ...field, choices, settings: {}, isFact: true, rev: 0 });
+
+const whenField = () => ({ ...asField({ id: WHEN, key: WHEN, name: fieldName(LABELS.when), kind: 'date' }, []), isBoth: true }); // prettier-ignore
 
 /** The fields for the facts of these kinds. What a record says that is no usual choice, such as an older word, is one too. */
 export function factFields(kinds, nodes = []) {
@@ -199,6 +221,8 @@ export function factFields(kinds, nodes = []) {
       values.map((value) => ({ id: value, name: String(choiceName(value)) })),
     ),
   );
+  // In a list with both, and not beside the only date that there is.
+  if (new Set(kinds.map(dateOf).filter(Boolean)).size > 1) all.push(whenField());
   if (kinds.some((kind) => SCORED.includes(kind)))
     all.unshift({
       ...asField({ id: SCORE, key: SCORE, name: fieldName(LABELS.score), kind: 'percent' }, []),
@@ -216,16 +240,17 @@ export function factFields(kinds, nodes = []) {
 export function fieldWith({ fields }, id, { node = null, kinds = [kindWithFacts(node)].filter(Boolean) } = {}) {
   const here = (fields ?? []).find((field) => field.id === id);
   if (here || !isFact(id) || kinds.length === 0) return here;
+  if (id === WHEN) return whenField();
   return factFields(kinds, node ? [node] : []).find((field) => field.id === id);
 }
 
 /** What to keep in a record for a fact that was set, as `[name, value]`. Null where a record of this kind has none such. */
 export function factToKeep(node, id, raw) {
   const kind = kindWithFacts(node);
-  const key = isFact(id) ? keyOf(id) : '';
-  const how = kind && Object.hasOwn(FACTS_OF[kind], key) ? FACTS_OF[kind][key] : null;
-  if (!how || idOf(key, how) !== id) return null;
-  const [field] = factFields([kind], [node]).filter((one) => one.id === id);
+  const key = keyIn(kind, id);
+  if (!key) return null;
+  const own = idOf(key, FACTS_OF[kind][key]);
+  const field = factFields([kind], [node]).find((one) => one.id === own);
   const { fits, empty, value } = readValue(field, raw);
   if (!fits) return { key, field, value, isWrong: true };
   const was = factsOfRecord(objectOf(node.content_json))[key];
