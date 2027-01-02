@@ -10,6 +10,8 @@
 //                                              serious finding or when there is no review to read
 //        node scripts/review-gate.mjs quota    execution log path in $EXECUTION_FILE (or JSON on stdin); prints true
 //                                              when Claude failed due to plan/rate quota (never on auth errors)
+//        node scripts/review-gate.mjs ci-wait  waits for ci.yml on $REPO/$HEAD to pass (60s grace on cancellation)
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -21,7 +23,7 @@ export const RISKY = {
 
 const matches = (path, entry) => (/[/*]$/.test(entry) ? path.startsWith(entry.replace(/\*$/, '')) : path === entry);
 
-/** Words alone never wait: claude-review.yml does not run for a pull request that changes only Markdown. */
+/** Automatic path-based gating ignores Markdown-only changes; adding the `claude-review` label still runs claude-review.yml. */
 export function isRisky(paths) {
   const entries = Object.values(RISKY).flat();
   return paths.some((path) => !path.endsWith('.md') && entries.some((entry) => matches(path, entry)));
@@ -94,7 +96,163 @@ export function readVerdict(raw) {
   return { ok: serious === 0, missing: false, summary, annotations };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+export const REQUIRED_CI_JOBS = ['lint', 'test', 'code-scan', 'public-readiness'];
+
+/** Picks the newest `ci.yml` workflow run for `HEAD` (never falling back past a newest cancelled run). */
+export function selectNewestCiRun(runsData) {
+  const runs = [...(runsData?.workflow_runs ?? [])].sort((a, b) => Number(b?.id ?? 0) - Number(a?.id ?? 0));
+  return runs[0] ?? null;
+}
+
+/**
+ * Evaluates a `ci.yml` workflow run and its jobs for `ci-wait`.
+ * Any non-cancelled failure fails immediately; cancelled runs or cancelled required jobs enter the 60s grace window.
+ */
+export function evaluateCiWaitRun(run, jobsData, head = '') {
+  if (!run) return { state: 'pending', runId: null };
+  const headShort = String(head || run.head_sha || '').slice(0, 12);
+  if (run.status === 'completed' && run.conclusion === 'cancelled') {
+    return {
+      state: 'cancelled',
+      runId: run.id,
+      title: 'Deterministic CI cancelled',
+      message: `CI run ${run.id} on ${headShort} was cancelled with no replacement run.`,
+    };
+  }
+  if (!jobsData) return { state: 'transient', runId: run.id };
+
+  const latest = new Map();
+  for (const job of jobsData.jobs ?? []) {
+    const name = job?.name;
+    if (!REQUIRED_CI_JOBS.includes(name)) continue;
+    const prev = latest.get(name);
+    if (!prev || Number(job?.id ?? 0) > Number(prev?.id ?? 0)) latest.set(name, job);
+  }
+
+  const failed = REQUIRED_CI_JOBS.filter((name) => {
+    const job = latest.get(name);
+    return job?.status === 'completed' && job?.conclusion !== 'success' && job?.conclusion !== 'cancelled';
+  });
+  if (failed.length > 0) {
+    const details = failed.map((name) => `${name}=${latest.get(name)?.conclusion}`).join(', ');
+    return {
+      state: 'fail',
+      runId: run.id,
+      title: 'Deterministic CI failed',
+      message: `Fix ${details} before spending Claude review turns.`,
+    };
+  }
+
+  const cancelledJobs = REQUIRED_CI_JOBS.filter((name) => {
+    const job = latest.get(name);
+    return job?.status === 'completed' && job?.conclusion === 'cancelled';
+  });
+  if (cancelledJobs.length > 0) {
+    return {
+      state: 'cancelled',
+      runId: run.id,
+      title: 'Deterministic CI cancelled',
+      message: `CI run ${run.id} on ${headShort} had cancelled job(s) (${cancelledJobs.join(', ')}) with no replacement run.`,
+    };
+  }
+
+  if (run.status === 'completed') {
+    const allPassed = REQUIRED_CI_JOBS.every((name) => {
+      const job = latest.get(name);
+      return job?.status === 'completed' && job?.conclusion === 'success';
+    });
+    if (allPassed) {
+      return {
+        state: 'pass',
+        runId: run.id,
+        message: `Deterministic CI passed on ${headShort} (run ${run.id}): ${REQUIRED_CI_JOBS.join(', ')}`,
+      };
+    }
+    const missing = REQUIRED_CI_JOBS.map((name) => `${name}:${latest.get(name)?.conclusion ?? 'missing'}`).join(', ');
+    return {
+      state: 'fail',
+      runId: run.id,
+      title: 'Deterministic CI incomplete',
+      message: `CI run ${run.id} finished without passing jobs (${missing}).`,
+    };
+  }
+
+  return { state: 'pending', runId: run.id };
+}
+
+function defaultGhJson(endpoint, log = console.log) {
+  try {
+    const out = execFileSync('gh', ['api', endpoint], {
+      encoding: 'utf8',
+      timeout: 30_000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return JSON.parse(out);
+  } catch (err) {
+    log(`Transient GitHub API read error on ${endpoint}: ${err.message}`);
+    return null;
+  }
+}
+
+/** Polls `ci.yml` for `head` until all required jobs pass, fail, or exceed the cancellation/overall timeout. */
+export async function waitForDeterministicCi({
+  repo,
+  head,
+  ghJson = defaultGhJson,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now = () => Date.now(),
+  timeoutMs = 1_800_000,
+  cancelledGraceMs = 60_000,
+  pollMs = 15_000,
+  log = console.log,
+}) {
+  const deadline = now() + timeoutMs;
+  const headShort = String(head ?? '').slice(0, 12);
+  let cancelledGraceUntil = null;
+
+  while (true) {
+    const runsData = await ghJson(
+      `repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=20`,
+      log,
+    );
+    if (runsData) {
+      const chosen = selectNewestCiRun(runsData);
+      if (chosen) {
+        const jobsData =
+          chosen.status === 'completed' && chosen.conclusion === 'cancelled'
+            ? null
+            : await ghJson(`repos/${repo}/actions/runs/${chosen.id}/jobs?per_page=100`, log);
+        const verdict = evaluateCiWaitRun(chosen, jobsData, head);
+        if (verdict.state === 'pass') {
+          log(verdict.message);
+          return { ok: true, state: 'pass', runId: verdict.runId, message: verdict.message };
+        }
+        if (verdict.state === 'fail') {
+          log(`::error title=${verdict.title}::${verdict.message}`);
+          return { ok: false, state: 'fail', runId: verdict.runId, message: verdict.message };
+        }
+        if (verdict.state === 'cancelled') {
+          if (cancelledGraceUntil === null) cancelledGraceUntil = now() + cancelledGraceMs;
+          else if (now() >= cancelledGraceUntil) {
+            log(`::error title=${verdict.title}::${verdict.message}`);
+            return { ok: false, state: 'cancelled', runId: verdict.runId, message: verdict.message };
+          }
+        } else if (verdict.state === 'pending') {
+          cancelledGraceUntil = null;
+        }
+      }
+    }
+
+    if (now() >= deadline) {
+      const message = `Timed out waiting for deterministic CI workflow on ${headShort}.`;
+      log(`::error title=CI wait timed out::${message}`);
+      return { ok: false, state: 'timeout', message };
+    }
+    await sleep(pollMs);
+  }
+}
+
+async function runCli() {
   const command = process.argv[2];
   if (command === 'scope') {
     console.log(isRisky(readFileSync(0, 'utf8').split('\n').filter(Boolean)));
@@ -107,8 +265,25 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const file = process.env.EXECUTION_FILE ?? '';
     const text = file && existsSync(file) ? readFileSync(file, 'utf8') : file ? '' : readFileSync(0, 'utf8');
     console.log(isQuotaExhausted(text));
+  } else if (command === 'ci-wait') {
+    const repo = (process.env.REPO ?? '').trim();
+    const head = (process.env.HEAD ?? '').trim();
+    if (!repo || !head) {
+      console.error('Usage: REPO=owner/repo HEAD=<sha> node scripts/review-gate.mjs ci-wait');
+      process.exitCode = 2;
+      return;
+    }
+    const result = await waitForDeterministicCi({ repo, head });
+    if (!result.ok) process.exitCode = 1;
   } else {
-    console.error('Usage: node scripts/review-gate.mjs scope | verdict | quota');
+    console.error('Usage: node scripts/review-gate.mjs scope | verdict | quota | ci-wait');
     process.exitCode = 2;
   }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  runCli().catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  });
 }

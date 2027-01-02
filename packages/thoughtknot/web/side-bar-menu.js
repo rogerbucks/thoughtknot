@@ -20,6 +20,7 @@ import { saveThingRows } from './save-this.js';
 import { takeOff } from './saved-here.js';
 import { movePin, pinFor, pinsOf, togglePin } from './side-bar-pins.js';
 import { titleIn, treeOf } from './side-bar-tree.js';
+import { startLine } from './start-page.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('sideMenu', {
@@ -112,6 +113,7 @@ function fillPin(ctx, pin) {
   const at = pins.findIndex((one) => one.row.id === pin.row.id);
   row('side-m-up', say('up'), () => movePin(ctx, pin, -1), { disabled: at <= 0 });
   row('side-m-down', say('down'), () => movePin(ctx, pin, 1), { disabled: at === pins.length - 1 });
+  row('side-m-start', ...startLine(ctx, pin.id, pin.of));
   row('side-m-pin', say('unpin'), () => togglePin(ctx, pin.id, pin.of));
 }
 
@@ -141,6 +143,7 @@ function fillRow(ctx, { id, path, startNaming }) {
     return row('side-m-remove', say('removeGroup'), () => removeGroup(ctx, id), { hint: usedIn(ctx, id) });
   const from = path.split('/').at(-2) ?? null;
   side.menu.append(...saveThingRows(ctx, side.menu, { node, from, close: () => side.panels.close() }));
+  row('side-m-start', ...startLine(ctx, id));
   row('side-m-pin', say(pinFor(ctx, id) ? 'unpin' : 'pin'), () => togglePin(ctx, id));
 }
 

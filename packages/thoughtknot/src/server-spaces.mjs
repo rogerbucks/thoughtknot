@@ -10,7 +10,7 @@ export const SPACE_ROUTE =
 
 /** What belongs to the whole app, so it has no code. Anything else is refused, also what is added later and not named here. */
 const APP_ROUTE =
-  /^\/api\/(?:status$|ai\/|host\/(?:check|language|settings|problems|passkeys|external-tokens|spaces|assistants)(?:\/|$))/;
+  /^\/api\/(?:status$|ai\/|host\/(?:backup|check|language|settings|problems|passkeys|external-tokens|spaces|assistants)(?:\/|$))/;
 
 /** What works in a new workspace so far. */
 const NEW_SPACE_ROUTE =

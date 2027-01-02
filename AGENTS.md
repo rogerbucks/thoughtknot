@@ -53,7 +53,8 @@ Work in a sibling git worktree (never edit the primary checkout directly). Merge
 commits as Roger (`--trailer "Signed-off-by: Roger Bucks <264575592+rogerbucks@users.noreply.github.com>"`), never as an
 AI, and never add `Co-Authored-By:` AI trailers. Link the Project issue (`Requirements: #N` and `Closes #N` or
 `Part of #N`), add your `agent:` label, and mark the PR ready when done — Auto-merge merges it once CI is green, so never
-merge directly. A PR in a risky area (`scripts/review-gate.mjs`) also waits for Claude's review to pass.
+merge directly. A gated PR (touching release, workflow, or guard paths in `scripts/review-gate.mjs`, or carrying the
+`claude-review` label) also waits for Claude's review to pass.
 
 No `claude.ai/code/session_` link or `Claude-Session:` trailer anywhere in a commit or PR body.
 

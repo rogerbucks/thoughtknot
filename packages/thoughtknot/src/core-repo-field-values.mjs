@@ -10,7 +10,7 @@ import {
 } from '../web/field-values.js';
 import { cellOf, withCell } from '../web/field-cells.js';
 import { isFormula } from '../web/formula-parse.js';
-import { factToKeep, isFact } from '../web/record-facts.js';
+import { factToKeep, factsOfRecord, isFact } from '../web/record-facts.js';
 import { answersOn, fieldsOfFormula, readFormula, withAnswers } from './core-repo-formulas.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { fieldCtx, listFields, rowFor } from './core-repo-fields.mjs';
@@ -98,7 +98,8 @@ function partFacts(node, set) {
     if (fact.isWrong) throw new Refusal('schema', `"${fact.value}" ${NOT_A[fact.field.kind] ?? NOT_A.text}.`);
     return [fact.key, fact.value];
   });
-  const isNew = ([key, value]) => (content[key] ?? null) !== value;
+  const was = factsOfRecord(content);
+  const isNew = ([key, value]) => (was[key] ?? null) !== value;
   return {
     rest: Object.fromEntries(rest),
     isOnlyFacts: rest.length === 0 && kept.length > 0,
@@ -106,14 +107,26 @@ function partFacts(node, set) {
   };
 }
 
-/** A record with these facts. One that was cleared is no longer in it. */
+/** The properties of a captured source say what was found in it. Those that are set now say the same there. */
+function withFound(props, facts) {
+  const { reference } = props;
+  if (!isPlainObject(reference) || !facts.some(([key]) => key in reference)) return props;
+  const next = { ...reference };
+  for (const [key, value] of facts) {
+    if (value === null) delete next[key];
+    else if (key in next) next[key] = value;
+  }
+  return { ...props, reference: next };
+}
+
+/** A record with these facts. One that was cleared is no longer in it, and what it was before is in no second place. */
 function withFacts(raw, facts) {
   const content = { ...parse(raw) };
   for (const [key, value] of facts) {
-    if (value === null) delete content[key];
-    else content[key] = value;
+    if (value !== null) content[key] = value;
+    else delete content[key];
   }
-  return content;
+  return isPlainObject(content.properties) ? { ...content, properties: withFound(content.properties, facts) } : content;
 }
 
 /** Sets values on up to 1,000 notes. All of it is saved, or none, as one step of Undo. */
@@ -159,21 +172,23 @@ export function setFieldValues(repo, { changes }, rawCtx) {
         if (isSame) values.delete(fieldId);
         else written.add(fieldId);
       }
-      return { node, rev, values, facts, props: put(props, values, byId) };
+      return { node, rev, values, facts, props: put(withFound(props, facts), values, byId) };
     });
     const changed = new Map(planned.filter((one) => one.values.size > 0).map((one) => [one.node.id, one]));
     const isNew = (id, field) => changed.get(id).values.has(field.id);
     const answers = answersOn(db, fields, changed, isNew);
     const nodes = planned.map(({ node, rev, values, facts, props }) => {
-      const record = facts.length > 0 ? { content_json: withFacts(node.content_json, facts) } : null;
+      // The row has a copy of its properties outside its content.
+      const record =
+        facts.length > 0 ? { content_json: withFacts(node.content_json, facts), properties_json: props } : null;
       if (values.size === 0) {
         return record ? joined.updateNode(node.id, rev, record, { ...ctx, isRevStated: true }) : node;
       }
       const worked = answers.get(node.id);
       const change = (own) => withAnswers(put(own, values, byId), worked);
       const patch = {
-        properties_json: withAnswers(props, worked),
         ...record,
+        properties_json: withAnswers(props, worked),
         ...withCopy(record?.content_json ?? node.content_json, change),
       };
       for (const [field, { formula }] of worked) {

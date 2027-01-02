@@ -19,6 +19,7 @@ import { createStudioServer } from '../src/server.mjs';
 import { createWatcherFromTemplate } from '../src/watcher-config.mjs';
 import { runDueWatchers } from '../src/watcher-daemon.mjs';
 import { saveWatcher } from '../src/watcher-engine.mjs';
+import { createBackupCard } from '../web/backup-card.js';
 import { createCheck, wordsOf } from '../web/app-check.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
@@ -322,7 +323,11 @@ test('the window puts what needs the user first, with a step they can follow on 
     ['/api/host/check', { method: 'POST', body: {} }],
     ['thoughtknot_problem', { action: 'check' }],
   ]);
-  assert.match(wordsOf(LINES[2], false).next, /^Press Open ThoughtKnot at the top first\. Press Backup/);
+  assert.match(wordsOf(LINES[2], false).next, /^Press Backup in Settings/);
+  assert.match(
+    wordsOf({ id: 'lists', why: 'failed', count: 1 }, false).next,
+    /^Press Open ThoughtKnot at the top first\./,
+  );
   assert.match(wordsOf(LINES[2]).next, /^Press Backup/);
 });
 
@@ -416,6 +421,31 @@ test('only the signed-in user and the app window can run it', async (t) => {
   assert.equal((await call({})).content[0].text, 'Only the app window can use this.');
   const { structuredContent } = await call({ window_pass: windowPass(configDir) });
   assert.equal(structuredContent.checks[0].why, 'ok');
+});
+
+test('the signed-in user can make a backup from Settings, and hears only when it was made', async (t) => {
+  const { server, makeCheck } = await openApp(t);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const ask = (method, headers = {}) => fetch(`${base}/api/host/backup`, { method, headers });
+  assert.equal((await ask('GET')).status, 403);
+  assert.equal((await ask('POST')).status, 403);
+  const login = await fetch(`${base}/api/auth/login`, { method: 'POST', body: JSON.stringify({ secret: 'x' }) });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  assert.equal((await ask('POST', { cookie })).status, 403, 'another page can not ask for one');
+  const { csrf } = await (await fetch(`${base}/api/status`, { headers: { cookie } })).json();
+  const api = async (_path, { method = 'GET' } = {}) => {
+    const answer = await ask(method, { cookie, 'x-thoughtknot-csrf': csrf });
+    return answer.json();
+  };
+  assert.deepEqual(await api(), { at: null });
+  const { card, ready } = createBackupCard(makeFakeDoc(), api);
+  await ready;
+  const [press, said] = card.children.slice(-2);
+  assert.equal(said.textContent, 'There is no backup yet.');
+  await press.onclick();
+  assert.match(said.textContent, /^Backed up .+\.$/);
+  assert.deepEqual(Object.keys(await api()), ['at']);
+  assert.equal((await answersOf(makeCheck())).backup, 'same-disk', 'it is a whole one');
 });
 
 test('a background job that fails is in the problem log', (t) => {

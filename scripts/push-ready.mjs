@@ -276,7 +276,22 @@ export function runPushReady(opts, { root = ROOT, runner = defaultRunner } = {})
   if (!opts.noReady) {
     const viewRes = runner('gh', ['pr', 'view', '--json', 'number,isDraft,url'], { cwd: root });
     if (viewRes.status !== 0) {
-      prState = 'no-open-pr';
+      const errText = String(viewRes.error?.message || viewRes.stderr || viewRes.stdout || '').trim();
+      if (!viewRes.error && /no pull requests? found/i.test(errText)) {
+        prState = 'no-open-pr';
+      } else {
+        const reason = errText.split('\n').pop() || 'gh pr view failed';
+        return {
+          code: 1,
+          report: {
+            status: 'FAIL',
+            step: 'ready',
+            branch,
+            summary: `Pushed ${branch}, but gh pr view failed (${reason}).`,
+            next: 'Check gh auth status, network access, and gh pr view, then mark the pull request ready.',
+          },
+        };
+      }
     } else {
       const info = JSON.parse(viewRes.stdout || '{}');
       if (info.isDraft) {

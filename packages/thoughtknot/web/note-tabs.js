@@ -5,9 +5,14 @@
 import { nameBox, watchPress } from './name-box.js';
 import { barButton, isPhoneWide, mk, panelButton } from './note-screen-menus.js';
 import { layoutPicture } from './layout-picker.js';
-import { isScreen } from './app-screens.js';
+import { isScreen, screenTools } from './app-screens.js';
 import { copyScreen, putScreenBack } from './app-screen-copy.js';
 import { canChangeViews, canHaveViews, openView, viewsOf } from './note-views.js';
+import { openAddSource } from './note-add-source.js';
+import { openDraftGoals } from './note-draft-goals.js';
+import { openWorkBack } from './note-work-back.js';
+import { openWatchers } from './note-watchers.js';
+import { addWhatIf } from './what-if.js';
 import { nameOf, renameView, showView } from './note-view-jobs.js';
 import { bindTabDrag } from './note-tab-drag.js';
 import { wordsFor } from './words.js';
@@ -26,6 +31,11 @@ const say = wordsFor('noteTabs', {
   own: 'This screen keeps itself up to date.',
   ownTried: 'You changed how this tab looks. It stays so until you close the app.',
   copy: 'Make my own copy',
+  workBack: 'Work back',
+  draftGoals: 'Draft goals',
+  whatIf: 'What if',
+  addSource: 'Add a source',
+  watchers: 'Set up watchers',
 });
 
 /** What stands before the name of a view: the emoji that the user picked, or the picture of its layout. */
@@ -153,6 +163,17 @@ function drawRow(ctx, id, { canChange }) {
   }
 }
 
+const TOOLS = {
+  workBack: openWorkBack,
+  draftGoals: openDraftGoals,
+  addSource: openAddSource,
+  watchers: openWatchers,
+  whatIf: (ctx) => ctx.screen.run(() => addWhatIf(ctx)),
+};
+
+/** An assistant's window has no door of the user's, and these go in by it. */
+const USER_ONLY = new Set(['addSource', 'watchers']);
+
 /** The line of one of the app's own screens (#3930). It stays as it is, and a copy of it is the user's to change. */
 function drawOwn(ctx, id) {
   const { doc, ui } = ctx;
@@ -160,9 +181,14 @@ function drawOwn(ctx, id) {
   const button = (key, run) =>
     barButton(doc, { key: `screen-${key}`, label: say(key), text: say(key), run: () => void run(ctx, id) });
   ui.tabSaid.textContent = '';
-  ui.tabSaid.hidden = !ctx.userApi() && !isTried;
+  ui.tabSaid.hidden = false;
+  const tool = (key) =>
+    barButton(doc, { key: `screen-${key}`, label: say(key), text: say(key), run: (el) => void TOOLS[key](ctx, el) });
   ui.tabSaid.append(
     mk(doc, 'span', 'tk-view-told', say(isTried ? 'ownTried' : 'own')),
+    ...screenTools(id)
+      .filter((key) => ctx.userApi() || !USER_ONLY.has(key))
+      .map(tool),
     ...(ctx.userApi() ? [button('copy', copyScreen)] : []),
     ...(isTried ? [button('putBack', putScreenBack)] : []),
   );

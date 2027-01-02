@@ -458,7 +458,7 @@ export function buildShipPacket({
     `# ThoughtKnot Ship Packet (${branch} @ ${head})`,
     '',
     `- Base ref: \`${baseRef}\``,
-    `- Risky-area gate: ${risky ? 'YES (requires Claude review)' : 'NO (non-risky path)'}`,
+    `- Automatic Claude PR review: ${risky ? 'YES (release, workflow, or guard path)' : 'NO (other paths — ship reviewers still review full scope)'}`,
     `- Mechanical invariants: ${mech.ok ? 'PASS' : 'FAIL'}`,
     '',
     '## Commits',

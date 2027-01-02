@@ -72,3 +72,36 @@ test('push-ready pushes and marks a draft PR ready once checks and local AI revi
     true,
   );
 });
+
+test('push-ready handles no-open-pr vs real gh pr view errors', () => {
+  const opts = parsePushReadyArgs([]);
+  const baseRunner = (viewResult) => (cmd, args) => {
+    if (cmd === 'git' && args[0] === 'rev-parse') return res(0, 'sara/review-gate\n');
+    if (cmd === process.execPath) return res(0);
+    if (cmd === 'git' && args[0] === 'diff' && args[1] === '--name-status')
+      return res(0, 'M\tdocs/agents/HANDBOOK.md\n');
+    if (cmd === 'git' && args[0] === 'push') return res(0);
+    if (cmd === 'gh' && args[1] === 'view') return viewResult;
+    throw new Error(`unexpected call: ${cmd} ${args.join(' ')}`);
+  };
+
+  const noPr = runPushReady(opts, {
+    runner: baseRunner(res(1, '', 'no pull requests found for branch "sara/review-gate"')),
+  });
+  assert.equal(noPr.code, 0);
+  assert.equal(noPr.report.pr, 'no-open-pr');
+
+  const authErr = runPushReady(opts, {
+    runner: baseRunner(res(1, '', 'gh: To use GitHub CLI, please run gh auth login')),
+  });
+  assert.equal(authErr.code, 1);
+  assert.equal(authErr.report.step, 'ready');
+  assert.match(authErr.report.summary, /gh pr view failed/);
+
+  const enoent = runPushReady(opts, {
+    runner: baseRunner(res(null, '', '', Object.assign(new Error('spawnSync gh ENOENT'), { code: 'ENOENT' }))),
+  });
+  assert.equal(enoent.code, 1);
+  assert.equal(enoent.report.step, 'ready');
+  assert.match(enoent.report.summary, /ENOENT/);
+});

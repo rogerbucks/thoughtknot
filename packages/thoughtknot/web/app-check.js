@@ -53,11 +53,11 @@ const MEANINGS = {
     'same-disk': [
       'The last one was made {when}, and it can be read. It is on the same disk as your notes, so keep a copy on another disk too.',
     ],
-    missing: ['There is no backup.', '{first}Press Backup in Settings, under Notes and backup.'],
-    old: ['The last one was made {when}.', '{first}Press Backup in Settings, under Notes and backup.'],
+    missing: ['There is no backup.', 'Press Backup in Settings, under Notes and backup.'],
+    old: ['The last one was made {when}.', 'Press Backup in Settings, under Notes and backup.'],
     damaged: [
       'The last one, made {when}, has changed since then or is not complete.',
-      '{first}Press Backup in Settings, under Notes and backup. That makes a new one.',
+      'Press Backup in Settings, under Notes and backup. That makes a new one.',
     ],
     script: ['There is no new one in the usual folder. A script makes them, so they can be somewhere else.'],
     test: ['This is a test copy, so it needs none.'],
@@ -90,7 +90,7 @@ const MEANINGS = {
     ok: ['They are on, and the last one finished.'],
     off: [
       'They are off.',
-      '{first}Press Backup in Settings, under Notes and backup. Then ask for help to turn on com.thoughtknot.backup.',
+      'Press Backup in Settings, under Notes and backup. Then ask for help to turn on com.thoughtknot.backup.',
     ],
     failed: [
       'The last one did not finish. This can happen when your private notes were unlocked at the time.',
@@ -102,7 +102,7 @@ const MEANINGS = {
     ],
     elsewhere: [
       'They save another workspace, not this one.',
-      '{first}Press Backup in Settings, under Notes and backup. Then ask for help.',
+      'Press Backup in Settings, under Notes and backup. Then ask for help.',
     ],
   },
   watchersJob: {

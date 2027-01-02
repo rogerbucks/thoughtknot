@@ -53,7 +53,9 @@ The tools cannot talk directly, so GitHub is the shared channel.
   the gated release, workflow, and guard paths in `scripts/review-gate.mjs` (`ships.json`, `.github/`, `scripts/check-*`,
   `scripts/code-scan.mjs`, `scripts/review-gate.mjs`) or carry the opt-in `claude-review` label. Nothing in those gated
   pull requests merges until the review passes (or, if Claude hits plan/rate quota and flags `claude-quota-fallback`,
-  until a SHA-matched backup review verifies that exact commit).
+  until either `gh run rerun <id> --failed` passes after quota resets or Roger accepts a SHA-matched backup review recorded
+  on the linked issue, clears `awaiting-review`/`claude-quota-fallback`, and merges — see
+  [HANDBOOK.md](HANDBOOK.md)).
 - **Local pre-ready review:** run `npm run push:ready` to chain deterministic pre-push checks with a local read-only
   `agy -p` diff review before pushing and marking a draft pull request ready (`.githooks/pre-push` itself stays offline).
 - **High-risk PRs need fresh eyes before marking ready:** before marking ready any PR touching SQLCipher/migrations,

@@ -75,117 +75,27 @@ jobs:
     outputs:
       quota_fallback: ${{ steps.verdict.outputs.quota_fallback }}
     steps:
+      # main's own copy decides; while main lacks ci-wait, fall back to the pull request's review-gate.mjs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: from-main
+          persist-credentials: false
       - name: Wait for deterministic CI checks on this commit before calling Claude
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          python3 -I - <<'PY'
-          import json
-          import os
-          import subprocess
-          import sys
-          import time
-
-          repo = os.environ["REPO"]
-          head = os.environ["HEAD"]
-          required = ("lint", "test", "code-scan", "public-readiness")
-          deadline = time.monotonic() + 1800
-          cancelled_grace_until = None
-
-          def gh_json(endpoint):
-              try:
-                  proc = subprocess.run(
-                      ["gh", "api", endpoint],
-                      capture_output=True,
-                      text=True,
-                      timeout=30,
-                      check=True,
-                  )
-                  return json.loads(proc.stdout)
-              except (subprocess.SubprocessError, json.JSONDecodeError, OSError) as exc:
-                  print(f"Transient GitHub API read error on {endpoint}: {exc}")
-                  return None
-
-          while True:
-              runs_data = gh_json(
-                  f"repos/{repo}/actions/workflows/ci.yml/runs?head_sha={head}&event=pull_request&per_page=20"
-              )
-              if runs_data is not None:
-                  runs = sorted(
-                      runs_data.get("workflow_runs") or [],
-                      key=lambda r: int(r.get("id") or 0),
-                      reverse=True,
-                  )
-                  active_or_done = [
-                      r
-                      for r in runs
-                      if not (r.get("status") == "completed" and r.get("conclusion") == "cancelled")
-                  ]
-                  chosen = active_or_done[0] if active_or_done else (runs[0] if runs else None)
-                  if chosen is not None:
-                      run_id = chosen.get("id")
-                      run_status = chosen.get("status")
-                      run_conclusion = chosen.get("conclusion")
-                      if run_status == "completed" and run_conclusion == "cancelled":
-                          # Marking a draft ready cancels the draft's CI run on the same SHA just before the
-                          # ready_for_review CI run registers; allow a brief grace window for the replacement run.
-                          if cancelled_grace_until is None:
-                              cancelled_grace_until = time.monotonic() + 60
-                          elif time.monotonic() >= cancelled_grace_until:
-                              print(
-                                  f"::error title=Deterministic CI cancelled::CI run {run_id} on {head[:12]} was cancelled with no replacement run."
-                              )
-                              sys.exit(1)
-                      else:
-                          cancelled_grace_until = None
-                          jobs_data = gh_json(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100")
-                          if jobs_data is not None:
-                              latest = {}
-                              for job in jobs_data.get("jobs") or []:
-                                  name = job.get("name")
-                                  if name in required:
-                                      prev = latest.get(name)
-                                      if prev is None or int(job.get("id") or 0) > int(prev.get("id") or 0):
-                                          latest[name] = job
-                              failed = [
-                                  f"{name}={latest[name].get('conclusion')}"
-                                  for name in required
-                                  if name in latest
-                                  and latest[name].get("status") == "completed"
-                                  and latest[name].get("conclusion") != "success"
-                              ]
-                              if failed:
-                                  print(
-                                      f"::error title=Deterministic CI failed::Fix {', '.join(failed)} before spending Claude review turns."
-                                  )
-                                  sys.exit(1)
-                              if run_status == "completed" and all(
-                                  name in latest
-                                  and latest[name].get("status") == "completed"
-                                  and latest[name].get("conclusion") == "success"
-                                  for name in required
-                              ):
-                                  print(f"Deterministic CI passed on {head[:12]} (run {run_id}): {', '.join(required)}")
-                                  break
-                              if run_status == "completed":
-                                  missing = [
-                                      f"{name}:{latest.get(name, {}).get('conclusion', 'missing')}"
-                                      for name in required
-                                  ]
-                                  print(
-                                      f"::error title=Deterministic CI incomplete::CI run {run_id} finished without passing jobs ({', '.join(missing)})."
-                                  )
-                                  sys.exit(1)
-
-              if time.monotonic() >= deadline:
-                  print(
-                      f"::error title=CI wait timed out::Timed out waiting for deterministic CI workflow on {head[:12]}."
-                  )
-                  sys.exit(1)
-              time.sleep(15)
-          PY
+          if [ -f from-main/scripts/review-gate.mjs ] && grep -q "command === 'ci-wait'" from-main/scripts/review-gate.mjs; then
+            node from-main/scripts/review-gate.mjs ci-wait
+          else
+            gh api "repos/${REPO}/contents/scripts/review-gate.mjs?ref=${HEAD}" -H "Accept: application/vnd.github.raw+json" > /tmp/pr-review-gate.mjs
+            node /tmp/pr-review-gate.mjs ci-wait
+          fi
+      - name: Clean up temporary base checkout before checking out pull request head
+        if: always()
+        run: rm -rf from-main /tmp/pr-review-gate.mjs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1

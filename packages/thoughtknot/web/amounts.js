@@ -104,15 +104,57 @@ export function placesIn(points, { across = 3, up = 5 } = {}) {
 /** What a place along the hill stands for: round steps of five. */
 export const stepAt = (part) => min(100, max(0, round((part * 100) / 5) * 5));
 
+/** More ends than these on one side of a flow are too thin to tell apart. */
+export const MOST_ENDS = 12;
+/** In lines of two words high: how high the bands of a flow are together, and the space between two ends. */
+export const FLOW = Object.freeze({ bands: 5, gap: 1 });
+
+/**
+ * Where the bands of a flow are, in parts of the picture. `bands` are `{ from, to, size }`. A space as high as a name is
+ * between two ends, so names never cover each other, however thin the bands are. `rows` is how high the picture is.
+ */
+export function flowPlaces(bands) {
+  const all = bands.reduce((sum, { size }) => sum + size, 0) || 1;
+  const count = (key) => max(...bands.map((band) => band[key])) + 1;
+  const counts = { from: count('from'), to: count('to') };
+  const rows = FLOW.bands + max(counts.from, counts.to) * FLOW.gap;
+  const gap = (FLOW.gap / rows) * 100;
+  const high = (size) => (size / all) * (FLOW.bands / rows) * 100;
+  const side = (key) => {
+    const sizes = Array.from({ length: counts[key] }, (_, i) =>
+      bands.filter((band) => band[key] === i).reduce((sum, { size }) => sum + size, 0),
+    );
+    // The side with fewer ends stands in the middle.
+    let at = (100 - high(all) - (sizes.length - 1) * gap) / 2;
+    return sizes.map((size) => {
+      const place = { at, high: high(size) };
+      at += place.high + gap;
+      return place;
+    });
+  };
+  const [left, right] = [side('from'), side('to')];
+  const next = { from: left.map(({ at }) => at), to: right.map(({ at }) => at) };
+  const drawn = bands.map(({ from, to, size }) => {
+    const band = { a: next.from[from], b: next.to[to], high: high(size) };
+    next.from[from] += band.high;
+    next.to[to] += band.high;
+    return band;
+  });
+  return { rows, left, right, bands: drawn };
+}
+
 const isId = (x) => typeof x === 'string' && x !== '';
 export const MOST_COMPARED = 4;
 /**
  * What a note keeps for these layouts: the fields they go by, and which items stand side by side. In a chart of a data table,
- * `by` is what each bar stands for, and `how` is how its number is worked out.
+ * `by` is what each bar stands for, and `how` is how its number is worked out. `style`, `source` and `target` are for a flow.
  */
 export const readMeasures = (raw) => ({
   ...Object.fromEntries(
-    ['across', 'up', 'size', 'hill', 'by', 'how'].map((key) => [key, isId(raw?.[key]) ? raw[key] : null]),
+    ['across', 'up', 'size', 'hill', 'by', 'how', 'style', 'source', 'target'].map((key) => [
+      key,
+      isId(raw?.[key]) ? raw[key] : null,
+    ]),
   ),
   items: Array.isArray(raw?.items) ? raw.items.filter(isId).slice(0, MOST_COMPARED) : null,
 });

@@ -17,8 +17,9 @@ ThoughtKnot lives in `packages/thoughtknot/` (a local-first Node 24+ PWA and Tie
 - **Every change goes through a pull request.** No one pushes straight to `main`. Merge commits only — never squash or
   rebase.
 - **Auto-merge lands green pull requests.** Add your `agent:` label (`agent:claude` or `agent:antigravity`) and mark the
-  pull request ready when checks pass. The Auto-merge workflow merges it once CI is green, so never merge directly. One
-  that touches a risky area (`scripts/review-gate.mjs`) also waits for Claude's review to pass.
+  pull request ready when checks pass. The Auto-merge workflow merges it once CI is green, so never merge directly. A
+  gated pull request (touching release, workflow, or guard paths in `scripts/review-gate.mjs`, or carrying the
+  `claude-review` label) also waits for Claude's review to pass.
 - **UK spelling** in code, comments, messages and the interface.
 - **Plain language for every reader, ADHD readers included.** Keep sentences short and direct, lead with the point, and
   use lists and tables where they help. Leave out filler words.

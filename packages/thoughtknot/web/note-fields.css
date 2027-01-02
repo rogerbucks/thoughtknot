@@ -313,3 +313,27 @@ html:not([data-tk-fields]) .tk-note-screen .tk-fields:not(:has([aria-invalid='tr
     min-height: min(380px, 60dvh);
   }
 }
+
+/* "Show me why" of a score (#3930). */
+.tk-score-now {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 28px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-score-used {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 8px;
+}
+
+.tk-score-used > dt {
+  color: var(--tk-muted);
+}
+
+.tk-score-used > dd {
+  margin: 0;
+}

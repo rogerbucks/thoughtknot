@@ -18,11 +18,11 @@ on:
 permissions:
   contents: read
 
-# a newer push to a pull request cancels the older run; anything else (main, the merge queue, a schedule) has a group of
-# its own commit or run, and is never cancelled
+# a newer push (or claude-review label) cancels an older run on the PR; unrelated label events use a separate
+# non-cancelling group so they never cancel an active Auto-merge run before the job condition skips them
 concurrency:
-  group: dependabot-merge-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: dependabot-merge-${{ (github.event.action == 'labeled' && github.event.label.name != 'claude-review') && format('label-{0}-{1}', github.event.pull_request.number, github.run_id) || (github.event.pull_request.number || github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !(github.event.action == 'labeled' && github.event.label.name != 'claude-review') }}
 
 jobs:
   merge:

@@ -7,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createLoginRateLimiter } from '../src/http-guards.mjs';
 import { runIntake } from '../src/intake.mjs';
+import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { captureReference } from '../src/references.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
@@ -85,4 +86,30 @@ test('captured text that reads like AI instructions is kept and labelled, by cap
   fs.writeFileSync(path.join(inbox, 'c.md'), `${bodyText} From the folder.`);
   const [item] = (await runIntake(store)).items;
   assert.match(store.get('research', 'items', item.id).properties.intake.content_warning, /content only/);
+});
+
+test('a fact of a captured source that is changed or cleared is so in the whole row', async (t) => {
+  const { store, coordinator } = await startServer(t);
+  const repo = coordinator.researchRepo;
+  const given = { topic: 'notes', title: 'Letter', bodyText: 'The path closes.', refType: 'letter', issuer: 'Okapi' };
+  const { record } = captureReference(store, { ...given, docDate: '2026-12-01' });
+  const row = () => repo.getNode(record.id);
+  const parsed = (raw) => (typeof raw === 'string' ? JSON.parse(raw) : raw);
+  const found = () => [parsed(row().content_json).properties.reference, parsed(row().properties_json).reference];
+  const set = (values) =>
+    setFieldValues(
+      repo,
+      { changes: [{ node_id: record.id, expected_rev: row().rev, set: values }] },
+      { actorKind: 'human', actorId: 'human', source: 'host' },
+    );
+  assert.match(JSON.stringify(row()), /Okapi/);
+  set({ '*fact:issuer': 'Clinic', '*fact:doc_date': '2026-12-24' });
+  assert.doesNotMatch(JSON.stringify(row()), /Okapi|2026-12-01/);
+  // What only reads the properties, such as a watcher, gets what the user said.
+  for (const one of found())
+    assert.deepEqual([one.issuer, one.doc_date, one.ref_type], ['Clinic', '2026-12-24', 'letter']);
+  set({ '*fact:issuer': null });
+  assert.doesNotMatch(JSON.stringify(row()), /Clinic/);
+  for (const one of found()) assert.equal('issuer' in one, false);
+  assert.equal(store.get('research', 'sources', record.id).properties.reference.doc_date, '2026-12-24');
 });
