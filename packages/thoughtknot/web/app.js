@@ -4,6 +4,7 @@
 
 import { routeConnector } from '/lib/router.mjs';
 import { bindCanvasKeys } from './canvas-keys.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { attachContainerNav } from './container-nav-bar.js';
 import {
   buildPromotedNoteRecord,
@@ -1276,6 +1277,14 @@ async function reverseConnector(rel) {
   setStatus(say('reversed', { from: after.from, to: after.to }));
 }
 
+/** Says what was deleted, with Undo, as the note screen does. Only while that delete is still the last change. */
+function tellDeleted(message) {
+  setStatus(message);
+  const entry = state.undoStack.at(-1);
+  const onUndo = () => (state.undoStack.at(-1) === entry ? runUndo() : null);
+  showUndoToast({ doc: document, hostEl: el.btnUndo.closest('.stage'), message, onUndo, durationMs: 10_000 });
+}
+
 async function deleteSelected() {
   if (!state.selectedId) return;
   const item = state.items.find((i) => i.id === state.selectedId);
@@ -1293,7 +1302,7 @@ async function deleteSelected() {
       redo: () => deleteRecord('relations', snap.id),
     });
     await loadTopicData();
-    setStatus(say('deletedLink', { name: snap.label || snap.id }));
+    tellDeleted(say('deletedLink', { name: snap.label || snap.id }));
     return;
   }
 
@@ -1317,7 +1326,7 @@ async function deleteSelected() {
       },
     });
     await loadTopicData();
-    setStatus(
+    tellDeleted(
       say(attachedRels.length ? 'deletedWithLinks' : 'deletedNote', {
         name: snap.name || snap.id,
         count: attachedRels.length,
@@ -1337,7 +1346,7 @@ async function deleteSelected() {
       redo: () => deleteRecord('boardels', snap.id),
     });
     await loadTopicData();
-    setStatus(say('deletedInk', { id: snap.id }));
+    tellDeleted(say('deletedInk', { id: snap.id }));
   }
 }
 
@@ -1967,8 +1976,8 @@ bindCanvasKeys(window, {
   isShown: () => !el.canvasWrap.hidden && !state.isRecordPage,
   tool: () => state.tool,
   hasSelection: () => Boolean(state.selectedId),
-  undo: () => (state.isRecordPage ? null : runUndo()),
-  redo: () => (state.isRecordPage ? null : runRedo()),
+  undo: runUndo,
+  redo: runRedo,
   select: () => {
     setTool('select');
     setStatus(say('selectMode'));

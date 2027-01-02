@@ -220,12 +220,13 @@ test('the first tab has a name and a place of its own, and can not be removed', 
   assert.equal(fx.repo.getNode('jobs').title, 'jobs');
 });
 
-test('Escape leaves a name as it was, and an empty one is not saved', async (t) => {
+test('Escape keeps the name that was typed, and an empty one is not saved', async (t) => {
   const fx = await open(t);
   await fx.add('board', 'B');
-  for (const [text, key] of [
-    ['Other', 'Escape'],
-    ['  ', 'Enter'],
+  for (const [text, key, then] of [
+    ['Other', 'Escape', 'Other'],
+    ['  ', 'Enter', 'Other'],
+    ['', 'Escape', 'Other'],
   ]) {
     await fx.press('view-menu');
     await fx.press('view-rename');
@@ -233,7 +234,7 @@ test('Escape leaves a name as it was, and an empty one is not saved', async (t) 
     box.value = text;
     box.onkeydown({ key });
     await settle();
-    assert.deepEqual(tabs(fx), ['Table', '[B]']);
+    assert.deepEqual(tabs(fx), ['Table', `[${then}]`]);
   }
 });
 

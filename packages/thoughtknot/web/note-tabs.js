@@ -53,7 +53,7 @@ function boxFor(ctx, view) {
   const end = (text) => {
     ctx.local.namingView = null;
     renderTabs(ctx);
-    if (text !== null) void renameView(ctx, view.id, text);
+    void renameView(ctx, view.id, text);
   };
   const after = () => ctx.ui.tabRow.querySelector?.('.is-open .tk-view-tab')?.focus?.();
   const { isPressed } = ctx.ui.tabs;
