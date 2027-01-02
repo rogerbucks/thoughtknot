@@ -99,6 +99,10 @@ test('a copy of it is a note of the user with the same tabs, and one Undo takes 
     views.map((row) => row.name),
     ['Map', 'Hill', 'Situations', 'Records'],
   );
+  const { viewsOf } = await import('../web/note-views.js');
+  const all = viewsOf(fx.ctx, id).map((view) => [view.name, Boolean(view.look.from)]);
+  assert.deepEqual(all[0], [null, false], 'the first tab is for what the user puts in the note');
+  assert.equal(all.length, 5);
   assert.deepEqual(fx.shown(), ['harvest'], 'the tab that was open is open in the copy');
   const { undoThis } = await import('../web/note-screen-undo.js');
   await undoThis(fx.ctx)();
@@ -237,6 +241,12 @@ test('More offers nothing for a screen that only a stored note can do', async (t
   assert.ok(fx.byKey('copy-do'), 'it can be printed');
   await fx.pressKeyed('copy-text');
   assert.ok(fx.byKey('copy-do'));
+  const { runSlash } = await import('../web/stage2-workspace-actions.js');
+  const asked = [];
+  fx.before = (method, at) => void asked.push([method, at]);
+  await runSlash(fx.ctx, { action: { type: 'freeze_snapshot' } });
+  assert.deepEqual(asked, [], 'nothing is asked of the server for it');
+  fx.before = null;
   const { noteAsMarkdown } = await import('../web/note-markdown.js');
   const { screenNote } = await import('../web/app-screens.js');
   const { text } = noteAsMarkdown(fx.ctx, screenNote(STRATEGY), 'hierarchy');
@@ -282,6 +292,11 @@ test('another layout and back again, and Undo of something else, leave the scree
     await untilQuiet();
   }
   assert.equal(fx.byKey('screen-putBack'), undefined, 'it is as it was');
+  assert.equal(
+    fx.all().filter((el) => el.classList.contains('tk-undo-toast')).length,
+    0,
+    'there is nothing of it to undo',
+  );
   await refresh(fx.ctx);
   await untilQuiet();
   assert.equal(fx.ctx.local.activeContainerId, STRATEGY);

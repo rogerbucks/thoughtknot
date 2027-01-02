@@ -23,7 +23,10 @@ export function putScreenBack(ctx, id) {
   ctx.renderStage();
 }
 
-/** Makes a note with the same tabs, as they look now, in the topic that is open. It is one step of Undo. */
+/**
+ * Makes a note with the tabs of the screen, as they look now, after the one that every note has for what is in itself. It goes in
+ * the topic that is open, and is one step of Undo.
+ */
 export async function copyScreen(ctx, id) {
   const { doc, hostEl, local } = ctx;
   const open = openView(ctx, id).id;
